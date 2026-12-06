@@ -105,6 +105,7 @@ export interface FeedbackItem {
 
 export interface AffiliateTotals {
   signups: number;
+  activeBarbers: number;
   payingBarbers: number;
   earnedUsd: number;
   paidUsd: number;
@@ -118,6 +119,7 @@ export interface AffiliateSummary {
   email: string | null;
   commissionPercent: number;
   commissionMonths: number;
+  refereeRewardMonths: number;
   payoutMethod: string | null;
   payoutHandle: string | null;
   notes: string | null;
@@ -159,6 +161,7 @@ export interface AffiliateInput {
   email?: string | null;
   commissionPercent?: number;
   commissionMonths?: number;
+  refereeRewardMonths?: number;
   payoutMethod?: string | null;
   payoutHandle?: string | null;
   notes?: string | null;

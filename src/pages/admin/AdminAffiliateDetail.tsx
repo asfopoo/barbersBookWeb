@@ -44,6 +44,7 @@ function EditForm({ affiliate }: { affiliate: AffiliateDetail }) {
     payoutHandle: affiliate.payoutHandle ?? '',
     commissionPercent: affiliate.commissionPercent,
     commissionMonths: affiliate.commissionMonths,
+    refereeRewardMonths: affiliate.refereeRewardMonths,
     notes: affiliate.notes ?? '',
   }));
   const save = useMutation({
@@ -72,6 +73,9 @@ function EditForm({ affiliate }: { affiliate: AffiliateDetail }) {
       </Field>
       <Field label="Payout handle">
         <input value={form.payoutHandle ?? ''} onChange={set('payoutHandle')} className={INPUT} />
+      </Field>
+      <Field label="Free months for their barbers" hint="Earned after 5 cuts. Applies to barbers who haven't earned it yet.">
+        <input type="number" min={1} max={12} value={form.refereeRewardMonths ?? 3} onChange={set('refereeRewardMonths')} className={INPUT} />
       </Field>
       <div className="grid grid-cols-2 gap-4">
         <Field label="Commission %" hint="Applies to new charges only">
@@ -185,7 +189,10 @@ export default function AdminAffiliateDetail() {
                 {a.name} {!a.active && <span className="text-sm font-medium text-gray-500">(code off)</span>}
               </h2>
               <p className="text-gray-600 mt-1">
-                {a.code} · {a.commissionPercent}% of what their barbers pay, for {a.commissionMonths} months from each barber's first charge
+                {a.code} · their barbers get {a.refereeRewardMonths} free {a.refereeRewardMonths === 1 ? 'month' : 'months'} after 5 cuts ·{' '}
+                {a.commissionPercent > 0
+                  ? `${a.commissionPercent}% of what their barbers pay, for ${a.commissionMonths} months from each barber's first charge`
+                  : 'no commission (flat fee)'}
               </p>
             </div>
 
@@ -196,9 +203,10 @@ export default function AdminAffiliateDetail() {
               <p className="text-xs text-gray-500 pt-1">Send them the stats page link. Anyone with it can see their numbers (no barber names).</p>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-4">
+            <div className="grid gap-4 sm:grid-cols-5">
               {[
                 ['Sign-ups', String(a.totals.signups)],
+                ['Active (5 cuts)', String(a.totals.activeBarbers)],
                 ['Paying barbers', String(a.totals.payingBarbers)],
                 ['Earned', usd(a.totals.earnedUsd)],
                 ['Paid out', usd(a.totals.paidUsd)],

@@ -17,6 +17,8 @@ export default function Referral() {
   const [referrerName, setReferrerName] = useState<string | null>(null)
   // Affiliate codes (an educator, an expo) only reward the barber signing up.
   const [isAffiliate, setIsAffiliate] = useState(false)
+  // An affiliate's code can be worth more than the one month an invite gives.
+  const [rewardMonths, setRewardMonths] = useState(1)
   const [valid, setValid] = useState<boolean | null>(null)
   const [copied, setCopied] = useState(false)
 
@@ -29,7 +31,9 @@ export default function Referral() {
         setValid(!!body)
         setReferrerName(body?.firstName ?? null)
         setIsAffiliate(body?.kind === 'affiliate')
-        track('referral_landing_viewed', { valid: !!body, kind: body?.kind ?? null })
+        const months = Number(body?.rewardMonths) >= 1 ? Math.round(Number(body.rewardMonths)) : 1
+        setRewardMonths(months)
+        track('referral_landing_viewed', { valid: !!body, kind: body?.kind ?? null, reward_months: months })
       })
       .catch(() => {
         if (!cancelled) setValid(null)
@@ -51,6 +55,7 @@ export default function Referral() {
   }
 
   const playUrl = `${PLAY_STORE_URL}&referrer=${encodeURIComponent(`utm_source=referral&utm_medium=invite&utm_content=${code}`)}`
+  const reward = rewardMonths === 1 ? 'a free month' : `${rewardMonths} free months`
   const heading = referrerName
     ? `${referrerName} invited you to The Barber's Book`
     : "You're invited to The Barber's Book"
@@ -69,8 +74,8 @@ export default function Referral() {
           Log every cut and tip, take bookings online, and run a digital waitlist from one app.
           {valid !== false && (
             <>
-              {' '}Sign up with this code and {isAffiliate ? 'you get' : 'you both get'} a{' '}
-              <strong className="text-white">free month of Premium</strong>.
+              {' '}Sign up with this code and {isAffiliate ? 'you get' : 'you both get'}{' '}
+              <strong className="text-white">{reward} of Premium</strong>.
             </>
           )}
         </p>
@@ -108,7 +113,7 @@ export default function Referral() {
           </li>
           <li>
             <span className="text-blue-400 font-bold mr-2">3.</span>
-            {isAffiliate ? 'You get' : 'You both get'} a free month of Premium, added automatically.
+            {isAffiliate ? 'You get' : 'You both get'} {reward} of Premium, added automatically.
           </li>
         </ol>
         )}

@@ -6,7 +6,7 @@ import AdminLayout from '../../components/admin/AdminLayout';
 import Field from '../../components/admin/Field';
 import { INPUT, MIN_PAYOUT_USD, usd } from '../../lib/affiliateFormat';
 
-const EMPTY: AffiliateInput = { name: '', code: '', email: '', payoutMethod: '', payoutHandle: '', commissionPercent: 30, commissionMonths: 12 };
+const EMPTY: AffiliateInput = { name: '', code: '', email: '', payoutMethod: '', payoutHandle: '', commissionPercent: 30, commissionMonths: 12, refereeRewardMonths: 3 };
 
 export default function AdminAffiliates() {
   const navigate = useNavigate();
@@ -34,8 +34,9 @@ export default function AdminAffiliates() {
           <div>
             <h2 className="text-2xl font-bold text-gray-900">Affiliates</h2>
             <p className="text-gray-600 mt-1 max-w-3xl">
-              People who send us barbers for a cut of what those barbers pay. Their code works in the app's invite code field, and
-              their link is thebarbersbook.com/r/CODE. Commissions land automatically from App Store and Google Play charges.
+              People with an audience of barbers. Their code works in the app's invite code field, and their link is
+              thebarbersbook.com/r/CODE. Barbers who sign up with it and log 5 cuts get the code's free months of Premium. If you
+              pay a creator a flat fee instead of a cut, set Commission % to 0.
             </p>
           </div>
           <button
@@ -68,6 +69,9 @@ export default function AdminAffiliates() {
             </Field>
             <Field label="Payout handle" hint="Email, phone, or $cashtag">
               <input value={form.payoutHandle ?? ''} onChange={set('payoutHandle')} className={INPUT} />
+            </Field>
+            <Field label="Free months for their barbers" hint="Earned after 5 cuts. A normal barber invite gives 1.">
+              <input type="number" min={1} max={12} value={form.refereeRewardMonths} onChange={set('refereeRewardMonths')} className={INPUT} />
             </Field>
             <div className="grid grid-cols-2 gap-4">
               <Field label="Commission %">
@@ -107,6 +111,7 @@ export default function AdminAffiliates() {
                   <tr>
                     <th className="px-4 py-3">Affiliate</th>
                     <th className="px-4 py-3 text-right">Sign-ups</th>
+                    <th className="px-4 py-3 text-right">Active</th>
                     <th className="px-4 py-3 text-right">Paying</th>
                     <th className="px-4 py-3 text-right">Earned</th>
                     <th className="px-4 py-3 text-right">Paid</th>
@@ -121,10 +126,11 @@ export default function AdminAffiliates() {
                           {a.name}
                         </Link>
                         <div className="text-xs text-gray-500">
-                          {a.code} · {a.commissionPercent}% for {a.commissionMonths} mo{a.active ? '' : ' · inactive'}
+                          {a.code} · {a.refereeRewardMonths} mo free · {a.commissionPercent}% for {a.commissionMonths} mo{a.active ? '' : ' · inactive'}
                         </div>
                       </td>
                       <td className="px-4 py-3 text-right">{a.totals.signups}</td>
+                      <td className="px-4 py-3 text-right">{a.totals.activeBarbers}</td>
                       <td className="px-4 py-3 text-right">{a.totals.payingBarbers}</td>
                       <td className="px-4 py-3 text-right">{usd(a.totals.earnedUsd)}</td>
                       <td className="px-4 py-3 text-right">{usd(a.totals.paidUsd)}</td>
