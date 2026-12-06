@@ -9,8 +9,10 @@ type Stats = {
   link: string
   commissionPercent: number
   commissionMonths: number
+  refereeRewardMonths: number
   minimumPayoutUsd: number
   signups: number
+  activeBarbers: number
   payingBarbers: number
   activePayingBarbers: number
   earnedUsd: number
@@ -74,6 +76,8 @@ export default function AffiliateStats() {
     }
   }
 
+  // A creator paid a flat fee has a 0% code: show sign-ups, hide the money.
+  const paysCommission = !!stats && (stats.commissionPercent > 0 || stats.earnedUsd !== 0 || stats.paidUsd !== 0)
   const maxEarned = Math.max(1, ...(stats?.months.map((m) => m.earnedUsd) ?? [1]))
 
   return (
@@ -104,8 +108,17 @@ export default function AffiliateStats() {
               <p className="text-sm uppercase tracking-wide text-gray-400 font-semibold">Affiliate stats</p>
               <h1 className="text-3xl sm:text-4xl font-bold mt-1">Hey {stats.name}</h1>
               <p className="text-gray-300 mt-3 leading-relaxed">
-                You earn {stats.commissionPercent}% of what every barber you send pays, for {stats.commissionMonths} months
-                from their first payment. Payouts go out monthly once you're owed {usd(stats.minimumPayoutUsd)} or more.
+                Barbers who sign up with your code and log their first 5 cuts get{' '}
+                <strong className="text-white">
+                  {stats.refereeRewardMonths === 1 ? 'a free month' : `${stats.refereeRewardMonths} free months`} of Premium
+                </strong>
+                .
+                {paysCommission && (
+                  <>
+                    {' '}You earn {stats.commissionPercent}% of what every barber you send pays, for {stats.commissionMonths} months
+                    from their first payment. Payouts go out monthly once you're owed {usd(stats.minimumPayoutUsd)} or more.
+                  </>
+                )}
               </p>
             </header>
 
@@ -133,11 +146,16 @@ export default function AffiliateStats() {
             <section className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               {[
                 ['Barbers signed up', String(stats.signups)],
-                ['Paying now', String(stats.activePayingBarbers)],
-                ['Ever paid', String(stats.payingBarbers)],
-                ['Earned', usd(stats.earnedUsd)],
-                ['Paid to you', usd(stats.paidUsd)],
-                ['Owed to you', usd(stats.owedUsd)],
+                ['Logged 5 cuts', String(stats.activeBarbers)],
+                ...(paysCommission
+                  ? [
+                      ['Paying now', String(stats.activePayingBarbers)],
+                      ['Ever paid', String(stats.payingBarbers)],
+                      ['Earned', usd(stats.earnedUsd)],
+                      ['Paid to you', usd(stats.paidUsd)],
+                      ['Owed to you', usd(stats.owedUsd)],
+                    ]
+                  : []),
               ].map(([label, value]) => (
                 <div key={label} className="bg-white/5 border border-white/10 rounded-xl p-4">
                   <p className="text-xs uppercase tracking-wide text-gray-400">{label}</p>
