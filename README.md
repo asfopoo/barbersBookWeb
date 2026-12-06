@@ -124,3 +124,7 @@ MIT
 ## Support
 
 For questions or support, please contact support@thebarbersbook.com
+
+## Documentation
+
+Architecture and operations docs live in Confluence (Engineering space): [Barber's Book](https://ean-solutions.atlassian.net/wiki/spaces/ENG/pages/1081345) ([customer booking flow](https://ean-solutions.atlassian.net/wiki/spaces/ENG/pages/1114113), [data model](https://ean-solutions.atlassian.net/wiki/spaces/ENG/pages/1048595), [deploy and operations](https://ean-solutions.atlassian.net/wiki/spaces/ENG/pages/1048613)).
