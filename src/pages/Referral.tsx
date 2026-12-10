@@ -9,8 +9,12 @@ const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent)
 const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.thebarbersbook.app'
 
 // Landing page for barber-to-barber invites: thebarbersbook.com/r/CODE.
-// There's no install attribution SDK, so the code travels by hand: we show it
-// big, make it one tap to copy, and the signup screen has a field for it.
+// The code follows the visitor into the app two ways. On Android the Play
+// link below carries it in the install referrer, which the app reads. On
+// both platforms the lookup call notes this visit on the server, and the
+// signup screen asks for the code when it opens on the same network (server
+// referralVisitService). Neither is certain, so the code is still shown big
+// with one tap to copy, and the signup screen keeps its field.
 export default function Referral() {
   const { code: rawCode = '' } = useParams()
   const code = rawCode.toUpperCase().replace(/[^A-Z0-9]/g, '')
@@ -91,7 +95,8 @@ export default function Referral() {
               {copied ? 'Copied' : 'Copy code'}
             </button>
             <p className="text-sm text-gray-400 mt-4">
-              Tap <span className="text-white">"Have an invite code?"</span> when you create your account and paste it in.
+              Your code should fill in by itself when you create your account. If it doesn't, tap{' '}
+              <span className="text-white">"Have an invite code?"</span> and paste it in.
             </p>
           </div>
         )}
