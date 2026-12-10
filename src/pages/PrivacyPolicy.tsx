@@ -15,7 +15,7 @@ export default function PrivacyPolicy() {
       {/* Content */}
       <div className="container mx-auto px-6 py-16 max-w-4xl">
         <h1 className="text-4xl font-bold text-gray-900 mb-4">Privacy Policy</h1>
-        <p className="text-gray-600 mb-8">Last updated: October 23, 2026</p>
+        <p className="text-gray-600 mb-8">Last updated: December 10, 2026</p>
 
         <div className="prose prose-lg max-w-none">
           <section className="mb-8">
@@ -52,6 +52,7 @@ export default function PrivacyPolicy() {
               <li>Device information (device type, operating system)</li>
               <li>Usage data (features used, time spent in app)</li>
               <li>Log data (IP address, access times, errors), including the IP address used when you sign up, which we use to detect self-referrals and duplicate accounts</li>
+              <li>Invite link visits: when you open a barber's or partner's invite link, we keep a one-way hash of your IP address for up to 3 days so the invite code can be applied if you sign up from the same network. We do not store the address itself for this</li>
             </ul>
 
             <h3 className="text-xl font-semibold text-gray-900 mb-3">2.3 Previously Connected Payment Accounts</h3>
