@@ -93,7 +93,7 @@ const ORGANIZATION = {
 // Structured data for the home pages (SoftwareApplication + Organization).
 // Both offers are listed so a reader of this data sees the app is free to use
 // and what Premium costs. The Premium price is the United States price; the
-// stores set it per country.
+// stores set it per country, so only the English page states it.
 const homeJsonLd = (route: RouteMeta) => {
   const pricing = DICTS[route.lang].pricing
   return [
@@ -117,16 +117,22 @@ const homeJsonLd = (route: RouteMeta) => {
         {
           '@type': 'Offer',
           name: pricing.premiumName,
-          price: '4.99',
-          priceCurrency: 'USD',
-          priceSpecification: {
-            '@type': 'UnitPriceSpecification',
-            price: '4.99',
-            priceCurrency: 'USD',
-            unitText: 'month',
-          },
-          eligibleRegion: { '@type': 'Country', name: 'US' },
-          description: `${pricing.trial}. ${pricing.premiumLead} ${pricing.premiumFeatures.join('. ')}`,
+          // The Spanish page carries no figure: most of its readers pay a
+          // local price, not the United States one.
+          ...(route.lang === 'en'
+            ? {
+                price: '4.99',
+                priceCurrency: 'USD',
+                priceSpecification: {
+                  '@type': 'UnitPriceSpecification',
+                  price: '4.99',
+                  priceCurrency: 'USD',
+                  unitText: 'month',
+                },
+                eligibleRegion: { '@type': 'Country', name: 'US' },
+              }
+            : {}),
+          description: `${pricing.premiumNote} ${pricing.premiumLead} ${pricing.premiumFeatures.join('. ')}`,
         },
       ],
       featureList: [...pricing.freeFeatures, ...pricing.premiumFeatures.map((f) => `${pricing.premiumName}: ${f}`)],

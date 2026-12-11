@@ -26,8 +26,10 @@ const es: Dict = {
     title1: 'Sabe cuánto',
     title2: 'te queda de verdad.',
     body: "Registra un corte en segundos y Barber's Book hace las cuentas: lo que de verdad te queda después de la parte de la barbería, tus gastos e impuestos. Además, un enlace de reservas gratis, una fila de espera y cada cliente recordado.",
-    priceBefore: 'Gratis para usar. Premium es gratis por 14 días y después',
-    priceAfter: '$4.99/mes.',
+    // No dollar figure in Spanish: the stores charge a local price in most
+    // Spanish-speaking countries, so $4.99 would be wrong for those readers.
+    priceBefore: 'Gratis para usar. Premium:',
+    priceAfter: '14 días gratis, después un pago mensual.',
     platforms: 'iPhone, iPad y Android',
     shotAltFront: 'La pantalla Dinero con lo que te queda después de la barbería, gastos e impuestos',
     shotAltBack: 'La pantalla Hoy con lo que ganaste, quién sigue y quién te necesita',
@@ -247,9 +249,10 @@ const es: Dict = {
       'Estimado de impuestos al día',
     ],
     premiumName: 'Premium',
-    trial: '14 días gratis',
-    perMonth: '/ mes',
-    premiumNote: 'Gratis por 14 días, después $4.99/mes. Cancela cuando quieras.',
+    trial: 'Prueba gratis',
+    premiumPrice: '14 días',
+    premiumPriceUnit: 'gratis',
+    premiumNote: 'Después se paga por mes en tu moneda. Tu tienda de apps te muestra el precio antes de suscribirte. Cancela cuando quieras.',
     premiumLead: 'Todo lo de Gratis, más:',
     premiumFeatures: [
       'Todo tu historial de dinero, cada mes y año',
