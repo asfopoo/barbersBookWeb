@@ -160,7 +160,7 @@ const es: Dict = {
       {
         icon: 'receipt' as IconName,
         title: 'Gastos',
-        body: 'Renta de silla, productos, herramientas. Cada gasto deducible en un solo lugar.',
+        body: 'Renta de silla, productos, herramientas. Cada gasto de tu silla en un solo lugar.',
         size: 'sm',
       },
       {

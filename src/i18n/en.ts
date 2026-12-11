@@ -180,7 +180,7 @@ const en = {
       {
         icon: 'receipt' as IconName,
         title: 'Expenses',
-        body: 'Chair rent, supplies, tools. Every deductible cost in one place.',
+        body: 'Chair rent, supplies, tools. Every cost of the chair in one place.',
         size: 'sm',
       },
       {
