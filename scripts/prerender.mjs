@@ -1,6 +1,7 @@
 // Renders the public pages to static HTML after `vite build`, so crawlers and
 // link previews get real content and per-page tags. Also writes the SPA shell
-// (spa.html) used for every other route, and sitemap.xml.
+// (spa.html) used for every other route, sitemap.xml, and the plain-text
+// summaries for AI assistants (llms.txt and llms-full.txt).
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -9,7 +10,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const dist = path.join(root, 'dist')
 const serverEntry = path.join(root, 'dist-ssr', 'entry-server.js')
 
-const { render, ROUTES, homeJsonLd, SITE_URL, OG_IMAGE } = await import(pathToFileURL(serverEntry).href)
+const { render, ROUTES, jsonLd, llmsTxt, llmsFullTxt, SITE_URL, OG_IMAGE } = await import(pathToFileURL(serverEntry).href)
 
 const template = fs.readFileSync(path.join(dist, 'index.html'), 'utf8')
 
@@ -30,7 +31,7 @@ function headTags(route) {
     ...Object.keys(route.alternates ?? {})
       .filter((l) => l !== 'x-default' && l !== route.lang)
       .map((l) => `<meta property="og:locale:alternate" content="${OG_LOCALE[l]}" />`),
-    `<meta property="og:type" content="website" />`,
+    `<meta property="og:type" content="${route.guide && route.guide !== 'faq' ? 'article' : 'website'}" />`,
     `<meta property="og:site_name" content="Barber's Book" />`,
     `<meta property="og:url" content="${url}" />`,
     `<meta property="og:title" content="${esc(route.title)}" />`,
@@ -43,10 +44,8 @@ function headTags(route) {
     `<meta name="twitter:description" content="${esc(route.description)}" />`,
     `<meta name="twitter:image" content="${OG_IMAGE}" />`,
   ]
-  if (route.path === '/' || route.path === '/es') {
-    for (const ld of homeJsonLd(route)) {
-      tags.push(`<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>`)
-    }
+  for (const ld of jsonLd(route)) {
+    tags.push(`<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>`)
   }
   return tags.join('\n    ')
 }
@@ -70,6 +69,7 @@ fs.writeFileSync(
 
 for (const route of ROUTES) {
   const file = route.path === '/' ? 'index.html' : `${route.path.slice(1)}.html`
+  fs.mkdirSync(path.dirname(path.join(dist, file)), { recursive: true })
   fs.writeFileSync(path.join(dist, file), page(route))
   console.log(`prerendered ${route.path} -> ${file}`)
 }
@@ -87,5 +87,10 @@ fs.writeFileSync(
   path.join(dist, 'sitemap.xml'),
   `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${urls}\n</urlset>\n`,
 )
+
+// Plain-text versions of the same facts and guides, for AI assistants.
+fs.writeFileSync(path.join(dist, 'llms.txt'), llmsTxt())
+fs.writeFileSync(path.join(dist, 'llms-full.txt'), llmsFullTxt())
+console.log('wrote llms.txt and llms-full.txt')
 
 fs.rmSync(path.join(root, 'dist-ssr'), { recursive: true, force: true })

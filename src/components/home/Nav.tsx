@@ -3,9 +3,14 @@ import { Link } from 'react-router-dom'
 import { useLang, useT } from '../../i18n'
 import { Logo, trackStore, useStoreUrl } from './shared'
 
-export default function Nav() {
+// On the home page the links scroll to its sections. Other pages pass
+// `subpage` so the same links lead back to those sections, and `altPath` so
+// the language switch opens the same page in the other language.
+export default function Nav({ subpage = false, altPath }: { subpage?: boolean; altPath?: string }) {
   const t = useT().nav
   const lang = useLang()
+  const home = lang === 'es' ? '/es' : '/'
+  const base = subpage ? home : ''
   const storeUrl = useStoreUrl()
   const [scrolled, setScrolled] = useState(false)
 
@@ -17,10 +22,10 @@ export default function Nav() {
   }, [])
 
   const links = [
-    ['#features', t.features],
-    ['#calculator', t.calculator],
-    ['#how-it-works', t.howItWorks],
-    ['#pricing', t.pricing],
+    [`${base}#features`, t.features],
+    [`${base}#calculator`, t.calculator],
+    [`${base}#how-it-works`, t.howItWorks],
+    [`${base}#pricing`, t.pricing],
   ] as const
 
   return (
@@ -30,7 +35,7 @@ export default function Nav() {
           scrolled ? 'glass shadow-[0_10px_40px_-10px_rgba(0,0,0,0.6)]' : 'border border-transparent'
         }`}
       >
-        <Link to={lang === 'es' ? '/es' : '/'} aria-label={t.home}>
+        <Link to={home} aria-label={t.home}>
           <Logo />
         </Link>
         <div className="hidden items-center gap-1 md:flex">
@@ -42,7 +47,7 @@ export default function Nav() {
         </div>
         <div className="flex items-center gap-2">
           <Link
-            to={lang === 'es' ? '/' : '/es'}
+            to={altPath ?? (lang === 'es' ? '/' : '/es')}
             hrefLang={lang === 'es' ? 'en' : 'es'}
             lang={lang === 'es' ? 'en' : 'es'}
             className="rounded-full border border-white/15 px-3 py-1.5 text-xs font-bold text-zinc-300 transition hover:border-white/30 hover:text-white"

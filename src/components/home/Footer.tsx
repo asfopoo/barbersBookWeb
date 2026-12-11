@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
-import { useT } from '../../i18n'
+import { useGuides, useLang, useT } from '../../i18n'
+import { GUIDE_IDS } from '../../i18n/guides'
 import { Logo, StoreBadges } from './shared'
 
 const SOCIAL = [
@@ -20,12 +21,15 @@ const SOCIAL = [
   },
 ]
 
-export default function Footer() {
+export default function Footer({ subpage = false }: { subpage?: boolean }) {
   const f = useT().footer
+  const g = useGuides()
+  const lang = useLang()
+  const base = subpage ? (lang === 'es' ? '/es' : '/') : ''
   return (
     <footer className="relative pb-10 pt-20 text-white">
       <div className="mx-auto max-w-6xl px-5">
-        <div className="grid gap-12 md:grid-cols-[1.4fr_1fr_1fr]">
+        <div className="grid gap-12 md:grid-cols-[1.2fr_1.7fr_0.9fr]">
           <div>
             <Logo />
             <p className="mt-4 max-w-sm text-sm leading-relaxed text-zinc-500">{f.tagline}</p>
@@ -47,13 +51,23 @@ export default function Footer() {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-8">
+          <div className="grid grid-cols-2 gap-8 sm:grid-cols-[0.8fr_1.4fr_1fr]">
             <div>
               <h3 className="text-sm font-semibold text-zinc-300">{f.product}</h3>
               <ul className="mt-4 space-y-2.5 text-sm text-zinc-500">
-                <li><a href="#features" className="transition hover:text-white">{f.features}</a></li>
-                <li><a href="#calculator" className="transition hover:text-white">{f.calculator}</a></li>
-                <li><a href="#pricing" className="transition hover:text-white">{f.pricing}</a></li>
+                <li><a href={`${base}#features`} className="transition hover:text-white">{f.features}</a></li>
+                <li><a href={`${base}#calculator`} className="transition hover:text-white">{f.calculator}</a></li>
+                <li><a href={`${base}#pricing`} className="transition hover:text-white">{f.pricing}</a></li>
+              </ul>
+            </div>
+            <div>
+              <h3 className="text-sm font-semibold text-zinc-300">{g.footerHeading}</h3>
+              <ul className="mt-4 space-y-2.5 text-sm text-zinc-500">
+                {GUIDE_IDS.map((id) => (
+                  <li key={id}>
+                    <Link to={g.guides[id].path} className="transition hover:text-white">{g.guides[id].navLabel}</Link>
+                  </li>
+                ))}
               </ul>
             </div>
             <div>

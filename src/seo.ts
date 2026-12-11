@@ -1,5 +1,7 @@
 import { useEffect } from 'react'
 import { useLocation } from 'react-router-dom'
+import { DICTS, GUIDE_PAGES, GUIDES } from './i18n'
+import type { GuideId } from './i18n/guides'
 
 export const SITE_URL = 'https://www.thebarbersbook.com'
 export const OG_IMAGE = `${SITE_URL}/og.png`
@@ -13,9 +15,26 @@ export type RouteMeta = {
   lang: 'en' | 'es'
   // translations of this page, keyed by hreflang
   alternates?: Record<string, string>
+  // set on guide pages (see src/i18n/guides.ts)
+  guide?: GuideId
 }
 
 const HOME_ALTERNATES = { en: '/', es: '/es', 'x-default': '/' }
+
+// Guide pages take their title and description from the guide copy.
+const GUIDE_ROUTES: RouteMeta[] = GUIDE_PAGES.map(({ lang, id, path }) => ({
+  path,
+  title: GUIDES[lang].guides[id].metaTitle,
+  description: GUIDES[lang].guides[id].metaDescription,
+  indexable: true,
+  lang,
+  alternates: {
+    en: GUIDES.en.guides[id].path,
+    es: GUIDES.es.guides[id].path,
+    'x-default': GUIDES.en.guides[id].path,
+  },
+  guide: id,
+}))
 
 // Public pages that get prerendered to static HTML at build time.
 export const ROUTES: RouteMeta[] = [
@@ -37,6 +56,7 @@ export const ROUTES: RouteMeta[] = [
     lang: 'es',
     alternates: HOME_ALTERNATES,
   },
+  ...GUIDE_ROUTES,
   {
     path: '/privacy',
     title: "Privacy Policy | Barber's Book",
@@ -60,36 +80,135 @@ export const ROUTES: RouteMeta[] = [
   },
 ]
 
+const ORGANIZATION = {
+  '@type': 'Organization',
+  name: "Barber's Book",
+  legalName: 'EAN Solutions LLC',
+  url: SITE_URL,
+  logo: `${SITE_URL}/favicon.png`,
+  email: 'support@thebarbersbook.com',
+  sameAs: ['https://www.instagram.com/barbers_book/', 'https://www.tiktok.com/@barbers_book'],
+}
+
 // Structured data for the home pages (SoftwareApplication + Organization).
-export const homeJsonLd = (route: RouteMeta) => [
-  {
+// Both offers are listed so a reader of this data sees the app is free to use
+// and what Premium costs. The Premium price is the United States price; the
+// stores set it per country.
+const homeJsonLd = (route: RouteMeta) => {
+  const pricing = DICTS[route.lang].pricing
+  return [
+    {
+      '@context': 'https://schema.org',
+      '@type': 'SoftwareApplication',
+      name: "Barber's Book",
+      operatingSystem: 'iOS, Android',
+      applicationCategory: 'BusinessApplication',
+      description: route.description,
+      inLanguage: ['en', 'es'],
+      url: SITE_URL + route.path,
+      offers: [
+        {
+          '@type': 'Offer',
+          name: pricing.freeName,
+          price: '0',
+          priceCurrency: 'USD',
+          description: pricing.freeFeatures.join('. '),
+        },
+        {
+          '@type': 'Offer',
+          name: pricing.premiumName,
+          price: '4.99',
+          priceCurrency: 'USD',
+          priceSpecification: {
+            '@type': 'UnitPriceSpecification',
+            price: '4.99',
+            priceCurrency: 'USD',
+            unitText: 'month',
+          },
+          eligibleRegion: { '@type': 'Country', name: 'US' },
+          description: `${pricing.trial}. ${pricing.premiumLead} ${pricing.premiumFeatures.join('. ')}`,
+        },
+      ],
+      featureList: [...pricing.freeFeatures, ...pricing.premiumFeatures.map((f) => `${pricing.premiumName}: ${f}`)],
+      downloadUrl: [
+        'https://apps.apple.com/us/app/barbers-book/id6740193881',
+        'https://play.google.com/store/apps/details?id=com.thebarbersbook.app',
+      ],
+      publisher: ORGANIZATION,
+    },
+    { '@context': 'https://schema.org', ...ORGANIZATION },
+  ]
+}
+
+// Structured data for a guide page: the page itself, its questions and
+// answers (the same text the page shows), and where it sits in the site.
+const guideJsonLd = (route: RouteMeta, id: GuideId) => {
+  const dict = GUIDES[route.lang]
+  const guide = dict.guides[id]
+  const url = SITE_URL + route.path
+  const home = SITE_URL + (route.lang === 'es' ? '/es' : '/')
+  const data: Record<string, unknown>[] = []
+
+  if (id !== 'faq') {
+    data.push({
+      '@context': 'https://schema.org',
+      '@type': 'Article',
+      headline: guide.title,
+      description: guide.metaDescription,
+      inLanguage: route.lang,
+      url,
+      mainEntityOfPage: url,
+      image: OG_IMAGE,
+      datePublished: dict.updatedIso,
+      dateModified: dict.updatedIso,
+      author: ORGANIZATION,
+      publisher: ORGANIZATION,
+    })
+  }
+  if (guide.calculator) {
+    data.push({
+      '@context': 'https://schema.org',
+      '@type': 'WebApplication',
+      name: guide.title,
+      description: guide.metaDescription,
+      inLanguage: route.lang,
+      url,
+      applicationCategory: 'FinanceApplication',
+      operatingSystem: 'Any',
+      offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+    })
+  }
+  if (guide.faq) {
+    data.push({
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      inLanguage: route.lang,
+      url,
+      dateModified: dict.updatedIso,
+      mainEntity: guide.faq.map((item) => ({
+        '@type': 'Question',
+        name: item.q,
+        acceptedAnswer: { '@type': 'Answer', text: item.a },
+      })),
+    })
+  }
+  data.push({
     '@context': 'https://schema.org',
-    '@type': 'SoftwareApplication',
-    name: "Barber's Book",
-    operatingSystem: 'iOS, Android',
-    applicationCategory: 'BusinessApplication',
-    description: route.description,
-    inLanguage: route.lang,
-    url: SITE_URL + route.path,
-    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
-    downloadUrl: [
-      'https://apps.apple.com/us/app/barbers-book/id6740193881',
-      'https://play.google.com/store/apps/details?id=com.thebarbersbook.app',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: "Barber's Book", item: home },
+      { '@type': 'ListItem', position: 2, name: guide.navLabel, item: url },
     ],
-  },
-  {
-    '@context': 'https://schema.org',
-    '@type': 'Organization',
-    name: "Barber's Book",
-    url: SITE_URL,
-    logo: `${SITE_URL}/favicon.png`,
-    email: 'support@thebarbersbook.com',
-    sameAs: [
-      'https://www.instagram.com/barbers_book/',
-      'https://www.tiktok.com/@barbers_book',
-    ],
-  },
-]
+  })
+  return data
+}
+
+// Structured data for a prerendered page; none for the legal pages.
+export function jsonLd(route: RouteMeta): Record<string, unknown>[] {
+  if (route.guide) return guideJsonLd(route, route.guide)
+  if (route.path === '/' || route.path === '/es') return homeJsonLd(route)
+  return []
+}
 
 // Keeps the title and description in sync on client-side navigation. The
 // prerendered HTML already has the right tags for the first load.
