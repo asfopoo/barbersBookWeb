@@ -51,16 +51,17 @@ function Slider({
 
 // Same math as the app's Money screen: the shop takes its cut (commission on
 // services, or flat chair rent), expenses come off, and the tax set-aside is
-// a percentage of what's left.
-export default function Calculator() {
+// a percentage of what's left. Used on the home page and on the calculator
+// page; `placement` says which one in analytics.
+export function CalculatorCard({ placement, className = '' }: { placement: string; className?: string }) {
   const t = useT().calc
   const storeUrl = useStoreUrl()
-  const root = useReveal<HTMLElement>()
   const [services, setServices] = useState(1200)
-  const [tips, setTips] = useState(150)
+  // Starting values match the worked example on the calculator page.
+  const [tips, setTips] = useState(160)
   const [mode, setMode] = useState<'commission' | 'rent'>('commission')
   const [pct, setPct] = useState(40)
-  const [rent, setRent] = useState(250)
+  const [rent, setRent] = useState(240)
   const [expenses, setExpenses] = useState(40)
   const [rate, setRate] = useState(25)
   const tracked = useRef(false)
@@ -69,7 +70,7 @@ export default function Calculator() {
     set(v)
     if (!tracked.current) {
       tracked.current = true
-      track('marketing_calculator_used')
+      track('marketing_calculator_used', { placement })
     }
   }
 
@@ -89,16 +90,7 @@ export default function Calculator() {
   const total = segs.reduce((s, x) => s + x.value, 0) || 1
 
   return (
-    <section id="calculator" ref={root} className="relative py-24 md:py-36">
-      <div className="pointer-events-none absolute inset-x-0 top-1/2 h-[600px] -translate-y-1/2 bg-[radial-gradient(ellipse_50%_50%_at_50%_50%,rgba(10,132,255,0.10),transparent)]" aria-hidden />
-      <div className="relative mx-auto max-w-6xl px-5">
-        <div className="reveal mx-auto max-w-3xl text-center">
-          <Eyebrow>{t.eyebrow}</Eyebrow>
-          <h2 className="mt-5 font-display text-[clamp(2.2rem,5.5vw,4rem)] font-bold leading-[1.02] tracking-[-0.03em] text-white">{t.title}</h2>
-          <p className="mt-5 text-lg text-zinc-400 md:text-xl">{t.subtitle}</p>
-        </div>
-
-        <div className="reveal card-surface mt-14 grid overflow-hidden rounded-[28px] lg:grid-cols-[1fr_1.05fr] [--d:120ms]">
+    <div className={`card-surface grid overflow-hidden rounded-[28px] lg:grid-cols-[1fr_1.05fr] ${className}`}>
           {/* Inputs */}
           <div className="space-y-7 p-6 md:p-10">
             <Slider label={t.services} value={services} min={200} max={4000} step={50} onChange={touch(setServices)} format={money} />
@@ -125,7 +117,7 @@ export default function Calculator() {
             {mode === 'commission' ? (
               <Slider label={t.shopPct} value={pct} min={0} max={70} step={5} onChange={touch(setPct)} format={(v) => `${v}%`} color="#8e8e93" />
             ) : (
-              <Slider label={t.rentWeek} value={rent} min={0} max={800} step={25} onChange={touch(setRent)} format={money} color="#8e8e93" />
+              <Slider label={t.rentWeek} value={rent} min={0} max={800} step={10} onChange={touch(setRent)} format={money} color="#8e8e93" />
             )}
             <Slider label={t.expenses} value={expenses} min={0} max={400} step={10} onChange={touch(setExpenses)} format={money} color="#8e8e93" />
             <Slider label={t.taxRate} value={rate} min={0} max={40} step={1} onChange={touch(setRate)} format={(v) => `${v}%`} color="#ff9f0a" />
@@ -168,7 +160,7 @@ export default function Calculator() {
 
             <a
               href={storeUrl}
-              onClick={() => trackStore('calculator', 'auto')}
+              onClick={() => trackStore(placement, 'auto')}
               className="group mt-9 inline-flex items-center justify-center gap-2 rounded-xl bg-[#0a84ff] px-6 py-3.5 font-semibold text-white transition hover:bg-[#2b95ff]"
             >
               {t.cta}
@@ -176,7 +168,25 @@ export default function Calculator() {
             </a>
             <p className="mt-5 text-xs leading-relaxed text-zinc-600">{t.disclaimer}</p>
           </div>
+    </div>
+  )
+}
+
+export default function Calculator() {
+  const t = useT().calc
+  const root = useReveal<HTMLElement>()
+
+  return (
+    <section id="calculator" ref={root} className="relative py-24 md:py-36">
+      <div className="pointer-events-none absolute inset-x-0 top-1/2 h-[600px] -translate-y-1/2 bg-[radial-gradient(ellipse_50%_50%_at_50%_50%,rgba(10,132,255,0.10),transparent)]" aria-hidden />
+      <div className="relative mx-auto max-w-6xl px-5">
+        <div className="reveal mx-auto max-w-3xl text-center">
+          <Eyebrow>{t.eyebrow}</Eyebrow>
+          <h2 className="mt-5 font-display text-[clamp(2.2rem,5.5vw,4rem)] font-bold leading-[1.02] tracking-[-0.03em] text-white">{t.title}</h2>
+          <p className="mt-5 text-lg text-zinc-400 md:text-xl">{t.subtitle}</p>
         </div>
+
+        <CalculatorCard placement="calculator" className="reveal mt-14 [--d:120ms]" />
       </div>
     </section>
   )

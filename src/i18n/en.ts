@@ -180,7 +180,7 @@ const en = {
       {
         icon: 'receipt' as IconName,
         title: 'Expenses',
-        body: 'Chair rent, supplies, tools. Every deductible cost in one place.',
+        body: 'Chair rent, supplies, tools. Every cost of the chair in one place.',
         size: 'sm',
       },
       {
@@ -275,7 +275,8 @@ const en = {
     ],
     premiumName: 'Premium',
     trial: '14-day free trial',
-    perMonth: '/ month',
+    premiumPrice: '$4.99',
+    premiumPriceUnit: '/ month',
     premiumNote: 'Free for 14 days, then $4.99/mo. Cancel anytime.',
     premiumLead: 'Everything in Free, plus:',
     premiumFeatures: [

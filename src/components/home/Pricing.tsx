@@ -49,8 +49,8 @@ export default function Pricing() {
                 </span>
               </div>
               <p className="mt-4 flex items-end gap-3">
-                <span className="font-display text-6xl font-extrabold tracking-tight text-white">$4.99</span>
-                <span className="mb-2 text-zinc-500">{t.perMonth}</span>
+                <span className="font-display text-6xl font-extrabold tracking-tight text-white">{t.premiumPrice}</span>
+                <span className="mb-2 text-zinc-500">{t.premiumPriceUnit}</span>
               </p>
               <p className="mt-2 text-zinc-500">{t.premiumNote}</p>
               <p className="mt-8 text-sm font-semibold text-zinc-300">{t.premiumLead}</p>

@@ -1,6 +1,9 @@
-import { Routes, Route, Navigate } from 'react-router-dom'
+import { useEffect } from 'react'
+import { Routes, Route, Navigate, useLocation, useNavigationType } from 'react-router-dom'
 import { useRouteMeta } from './seo'
+import { GUIDE_PAGES } from './i18n'
 import HomePage from './pages/Home'
+import GuidePage from './pages/Guide'
 import PrivacyPolicy from './pages/PrivacyPolicy'
 import TermsOfService from './pages/TermsOfService'
 import CookiePolicy from './pages/CookiePolicy'
@@ -24,8 +27,20 @@ import AdminAffiliateDetail from './pages/admin/AdminAffiliateDetail'
 import AdminVersions from './pages/admin/AdminVersions'
 import ProtectedRoute from './components/admin/ProtectedRoute'
 
+// A link to another page opens it at the top. Back and forward keep the
+// browser's own scroll position, and so does the first load.
+function useScrollTopOnNavigate() {
+  const { pathname } = useLocation()
+  const type = useNavigationType()
+
+  useEffect(() => {
+    if (type !== 'POP') window.scrollTo({ top: 0, behavior: 'instant' })
+  }, [pathname, type])
+}
+
 function App() {
   useRouteMeta()
+  useScrollTopOnNavigate()
 
   return (
     <div className="min-h-screen bg-gray-950">
@@ -35,6 +50,9 @@ function App() {
         <Route path="/privacy" element={<PrivacyPolicy />} />
         <Route path="/terms" element={<TermsOfService />} />
         <Route path="/cookies" element={<CookiePolicy />} />
+        {GUIDE_PAGES.map(({ path, id, lang }) => (
+          <Route key={path} path={path} element={<GuidePage id={id} lang={lang} />} />
+        ))}
         <Route path="/r/:code" element={<Referral />} />
         <Route path="/a/:token" element={<AffiliateStats />} />
         

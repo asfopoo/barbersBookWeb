@@ -3,9 +3,11 @@ import { StrictMode } from 'react'
 import { renderToString } from 'react-dom/server'
 import { StaticRouter } from 'react-router-dom'
 import HomePage from './pages/Home'
+import GuidePage from './pages/Guide'
 import PrivacyPolicy from './pages/PrivacyPolicy'
 import TermsOfService from './pages/TermsOfService'
 import CookiePolicy from './pages/CookiePolicy'
+import { GUIDE_PAGES } from './i18n'
 
 // Build-time renderer for the public pages (see scripts/prerender.mjs). It
 // mirrors the markup App renders for these routes so the client can hydrate it.
@@ -15,6 +17,7 @@ const PAGES: Record<string, () => React.JSX.Element> = {
   '/privacy': PrivacyPolicy,
   '/terms': TermsOfService,
   '/cookies': CookiePolicy,
+  ...Object.fromEntries(GUIDE_PAGES.map(({ path, id, lang }) => [path, () => <GuidePage id={id} lang={lang} />])),
 }
 
 export function render(path: string): string {
@@ -30,4 +33,5 @@ export function render(path: string): string {
   )
 }
 
-export { ROUTES, homeJsonLd, SITE_URL, OG_IMAGE } from './seo'
+export { ROUTES, jsonLd, SITE_URL, OG_IMAGE } from './seo'
+export { llmsTxt, llmsFullTxt } from './llms'
