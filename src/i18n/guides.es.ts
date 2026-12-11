@@ -288,7 +288,7 @@ const es: GuidesDict = {
               type: 'ul',
               items: [
                 'No cobra con tarjeta. Lleva la cuenta del dinero y nunca lo toca.',
-                'No cobra anticipos ni cargos por no presentarse.',
+                'Todavía no cobra anticipos ni cargos por no presentarse.',
                 'No es un directorio donde clientes nuevos buscan barbero.',
                 'No es una caja registradora, ni un sistema de nómina o inventario para una barbería grande.',
               ],
@@ -302,10 +302,22 @@ const es: GuidesDict = {
               type: 'ul',
               items: [
                 'Quieres que tus clientes paguen con tarjeta dentro de la app.',
-                'Quieres cobrar anticipos o cargos por no presentarse.',
+                'Necesitas cobrar anticipos o cargos por no presentarse hoy mismo.',
                 'Quieres que clientes nuevos te encuentren en un directorio.',
                 'Tienes una barbería que necesita caja, nómina e inventario en un solo sistema.',
               ],
+            },
+          ],
+        },
+        {
+          heading: '¿Y la protección contra inasistencias?',
+          blocks: [
+            {
+              type: 'ask',
+              text: "Cobrarle a un cliente que falta sin cancelar todavía no está en Barber's Book. Si esa es la función por la que pagarías, dínoslo. Leemos cada mensaje y los estamos contando.",
+              label: 'Dinos que quieres protección contra inasistencias',
+              subject: 'Quiero protección contra inasistencias',
+              event: 'marketing_no_show_interest',
             },
           ],
         },
@@ -384,6 +396,10 @@ const es: GuidesDict = {
         {
           q: "¿Barber's Book cobra con tarjeta?",
           a: 'No. Lleva la cuenta de tu dinero y nunca lo toca. No hay pagos con tarjeta, depósitos a tu banco, anticipos ni comisiones por procesar. Tú anotas cómo pagó cada cliente: efectivo, Venmo, Cash App, Zelle o un tipo que tú agregues.',
+        },
+        {
+          q: "¿Barber's Book tiene protección contra inasistencias?",
+          a: 'Todavía no. Hoy la app no guarda una tarjeta ni le cobra a un cliente que falta sin cancelar. Si la quieres, escribe a support@thebarbersbook.com y dínoslo. Estamos contando las solicitudes.',
         },
         {
           q: '¿Sirve si rento mi silla o trabajo por comisión?',
