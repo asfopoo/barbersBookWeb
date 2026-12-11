@@ -15,7 +15,7 @@ export default function TermsOfService() {
       {/* Content */}
       <div className="container mx-auto px-6 py-16 max-w-4xl">
         <h1 className="text-4xl font-bold text-gray-900 mb-4">Terms of Service</h1>
-        <p className="text-gray-600 mb-8">Last updated: November 13, 2026</p>
+        <p className="text-gray-600 mb-8">Last updated: December 11, 2026</p>
 
         <div className="prose prose-lg max-w-none">
           <section className="mb-8">
@@ -126,16 +126,16 @@ export default function TermsOfService() {
             
             <h3 className="text-xl font-semibold text-gray-900 mb-3">6.1 Subscription Plans</h3>
             <p className="text-gray-700 mb-4">
-              We offer a Free plan and a paid Premium plan at $4.99 per month. Premium is the only paid subscription available. Paid subscriptions are billed on a recurring monthly basis through your chosen app store (Apple App Store or Google Play Store).
+              We offer a Free plan and a paid Premium plan. Premium is the only paid subscription available. In the United States Premium costs $4.99 per month. In other countries the price is set per country and currency, and your app store shows it to you before you subscribe. Paid subscriptions are billed on a recurring monthly basis through your chosen app store (Apple App Store or Google Play Store).
             </p>
             <ul className="list-disc pl-6 text-gray-700 mb-4 space-y-2">
               <li><strong>Free:</strong> Unlimited earnings and tip logging, expense tracking, take-home for the current and previous month, a running tax estimate, your booking link and walk-in waitlist, your client list with recent visits, and service management.</li>
-              <li><strong>Premium ($4.99/month):</strong> Everything in Free, plus unlimited history (including take-home history and the year view), tax set-aside tracking, clients due for a cut and full client visit history, recurring appointments, unlimited data export, additional shop locations, custom wording for the texts and emails your clients receive, and your shop's branding on every customer-facing surface (booking page, waitlist, texts, emails).</li>
+              <li><strong>Premium:</strong> Everything in Free, plus unlimited history (including take-home history and the year view), tax set-aside tracking, clients due for a cut and full client visit history, recurring appointments, unlimited data export, additional shop locations, custom wording for the texts and emails your clients receive, and your shop's branding on every customer-facing surface (booking page, waitlist, texts, emails).</li>
             </ul>
 
             <h3 className="text-xl font-semibold text-gray-900 mb-3">6.2 Free Trial</h3>
             <p className="text-gray-700 mb-4">
-              New Premium subscribers may be eligible for a 14-day free trial. Eligibility is determined by Apple App Store or Google Play, typically limited to users who have not previously subscribed to Premium. The trial begins when you start the subscription. If you do not cancel before the 14-day trial period ends, your subscription will automatically convert to a paid Premium subscription at $4.99 per month, and your payment method on file with the app store will be charged. You may cancel at any time during the trial through your app store account settings to avoid being charged.
+              New Premium subscribers may be eligible for a 14-day free trial. Eligibility is determined by Apple App Store or Google Play, typically limited to users who have not previously subscribed to Premium. The trial begins when you start the subscription. If you do not cancel before the 14-day trial period ends, your subscription will automatically convert to a paid Premium subscription at the monthly price your app store showed you when you started the trial, and your payment method on file with the app store will be charged. You may cancel at any time during the trial through your app store account settings to avoid being charged.
             </p>
 
             <h3 className="text-xl font-semibold text-gray-900 mb-3">6.3 Auto-Renewal</h3>
