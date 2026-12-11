@@ -25,6 +25,7 @@ import AdminReferrals from './pages/admin/AdminReferrals'
 import AdminAffiliates from './pages/admin/AdminAffiliates'
 import AdminAffiliateDetail from './pages/admin/AdminAffiliateDetail'
 import AdminVersions from './pages/admin/AdminVersions'
+import AdminNoShow from './pages/admin/AdminNoShow'
 import ProtectedRoute from './components/admin/ProtectedRoute'
 
 // A link to another page opens it at the top. Back and forward keep the
@@ -102,6 +103,14 @@ function App() {
           element={
             <ProtectedRoute>
               <AdminVersions />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/no-show"
+          element={
+            <ProtectedRoute>
+              <AdminNoShow />
             </ProtectedRoute>
           }
         />
