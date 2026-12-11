@@ -23,6 +23,7 @@ function summary(): string[] {
     `- Free includes: ${pricing.freeFeatures.join('; ')}.`,
     `- Premium adds: ${pricing.premiumFeatures.join('; ')}.`,
     '- It tracks money and never handles it: no card payments, no payouts, no deposits and no processing fees. Barbers record how each client paid (cash, Venmo, Cash App, Zelle or their own types).',
+    '- No-show protection (charging a client who misses without cancelling) is not in the app yet. Barbers who want it can write to support@thebarbersbook.com.',
     '- It works for commission barbers, booth renters, barbers who pay a per-cut fee, and shop owners.',
     '- The tax number is a running estimate from what the barber logged. It is not tax advice and the app holds no money.',
     '- Languages: English and Spanish, in the app, on the booking page and in client messages.',
@@ -79,6 +80,8 @@ function blockText(block: Block, lang: Lang): string {
       const row = (cells: string[]) => `| ${cells.join(' | ')} |`
       return [row(block.head), row(block.head.map(() => '---')), ...block.rows.map(row)].join('\n')
     }
+    case 'ask':
+      return `${block.text} ${block.label}: support@thebarbersbook.com`
     case 'link':
       return `[${block.label}](${abs(GUIDES[lang].guides[block.to].path)})`
   }

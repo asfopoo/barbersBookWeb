@@ -4,6 +4,7 @@ import Footer from '../components/home/Footer'
 import { CalculatorCard } from '../components/home/Calculator'
 import { Eyebrow, Icon, StoreBadges } from '../components/home/shared'
 import { GUIDES, LangContext, type Lang } from '../i18n'
+import { track } from '../lib/analytics'
 import { GUIDE_IDS, type Block, type GuideId } from '../i18n/guides'
 
 // A guide page: one plain question answered at the top, then the detail.
@@ -13,7 +14,9 @@ import { GUIDE_IDS, type Block, type GuideId } from '../i18n/guides'
 const H2 = 'mt-14 font-display text-2xl font-bold tracking-[-0.02em] text-white md:text-3xl'
 const BODY = 'mt-5 text-[17px] leading-relaxed text-zinc-300'
 
-function BlockView({ block, lang }: { block: Block; lang: Lang }) {
+const SUPPORT_EMAIL = 'support@thebarbersbook.com'
+
+function BlockView({ block, lang, guide }: { block: Block; lang: Lang; guide: GuideId }) {
   switch (block.type) {
     case 'p':
       return <p className={BODY}>{block.text}</p>
@@ -68,6 +71,22 @@ function BlockView({ block, lang }: { block: Block; lang: Lang }) {
           </table>
         </div>
       )
+    case 'ask':
+      return (
+        <>
+          <p className={BODY}>{block.text}</p>
+          <p className="mt-5">
+            <a
+              href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(block.subject)}`}
+              onClick={() => track(block.event, { placement: guide, lang })}
+              className="inline-flex items-center gap-2 rounded-xl border border-white/15 px-5 py-3 font-semibold text-white transition hover:bg-white/5"
+            >
+              {block.label}
+              <Icon name="arrow" className="h-4 w-4" />
+            </a>
+          </p>
+        </>
+      )
     case 'link':
       return (
         <p className="mt-5">
@@ -119,7 +138,7 @@ export default function GuidePage({ id, lang = 'en' }: { id: GuideId; lang?: Lan
                 <section key={section.heading}>
                   <h2 className={H2}>{section.heading}</h2>
                   {section.blocks.map((block, i) => (
-                    <BlockView key={i} block={block} lang={lang} />
+                    <BlockView key={i} block={block} lang={lang} guide={id} />
                   ))}
                 </section>
               ))}

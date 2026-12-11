@@ -20,6 +20,9 @@ export type Block =
   | { type: 'note'; text: string }
   // a link to another guide
   | { type: 'link'; label: string; to: GuideId }
+  // a line asking the reader to write to support about something we are
+  // gauging interest in; the link opens an email and its clicks are counted
+  | { type: 'ask'; text: string; label: string; subject: string; event: string }
 
 export type Section = { heading: string; blocks: Block[] }
 

@@ -290,7 +290,7 @@ const en: GuidesDict = {
               type: 'ul',
               items: [
                 'It does not take card payments. It tracks money and never touches it.',
-                'It does not charge deposits or no-show fees.',
+                'It does not charge deposits or no-show fees yet.',
                 'It is not a marketplace where new clients search for a barber.',
                 'It is not a point of sale, payroll or inventory system for a large shop.',
               ],
@@ -304,10 +304,22 @@ const en: GuidesDict = {
               type: 'ul',
               items: [
                 'You want clients to pay by card inside the app.',
-                'You want to charge deposits or no-show fees.',
+                'You need to charge deposits or no-show fees today.',
                 'You want new clients to find you in a marketplace.',
                 'You run a shop that needs a register, payroll and inventory in one system.',
               ],
+            },
+          ],
+        },
+        {
+          heading: 'What about no-show protection?',
+          blocks: [
+            {
+              type: 'ask',
+              text: "Charging a client who misses without cancelling is not in Barber's Book yet. If that is the feature you would pay for, tell us. We read every message and we are counting them.",
+              label: 'Tell us you want no-show protection',
+              subject: 'I want no-show protection',
+              event: 'marketing_no_show_interest',
             },
           ],
         },
@@ -386,6 +398,10 @@ const en: GuidesDict = {
         {
           q: "Does Barber's Book take card payments?",
           a: 'No. It tracks your money and never touches it. There are no card payments, payouts, deposits or processing fees. You record how each client paid: cash, Venmo, Cash App, Zelle or a type you add.',
+        },
+        {
+          q: "Does Barber's Book have no-show protection?",
+          a: 'Not yet. Today the app does not keep a card on file or charge a client who misses without cancelling. If you want that, write to support@thebarbersbook.com and say so. We are counting the requests.',
         },
         {
           q: 'Does it work for booth renters and commission barbers?',
