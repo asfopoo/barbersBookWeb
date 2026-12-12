@@ -438,7 +438,7 @@ export function describeEvent(event: {
         text: withExtra(
           // More than one try on a single card setup can only be made straight at Stripe, around the card page.
           d.offScript ? 'Card declined in a try made straight at Stripe, not through the card page' : 'Card declined while saving',
-          [spaced(d.declineCode ?? d.code), cardWords(d)].filter(Boolean).join(', '),
+          [declineWords(d.declineCode ?? d.code), cardWords(d)].filter(Boolean).join(', '),
         ),
         tone: d.offScript ? 'bad' : 'warn',
       };
@@ -456,7 +456,11 @@ export function describeEvent(event: {
       return { text: withExtra('Card link closed without a card', holdFailureWords(d.reason)), tone: 'plain' };
     case 'card_hold_expired':
       return {
-        text: d.pageOpened ? 'Card link ran out. The client opened it but saved no card.' : 'Card link ran out. The client never opened it.',
+        text: d.cardTried
+          ? 'Card link ran out. The client tried a card, but none was saved in time and none was kept.'
+          : d.pageOpened
+            ? 'Card link ran out. The client opened it but saved no card.'
+            : 'Card link ran out. The client never opened it.',
         tone: 'plain',
       };
 
@@ -524,6 +528,12 @@ export function describeEvent(event: {
     default:
       return { text: sentence(event.type), tone: 'plain' };
   }
+}
+
+/** Stripe's code for why a card was not accepted, in plain words where the code alone would not say. */
+function declineWords(code: unknown): string {
+  if (code === 'setup_intent_authentication_failure') return "the bank's approval step was not passed";
+  return spaced(code);
 }
 
 function holdFailureWords(reason: unknown): string {
