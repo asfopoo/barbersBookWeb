@@ -3,5 +3,6 @@ Disallow: /admin
 Disallow: /r/
 Disallow: /stripe-return
 Disallow: /stripe-refresh
+Disallow: /id-check-return
 
 Sitemap: https://www.thebarbersbook.com/sitemap.xml
