@@ -64,7 +64,7 @@ export default function TermsOfService() {
 
             <h3 className="text-xl font-semibold text-gray-900 mb-3">4.1 Previously Connected Payment Accounts</h3>
             <p className="text-gray-700 mb-4">
-              The Service no longer offers in-app card payment processing. If you previously connected a payment account through Stripe, that account, including any remaining balance, payouts, refunds, and disputes, continues to be governed by Stripe's Connected Account Agreement available at <a href="https://stripe.com/legal/connect-account" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">https://stripe.com/legal/connect-account</a>. You remain responsible for refunds and disputes on payments you processed.
+              The Service does not offer general in-app card payment processing. The one exception is no-show protection, described in Section 4.3. If you previously connected a payment account through Stripe, that account, including any remaining balance, payouts, refunds, and disputes, continues to be governed by Stripe's Connected Account Agreement available at <a href="https://stripe.com/legal/connect-account" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">https://stripe.com/legal/connect-account</a>. You remain responsible for refunds and disputes on payments you processed.
             </p>
 
             <h3 className="text-xl font-semibold text-gray-900 mb-3">4.2 Tax Estimation Features</h3>
@@ -80,6 +80,31 @@ export default function TermsOfService() {
             <p className="text-gray-700 mb-4">
               We strongly recommend consulting with a qualified tax professional (CPA, enrolled agent, or tax attorney) for accurate tax guidance specific to your situation. The platform and its operators are not responsible for any inaccuracies in tax estimates or any consequences resulting from reliance on these estimates.
             </p>
+
+            <h3 className="text-xl font-semibold text-gray-900 mb-3">4.3 No-Show Protection</h3>
+            <p className="text-gray-700 mb-4">
+              No-show protection lets a barber ask clients to save a card when they book online, and charge a fee if a client misses the appointment. It is offered only to barbers we approve, one at a time. It requires an active Premium subscription and a connected Stripe account, which is governed by Stripe's Connected Account Agreement. We may decline a request, and we may pause or end a barber's access at any time, including automatically when our systems see unusual card activity.
+            </p>
+            <p className="text-gray-700 mb-4">
+              <strong>If you are a barber using no-show protection:</strong>
+            </p>
+            <ul className="list-disc pl-6 text-gray-700 mb-4 space-y-2">
+              <li>You choose your fee from the amounts offered in the app. The fee for an appointment is never more than the price of the service that was booked.</li>
+              <li>You may charge the fee only when a client who saved a card for that appointment did not show up and did not cancel before the free-cancellation time they were shown. An appointment that was cancelled, or moved to another time after the card was saved, cannot be charged. The number of fees you can charge in a day and in a week is limited.</li>
+              <li>We keep a percentage of each fee, shown to you in the app before you turn the feature on. The rest is paid to your connected Stripe account after a holding period, currently 7 days.</li>
+              <li>We may refund a fee to a client when we believe it was charged in error. If a fee is refunded or disputed, your share of it is not paid, and if it was already paid it may be taken back from your connected account.</li>
+              <li>You are responsible for charging only clients who actually missed their appointment. Charging clients who showed up, who cancelled in time, or whom you turned away is misuse and ends your access.</li>
+            </ul>
+            <p className="text-gray-700 mb-4">
+              <strong>If you are booking with a barber who uses no-show protection:</strong>
+            </p>
+            <ul className="list-disc pl-6 text-gray-700 mb-4 space-y-2">
+              <li>You are asked to save a card before your booking is confirmed. You are not charged when you save it.</li>
+              <li>By saving the card you authorize the barber, through The Barber's Book, to charge the no-show fee shown to you when you booked if you miss that appointment without cancelling before the free-cancellation time shown to you. You can cancel free of charge until that time using the link in your confirmation text.</li>
+              <li>Your card details are collected and stored by Stripe. We do not see or store your full card number.</li>
+              <li>The card stays on file with that barber so your next booking with them is quicker. Each later booking shows its own fee and free-cancellation time before you confirm it.</li>
+              <li>To have a saved card removed, or to question a charge, email <a href="mailto:support@thebarbersbook.com" className="text-blue-600 hover:underline">support@thebarbersbook.com</a>.</li>
+            </ul>
           </section>
 
           <section className="mb-8">
