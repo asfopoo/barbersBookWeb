@@ -15,7 +15,7 @@ export default function PrivacyPolicy() {
       {/* Content */}
       <div className="container mx-auto px-6 py-16 max-w-4xl">
         <h1 className="text-4xl font-bold text-gray-900 mb-4">Privacy Policy</h1>
-        <p className="text-gray-600 mb-8">Last updated: December 11, 2026</p>
+        <p className="text-gray-600 mb-8">Last updated: December 12, 2026</p>
 
         <div className="prose prose-lg max-w-none">
           <section className="mb-8">
@@ -57,7 +57,13 @@ export default function PrivacyPolicy() {
 
             <h3 className="text-xl font-semibold text-gray-900 mb-3">2.3 Card Payments</h3>
             <p className="text-gray-700 mb-4">
-              The Service does not process general card payments. The one exception is no-show protection, which lets a client save a card when booking with a barber we have approved for it. Stripe collects and stores the card details. We receive and keep only limited details about a saved card: its brand, last 4 digits, whether it is a credit or debit card, the country it was issued in, and an identifier from Stripe that lets us recognize the same card again. We keep them, together with the name and phone number given for the booking, to show which card is on file, to charge a no-show fee the client agreed to, and to detect fraud. We never store full card numbers. To have a saved card removed, email <a href="mailto:support@thebarbersbook.com" className="text-blue-600 hover:underline">support@thebarbersbook.com</a>.
+              The Service does not process general card payments. The one exception is no-show protection, which lets a client save a card when booking with a barber who uses it. Stripe collects and stores the card details. We receive and keep only limited details about a saved card: its brand, last 4 digits, whether it is a credit or debit card, the country it was issued in, and an identifier from Stripe that lets us recognize the same card again. We keep them, together with the name and phone number given for the booking, to show which card is on file, to charge a no-show fee the client agreed to, and to detect fraud. We never store full card numbers. To have a saved card removed, email <a href="mailto:support@thebarbersbook.com" className="text-blue-600 hover:underline">support@thebarbersbook.com</a>.
+            </p>
+            <p className="text-gray-700 mb-4">
+              A barber who subscribes to Premium Protect confirms their identity once through Stripe, by showing a government-issued photo ID and a selfie. Stripe collects and stores those images and checks them, which includes comparing the face in the selfie with the photo on the ID. We do not receive or store the images. We receive and keep the result of the check, the name on the ID, and the number of attempts, to confirm who we are paying and to detect fraud.
+            </p>
+            <p className="text-gray-700 mb-4">
+              To detect a barber charging their own card, we keep the IP address a card was saved from, and the networks a barber's app has connected from, for up to 90 days.
             </p>
             <p className="text-gray-700 mb-4">
               If you previously connected a payment account through Stripe, Stripe continues to process the data for that account, including payouts, refunds, and disputes. We retain limited records of past transactions (amounts, dates, last 4 digits of the card) as part of your earnings history. We never stored full card numbers.
@@ -182,7 +188,7 @@ export default function PrivacyPolicy() {
               Our Service uses third-party services that have their own privacy policies:
             </p>
             <ul className="list-disc pl-6 text-gray-700 mb-4 space-y-2">
-              <li>Stripe (saved cards for no-show protection, and connected payment accounts): <a href="https://stripe.com/privacy" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">https://stripe.com/privacy</a></li>
+              <li>Stripe (saved cards for no-show protection, identity checks for barbers, and connected payment accounts): <a href="https://stripe.com/privacy" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">https://stripe.com/privacy</a></li>
               <li>RevenueCat (subscriptions): <a href="https://www.revenuecat.com/privacy" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">https://www.revenuecat.com/privacy</a></li>
               <li>AWS (hosting & storage): <a href="https://aws.amazon.com/privacy" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">https://aws.amazon.com/privacy</a></li>
               <li>PostHog (analytics): <a href="https://posthog.com/privacy" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">https://posthog.com/privacy</a></li>
