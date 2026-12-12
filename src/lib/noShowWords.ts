@@ -13,6 +13,12 @@ export function cents(value: number | null | undefined): string {
   return usd((Number(value) || 0) / 100);
 }
 
+/** Card processing kept from each fee, as "3.5% + $0.50", or "3.5%" when nothing is fixed. */
+export function cardCost(settings: { cardFeePercent: number; cardFeeFixedCents: number }): string {
+  const percent = `${Number(settings.cardFeePercent) || 0}%`;
+  return settings.cardFeeFixedCents > 0 ? `${percent} + ${cents(settings.cardFeeFixedCents)}` : percent;
+}
+
 /** A barber's fee, which the API sends in whole dollars. */
 export function feeDollars(value: number): string {
   return Number.isInteger(value) ? `$${value}` : usd(value);
@@ -363,7 +369,21 @@ export function describeEvent(event: {
     case 'request_recorded':
       return { text: 'Asked for no-show protection', tone: 'plain' };
     case 'approved':
-      return { text: 'Approved for no-show protection', tone: 'good' };
+      return { text: 'Granted no-show protection by you', tone: 'good' };
+    case 'plan_started':
+      return {
+        text: d.firstTime === false
+          ? 'Subscribed to the level with no-show protection again'
+          : 'Subscribed to the level with no-show protection. Nobody approved this.',
+        tone: 'good',
+      };
+    case 'plan_ended':
+      return {
+        text: d.keptByOwnerGrant === true
+          ? 'Their subscription level ended. They keep protection because you granted it.'
+          : 'Their subscription level ended, and no-show protection with it',
+        tone: 'plain',
+      };
     case 'declined':
       return { text: 'Request declined', tone: 'plain' };
     case 'revoked':

@@ -32,6 +32,7 @@ import {
   actorWords,
   appointmentWhen,
   approvalBlockWords,
+  cardCost,
   cents,
   chargeStatusWords,
   describeEvent,
@@ -620,7 +621,14 @@ export default function AdminNoShow() {
               {b.name || b.email}
             </Link>
             <div className="text-xs text-gray-500">{b.email}</div>
-            {b.enabledAt && <div className="text-xs text-gray-500">Approved {localDate(b.enabledAt)}</div>}
+            {b.source === 'plan' ? (
+              <div className="text-xs text-gray-500">
+                On the subscription level{b.planStartedAt ? ` since ${localDate(b.planStartedAt)}` : ''}
+                {b.planActive === false ? ' (ended)' : ''}
+              </div>
+            ) : (
+              b.enabledAt && <div className="text-xs text-gray-500">Granted by you {localDate(b.enabledAt)}</div>
+            )}
           </td>
           <td className={`${TD} min-w-44`}>
             <Badge tone={status.tone}>{status.label}</Badge>
@@ -675,13 +683,16 @@ export default function AdminNoShow() {
                   Pause
                 </button>
               )}
-              <button
-                onClick={() => ask({ kind: 'revoke', id: b.id, email: b.email })}
-                disabled={busy}
-                className={`${BTN} border border-red-200 text-red-700 hover:bg-red-50`}
-              >
-                Turn off
-              </button>
+              {/* A barber on the subscription level has it from the stores. Pause is how you stop them. */}
+              {b.source !== 'plan' && (
+                <button
+                  onClick={() => ask({ kind: 'revoke', id: b.id, email: b.email })}
+                  disabled={busy}
+                  className={`${BTN} border border-red-200 text-red-700 hover:bg-red-50`}
+                >
+                  Turn off
+                </button>
+              )}
               {detailsButton(b.id)}
             </div>
           </td>
@@ -716,7 +727,7 @@ export default function AdminNoShow() {
           <td className={`${TD} text-right whitespace-nowrap`}>
             <div className="text-gray-900 font-medium">{cents(c.amountCents)}</div>
             <div className="text-xs text-gray-500">Barber {cents(share)}</div>
-            <div className="text-xs text-gray-500">Platform {cents(c.platformFeeCents)}</div>
+            <div className="text-xs text-gray-500">Card costs {cents(c.platformFeeCents)}</div>
           </td>
           <td className={TD}>
             <Badge tone={status.tone}>{status.label}</Badge>
@@ -862,7 +873,7 @@ export default function AdminNoShow() {
           <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
             <StatCard label="Held for barbers" value={cents(o.totals.heldCents)} hint="Their share of charges, not paid to them yet" />
             <StatCard label="Charged, last 30 days" value={cents(o.totals.chargedLast30DaysCents)} hint="Not counting refunds and disputes" />
-            <StatCard label="Platform's cut, last 30 days" value={cents(o.totals.platformLast30DaysCents)} hint={`${o.settings.platformFeePercent}% of each fee`} />
+            <StatCard label="Kept for card costs, last 30 days" value={cents(o.totals.platformLast30DaysCents)} hint={`${cardCost(o.settings)} of each fee`} />
             <StatCard
               label="Disputed charges"
               value={String(o.totals.disputes ?? o.totals.openDisputes)}
@@ -876,7 +887,7 @@ export default function AdminNoShow() {
         <Section
           id="requests"
           title={`Requests (${o.requests.length})`}
-          intro={`Barbers who asked for no-show protection, oldest first. A barber can be approved after ${o.settings.minTenureDays} days on the app, with Premium.`}
+          intro={`Barbers who asked for no-show protection before it was sold as a subscription level, oldest first. Nobody needs your approval to subscribe. You can still grant it by hand here, after ${o.settings.minTenureDays} days on the app, with Premium.`}
         >
           {o.requests.length === 0 ? (
             <Empty>No requests waiting. A barber shows up here when they ask for no-show protection in the app.</Empty>
@@ -932,10 +943,10 @@ export default function AdminNoShow() {
         <Section
           id="barbers"
           title={`Barbers with no-show protection (${o.barbers.length})`}
-          intro="Everyone you approved, newest first. The charge limit counts charges in the last 24 hours and the last 7 days."
+          intro="Everyone who has it, newest first: barbers on the subscription level, who needed no approval, and barbers you granted it to by hand. Pause anyone who looks wrong. The charge limit counts charges in the last 24 hours and the last 7 days."
         >
           {o.barbers.length === 0 ? (
-            <Empty>No barber has no-show protection yet. Approve a request and they show up here.</Empty>
+            <Empty>No barber has no-show protection yet. They show up here when they subscribe to the level, or when you grant it.</Empty>
           ) : (
             <div className="bg-white rounded-lg border border-gray-200 overflow-x-auto">
               <table className="min-w-full divide-y divide-gray-200 text-sm">
@@ -1023,8 +1034,8 @@ export default function AdminNoShow() {
               charged more than the price of the service they booked.
             </li>
             <li>
-              The platform keeps {o.settings.platformFeePercent}% of each fee. The barber gets the rest {o.settings.transferHoldDays}{' '}
-              days after the charge, unless it is refunded or disputed first.
+              Card processing of {cardCost(o.settings)} is kept from each fee. The barber gets the rest{' '}
+              {o.settings.transferHoldDays} days after the charge, unless it is refunded or disputed first.
             </li>
             <li>
               One barber can make {o.settings.maxChargesPerDay} charges in 24 hours and {o.settings.maxChargesPerWeek} in 7 days.
@@ -1084,9 +1095,10 @@ export default function AdminNoShow() {
           <div>
             <h2 className="text-2xl font-bold text-gray-900">No-show protection</h2>
             <p className="text-gray-600 mt-1 max-w-3xl">
-              A client saves a card when they book, and the barber can charge a fee if the client does not show up. Only barbers
-              you approve here get it. Look this page over often: the server stops taking and charging cards on its own when
-              nobody has reviewed it for {data?.settings.reviewMaxAgeDays ?? 7} days.
+              A client saves a card when they book, and the barber can charge a fee if the client does not show up. A barber
+              gets it by subscribing to the level that includes it, with no approval from you, so this page is where you
+              watch and pause. Look it over often: the server stops taking and charging cards on its own when nobody has
+              reviewed it for {data?.settings.reviewMaxAgeDays ?? 7} days.
             </p>
           </div>
           {data && (

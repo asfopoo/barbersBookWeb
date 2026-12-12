@@ -226,6 +226,12 @@ export interface NoShowDeclinedRow extends NoShowRequestRow {
 
 export interface NoShowEnabledBarber extends NoShowBarberFacts {
   enabledAt: string | null;
+  /** "plan": their subscription level turned it on. "owner": you granted it by hand. */
+  source?: 'plan' | 'owner';
+  /** The stores say they hold the level that includes protection. */
+  planActive?: boolean;
+  planStartedAt?: string | null;
+  planExpiresAt?: string | null;
   pausedAt: string | null;
   pauseReason: string | null;
   /** Why cards cannot be taken or charged for this barber right now, as the server decides it. Null when they can. */
@@ -291,7 +297,10 @@ export interface NoShowEvent {
 export interface NoShowOverview {
   masterOn: boolean;
   settings: {
-    platformFeePercent: number;
+    /** Card processing kept from each fee: this percent of it... */
+    cardFeePercent: number;
+    /** ...plus this many cents. */
+    cardFeeFixedCents: number;
     feeOptions: number[];
     minTenureDays: number;
     transferHoldDays: number;
