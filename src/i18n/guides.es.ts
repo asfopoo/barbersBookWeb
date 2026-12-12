@@ -251,7 +251,7 @@ const es: GuidesDict = {
         },
         {
           q: "¿Barber's Book cobra pagos?",
-          a: 'No. Lleva la cuenta de tu dinero y nunca lo toca. Tú anotas cómo pagó cada cliente; no hay pagos con tarjeta, depósitos a tu banco ni comisiones por procesar.',
+          a: 'No. Lleva la cuenta de tu dinero y nunca lo toca. Tú anotas cómo pagó cada cliente; no hay pagos con tarjeta, depósitos a tu banco ni comisiones por procesar. La única excepción es un cargo por inasistencia con Premium Protect, que se cobra a la tarjeta que tu cliente guardó al reservar.',
         },
       ],
     },
@@ -287,8 +287,8 @@ const es: GuidesDict = {
             {
               type: 'ul',
               items: [
-                'No cobra con tarjeta. Lleva la cuenta del dinero y nunca lo toca.',
-                'Todavía no cobra anticipos ni cargos por no presentarse.',
+                'No cobra tus cortes con tarjeta. Lleva la cuenta de ese dinero y nunca lo toca.',
+                'No cobra anticipos. Los cargos por inasistencia son parte de Premium Protect, en Estados Unidos.',
                 'No es un directorio donde clientes nuevos buscan barbero.',
                 'No es una caja registradora, ni un sistema de nómina o inventario para una barbería grande.',
               ],
@@ -302,7 +302,7 @@ const es: GuidesDict = {
               type: 'ul',
               items: [
                 'Quieres que tus clientes paguen con tarjeta dentro de la app.',
-                'Necesitas cobrar anticipos o cargos por no presentarse hoy mismo.',
+                'Necesitas cobrar anticipos.',
                 'Quieres que clientes nuevos te encuentren en un directorio.',
                 'Tienes una barbería que necesita caja, nómina e inventario en un solo sistema.',
               ],
@@ -313,11 +313,8 @@ const es: GuidesDict = {
           heading: '¿Y la protección contra inasistencias?',
           blocks: [
             {
-              type: 'ask',
-              text: "Cobrarle a un cliente que falta sin cancelar todavía no está en Barber's Book. Si esa es la función por la que pagarías, dínoslo. Leemos cada mensaje y los estamos contando.",
-              label: 'Dinos que quieres protección contra inasistencias',
-              subject: 'Quiero protección contra inasistencias',
-              event: 'marketing_no_show_interest',
+              type: 'p',
+              text: 'Está en la app como Premium Protect, en Estados Unidos y sin prueba gratis. Incluye todo lo de Premium. Tu cliente guarda una tarjeta al reservar, y tú puedes cobrarle el cargo que definas si falta sin cancelar. El costo de procesar la tarjeta (3.5% más 50 centavos) sale de cada cargo y el resto es tuyo, enviado a tu cuenta de pagos 7 días después del cobro. Antes de tu primera tarjeta configuras tus pagos con una cuenta bancaria en EE. UU. y muestras una identificación con foto una sola vez.',
             },
           ],
         },
@@ -395,11 +392,11 @@ const es: GuidesDict = {
         },
         {
           q: "¿Barber's Book cobra con tarjeta?",
-          a: 'No. Lleva la cuenta de tu dinero y nunca lo toca. No hay pagos con tarjeta, depósitos a tu banco, anticipos ni comisiones por procesar. Tú anotas cómo pagó cada cliente: efectivo, Venmo, Cash App, Zelle o un tipo que tú agregues.',
+          a: 'No. Lleva la cuenta de tu dinero y nunca lo toca. No hay pagos con tarjeta, depósitos a tu banco, anticipos ni comisiones por procesar. Tú anotas cómo pagó cada cliente: efectivo, Venmo, Cash App, Zelle o un tipo que tú agregues. La única excepción es un cargo por inasistencia con Premium Protect, que se cobra a la tarjeta que tu cliente guardó al reservar.',
         },
         {
           q: "¿Barber's Book tiene protección contra inasistencias?",
-          a: 'Todavía no. Hoy la app no guarda una tarjeta ni le cobra a un cliente que falta sin cancelar. Si la quieres, escribe a support@thebarbersbook.com y dínoslo. Estamos contando las solicitudes.',
+          a: 'Sí, en Estados Unidos, con Premium Protect (sin prueba gratis). Tu cliente guarda una tarjeta al reservar, y tú puedes cobrarle el cargo que definas si falta sin cancelar. El costo de procesar la tarjeta (3.5% más 50 centavos) sale de cada cargo, y el resto se envía a tu cuenta de pagos 7 días después del cobro.',
         },
         {
           q: '¿Sirve si rento mi silla o trabajo por comisión?',

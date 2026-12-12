@@ -253,7 +253,7 @@ const en: GuidesDict = {
         },
         {
           q: "Does Barber's Book take payments?",
-          a: 'No. It tracks your money and never touches it. You record how each client paid; there are no card payments, payouts or processing fees.',
+          a: 'No. It tracks your money and never touches it. You record how each client paid; there are no card payments, payouts or processing fees. The one exception is a no-show fee under Premium Protect, charged to the card a client saved when they booked.',
         },
       ],
     },
@@ -289,8 +289,8 @@ const en: GuidesDict = {
             {
               type: 'ul',
               items: [
-                'It does not take card payments. It tracks money and never touches it.',
-                'It does not charge deposits or no-show fees yet.',
+                'It does not take card payments for your cuts. It tracks that money and never touches it.',
+                'It does not take deposits. No-show fees are part of Premium Protect, in the United States.',
                 'It is not a marketplace where new clients search for a barber.',
                 'It is not a point of sale, payroll or inventory system for a large shop.',
               ],
@@ -304,7 +304,7 @@ const en: GuidesDict = {
               type: 'ul',
               items: [
                 'You want clients to pay by card inside the app.',
-                'You need to charge deposits or no-show fees today.',
+                'You need to take deposits.',
                 'You want new clients to find you in a marketplace.',
                 'You run a shop that needs a register, payroll and inventory in one system.',
               ],
@@ -315,11 +315,8 @@ const en: GuidesDict = {
           heading: 'What about no-show protection?',
           blocks: [
             {
-              type: 'ask',
-              text: "Charging a client who misses without cancelling is not in Barber's Book yet. If that is the feature you would pay for, tell us. We read every message and we are counting them.",
-              label: 'Tell us you want no-show protection',
-              subject: 'I want no-show protection',
-              event: 'marketing_no_show_interest',
+              type: 'p',
+              text: 'It is in the app as Premium Protect: $12.99 a month, in the United States, with no free trial. It includes everything in Premium. A client saves a card when they book, and you can charge the fee you set if they miss without cancelling. Card processing (3.5% plus 50 cents) comes out of each fee and the rest is yours, sent to your payout account 7 days after the charge. Before your first card you set up payouts with a US bank account and show a photo ID once.',
             },
           ],
         },
@@ -397,11 +394,11 @@ const en: GuidesDict = {
         },
         {
           q: "Does Barber's Book take card payments?",
-          a: 'No. It tracks your money and never touches it. There are no card payments, payouts, deposits or processing fees. You record how each client paid: cash, Venmo, Cash App, Zelle or a type you add.',
+          a: 'No. It tracks your money and never touches it. There are no card payments, payouts, deposits or processing fees. You record how each client paid: cash, Venmo, Cash App, Zelle or a type you add. The one exception is a no-show fee under Premium Protect, charged to the card a client saved when they booked.',
         },
         {
           q: "Does Barber's Book have no-show protection?",
-          a: 'Not yet. Today the app does not keep a card on file or charge a client who misses without cancelling. If you want that, write to support@thebarbersbook.com and say so. We are counting the requests.',
+          a: 'Yes, in the United States, with Premium Protect ($12.99 a month, no free trial). A client saves a card when they book, and you can charge the fee you set if they miss without cancelling. Card processing (3.5% plus 50 cents) comes out of each fee, and the rest is sent to your payout account 7 days after the charge.',
         },
         {
           q: 'Does it work for booth renters and commission barbers?',
