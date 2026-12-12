@@ -8,6 +8,10 @@ export type BarberActionKind = 'approve' | 'decline' | 'pause' | 'resume' | 'rev
 export type Ask =
   | { kind: BarberActionKind; id: string; email: string }
   | { kind: 'platform_pause' | 'platform_resume' }
+  /** Let a barber's first payout go out. */
+  | { kind: 'first_payout_ok'; id: string; email: string; shareCents: number; charges: number }
+  /** Give a barber who ran out of ID check tries another round. */
+  | { kind: 'identity_reset'; id: string; email: string; maxTries: number }
   | {
       kind: 'refund';
       id: string;
@@ -47,6 +51,10 @@ export function runAction(ask: Ask, note: string): Promise<ActionResult> {
       return adminApi.noShowPlatformAction('resume');
     case 'refund':
       return adminApi.refundNoShowCharge(ask.id);
+    case 'first_payout_ok':
+      return adminApi.noShowBarberAction(ask.id, 'first-payout-ok');
+    case 'identity_reset':
+      return adminApi.noShowBarberAction(ask.id, 'identity-reset');
     default:
       return adminApi.noShowBarberAction(ask.id, ask.kind, note.trim() || undefined);
   }
@@ -114,6 +122,27 @@ export function confirmCopy(ask: Ask, o: NoShowOverview): ConfirmCopy {
         confirmLabel: 'Turn it off',
         danger: true,
         allowNote: true,
+      };
+    case 'first_payout_ok':
+      return {
+        ...base,
+        title: `OK the first payout to ${ask.email}?`,
+        lines: [
+          `${cents(ask.shareCents)} from ${ask.charges === 1 ? '1 charge' : `${ask.charges} charges`} is waiting. Each share goes out once its ${o.settings.transferHoldDays} days are up, with the nightly run.`,
+          'From then on their payouts go out without asking you. Look at their charges, the ID check and any signs first: this is the one time the server asks.',
+        ],
+        confirmLabel: 'OK first payout',
+        final: true,
+      };
+    case 'identity_reset':
+      return {
+        ...base,
+        title: `Let ${ask.email} try the ID check again?`,
+        lines: [
+          `They failed it ${ask.maxTries} times and cannot open another. This gives them ${ask.maxTries} more tries.`,
+          'They are paying for Premium Protect and cannot take a card until they pass. Each try is billed to you by Stripe.',
+        ],
+        confirmLabel: 'Allow another ID check',
       };
     case 'refund':
       return {
@@ -204,6 +233,22 @@ export function resultNotice(ask: Ask, result: ActionResult): Notice {
         title: 'The pause for everyone is lifted.',
         lines: ['Approved barbers who are not paused themselves can take cards and charge fees again.'],
       };
+    case 'first_payout_ok':
+      return unchanged
+        ? { tone: 'warn', title: `The first payout to ${ask.email} was already OK'd.`, lines: ['Nothing changed.'] }
+        : {
+            tone: 'good',
+            title: `The first payout to ${ask.email} is OK'd.`,
+            lines: ['Shares that have finished their hold go out with the next nightly run. Later payouts will not ask you.'],
+          };
+    case 'identity_reset':
+      return unchanged
+        ? { tone: 'warn', title: `${ask.email} had no failed ID checks to clear.`, lines: ['Nothing changed.'] }
+        : {
+            tone: 'good',
+            title: `${ask.email} can try the ID check again.`,
+            lines: ['They start it from Booking settings in the app. They are not told, so let them know.'],
+          };
     case 'refund': {
       const title = `Refunded ${cents(ask.amountCents)} to the client.`;
       if (result.transferStatus === 'paid') {
@@ -240,6 +285,10 @@ function failedTitle(ask: Ask): string {
       return `Could not resume ${ask.email}.`;
     case 'revoke':
       return `Could not turn off no-show protection for ${ask.email}.`;
+    case 'first_payout_ok':
+      return `Could not OK the first payout to ${ask.email}.`;
+    case 'identity_reset':
+      return `Could not allow another ID check for ${ask.email}.`;
     case 'refund':
       return `Could not refund ${cents(ask.amountCents)}.`;
     case 'platform_pause':

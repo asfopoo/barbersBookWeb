@@ -131,10 +131,66 @@ export function pauseReasonWords(reason: string | null): string {
       return 'They hit the limit on no-show charges.';
     case 'card_passed_around':
       return 'The same card was saved with several barbers in one day.';
+    case 'self_payment':
+      return 'A no-show charge looked like the barber paying themselves. Nothing was charged. If you resume them, that charge can go through.';
     case null:
       return 'No reason was recorded.';
     default:
       return `${sentence(reason)}.`;
+  }
+}
+
+/** One sign that a barber may be paying themselves. */
+export function riskSignWords(sign: string): string {
+  switch (sign) {
+    case 'own_contact':
+      return "the client's phone or email is the barber's own";
+    case 'same_network':
+      return "the card was typed in on a network the barber's app uses";
+    case 'card_on_several_clients':
+      return 'the same card is saved under several of their clients';
+    default:
+      return spaced(sign);
+  }
+}
+
+/** The signs on a pause or a charge, as one line. Empty when there are none. The server sends a list or a comma-joined string. */
+export function riskSignsLine(signs: unknown): string {
+  const list = Array.isArray(signs)
+    ? signs.map(String)
+    : typeof signs === 'string'
+      ? signs.split(',').map((s) => s.trim())
+      : [];
+  return list
+    .filter(Boolean)
+    .map(riskSignWords)
+    .join('; ');
+}
+
+/** Where a barber's ID check stands, in a few words. */
+export function identityWords(
+  identity: { required: boolean; state: string; failures: number; idName?: string | null; nameMatches?: boolean | null },
+  maxTries: number,
+): { text: string; tone: Tone } {
+  if (identity.state === 'verified') {
+    if (identity.nameMatches === false) {
+      return { text: `Passed, but the name on the ID is ${identity.idName ?? 'different'}`, tone: 'warn' };
+    }
+    return { text: 'Passed', tone: 'good' };
+  }
+  if (!identity.required) return { text: 'Not needed', tone: 'plain' };
+  const tries = identity.failures > 0 ? `, failed ${identity.failures} of ${maxTries}` : '';
+  switch (identity.state) {
+    case 'processing':
+      return { text: 'Being checked by Stripe', tone: 'plain' };
+    case 'failed':
+      return identity.failures >= maxTries
+        ? { text: `Failed ${identity.failures} times, out of tries`, tone: 'bad' }
+        : { text: `Failed ${identity.failures} of ${maxTries} tries`, tone: 'warn' };
+    case 'started':
+      return { text: `Opened, not finished${tries}`, tone: 'plain' };
+    default:
+      return { text: `Not started${tries}`, tone: 'plain' };
   }
 }
 
@@ -203,18 +259,30 @@ export function chargeStatusWords(status: string): { label: string; tone: Tone }
   }
 }
 
-/** Where the barber's share of a charge stands. */
-export function payoutWords(charge: {
-  status: string
-  transferStatus: string
-  transferDueAt: string | null
-  transferredAt: string | null
-}): { text: string; tone: Tone } {
+/**
+ * Where the barber's share of a charge stands. `waiting` says what a held
+ * share is waiting on besides its date, when it is waiting on the owner.
+ */
+export function payoutWords(
+  charge: {
+    status: string
+    transferStatus: string
+    transferDueAt: string | null
+    transferredAt: string | null
+  },
+  waiting?: 'first_payout' | 'review' | null,
+): { text: string; tone: Tone } {
   if (charge.status === 'failed') return { text: 'Nothing to pay', tone: 'plain' };
   if (charge.status === 'pending') return { text: 'Waiting on the charge', tone: 'plain' };
   const takenBack = charge.status === 'refunded' || charge.status === 'disputed';
   switch (charge.transferStatus) {
     case 'held':
+      if (!takenBack && waiting === 'first_payout') {
+        return { text: "Held: waiting for your OK on this barber's first payout", tone: 'warn' };
+      }
+      if (!takenBack && waiting === 'review') {
+        return { text: 'Held: your review is overdue', tone: 'warn' };
+      }
       return {
         text: charge.transferDueAt ? `Held until ${localDate(charge.transferDueAt)}` : 'Held',
         tone: 'plain',
@@ -249,6 +317,10 @@ function chargeBlockWords(reason: unknown): string {
       return 'everything is paused';
     case 'owner_review_stale':
       return 'your review is overdue';
+    case 'first_payout_review':
+      return 'their first payout is waiting for your OK';
+    case 'identity_unverified':
+      return 'the barber has not passed the ID check';
     case 'not_premium':
       return 'the barber is not on Premium';
     case 'no_payout_account':
@@ -373,26 +445,55 @@ export function describeEvent(event: {
     case 'plan_started':
       return {
         text: d.firstTime === false
-          ? 'Subscribed to the level with no-show protection again'
-          : 'Subscribed to the level with no-show protection. Nobody approved this.',
+          ? 'Subscribed to Premium Protect again'
+          : 'Subscribed to Premium Protect. Nobody approved this.',
         tone: 'good',
       };
     case 'plan_ended':
       return {
         text: d.keptByOwnerGrant === true
-          ? 'Their subscription level ended. They keep protection because you granted it.'
-          : 'Their subscription level ended, and no-show protection with it',
+          ? 'Their Premium Protect subscription ended. They keep protection because you granted it.'
+          : 'Their Premium Protect subscription ended, and no-show protection with it',
         tone: 'plain',
       };
     case 'declined':
       return { text: 'Request declined', tone: 'plain' };
     case 'revoked':
       return { text: 'No-show protection turned off for this barber', tone: 'warn' };
-    case 'paused':
+    case 'paused': {
+      const signs = riskSignsLine(d.signs);
       return {
-        text: byOwner ? 'Paused by you' : `Paused by the server. ${pauseReasonWords((d.reason as string) ?? null)}`,
+        text: byOwner
+          ? 'Paused by you'
+          : `Paused by the server. ${pauseReasonWords((d.reason as string) ?? null)}${signs ? ` What it saw: ${signs}.` : ''}`,
         tone: byOwner ? 'plain' : 'bad',
       };
+    }
+
+    // The checks on a barber who has the level
+    case 'identity_started':
+      return {
+        text: withExtra('Opened the ID check', Number(d.earlierFailures) > 0 ? `after ${d.earlierFailures} failed` : ''),
+        tone: 'plain',
+      };
+    case 'identity_verified':
+      return d.nameMatches === false
+        ? { text: 'Passed the ID check, but the name on the ID is not the name on the account', tone: 'warn' }
+        : { text: 'Passed the ID check', tone: 'good' };
+    case 'identity_failed':
+      return {
+        text: withExtra(
+          d.outOfTries === true ? 'Failed the ID check and is out of tries' : 'Failed the ID check',
+          [spaced(d.code), Number(d.failures) > 0 ? `${d.failures} failed so far` : ''].filter(Boolean).join(', '),
+        ),
+        tone: d.outOfTries === true ? 'bad' : 'warn',
+      };
+    case 'identity_error':
+      return { text: withExtra('The ID check could not be opened with Stripe', spaced(d.code)), tone: 'bad' };
+    case 'identity_reset':
+      return { text: 'You allowed another round of ID check tries', tone: 'plain' };
+    case 'first_payout_ok':
+      return { text: 'You OK\'d their first payout', tone: 'good' };
     case 'resumed':
       return { text: 'Resumed', tone: 'good' };
     case 'fee_changed': {
@@ -418,7 +519,7 @@ export function describeEvent(event: {
         tone: 'warn',
       };
     case 'owner_review_stale':
-      return { text: 'Review overdue. Cards stopped until the next review.', tone: 'bad' };
+      return { text: 'Review overdue. Payouts to barbers are held until the next review.', tone: 'bad' };
     case 'platform_paused':
       return {
         text: byOwner
@@ -485,15 +586,22 @@ export function describeEvent(event: {
       };
 
     // Charging
-    case 'charge_blocked':
-      return { text: `Charge refused: ${chargeBlockWords(d.reason)}`, tone: 'warn' };
+    case 'charge_blocked': {
+      const signs = riskSignsLine(d.signs);
+      return { text: `Charge refused: ${chargeBlockWords(d.reason)}${signs ? ` (${signs})` : ''}`, tone: 'warn' };
+    }
     case 'charge_attempted':
       return { text: withExtra(`Tried to charge ${money(d, 'amountCents')}`.trim(), Number(d.attempt) > 1 ? `try ${d.attempt}` : ''), tone: 'plain' };
-    case 'charge_succeeded':
+    case 'charge_succeeded': {
+      const signs = riskSignsLine(d.signs);
       return {
-        text: withExtra(`Charged a no-show fee of ${money(d, 'amountCents')}`.trim(), d.firstCharge ? "this barber's first charge" : ''),
-        tone: d.firstCharge ? 'warn' : 'good',
+        text: withExtra(
+          `Charged a no-show fee of ${money(d, 'amountCents')}`.trim(),
+          [d.firstCharge ? "this barber's first charge" : '', signs ? `signs to look at: ${signs}` : ''].filter(Boolean).join(', '),
+        ),
+        tone: d.firstCharge || signs ? 'warn' : 'good',
       };
+    }
     case 'charge_failed':
       return { text: withExtra('Charge failed', spaced(d.declineCode ?? d.code)), tone: 'warn' };
     case 'charge_no_answer':

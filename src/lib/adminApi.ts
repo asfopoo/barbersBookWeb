@@ -224,8 +224,38 @@ export interface NoShowDeclinedRow extends NoShowRequestRow {
   note: string | null;
 }
 
+/** A barber's photo ID check, with the name on the ID next to the account's. */
+export interface NoShowIdentityFacts {
+  /** This barber has to pass the check before a card is taken. */
+  required: boolean;
+  state: 'not_started' | 'started' | 'processing' | 'verified' | 'failed' | (string & {});
+  failures: number;
+  verifiedAt: string | null;
+  /** The name on the ID, once they passed. */
+  idName: string | null;
+  /** Null when there is no name to compare. */
+  nameMatches: boolean | null;
+}
+
+/** A barber whose first payout waits for the owner's OK. Their level may have ended since they charged. */
+export interface NoShowFirstPayoutRow extends NoShowBarberFacts {
+  hasProtection: boolean;
+  pausedAt: string | null;
+  identity: NoShowIdentityFacts;
+  /** Good charges whose share has not gone out. */
+  charges: number;
+  shareCents: number;
+  firstChargedAt: string | null;
+  /** The soonest any of it could go out once OK'd. */
+  nextDueAt: string | null;
+}
+
 export interface NoShowEnabledBarber extends NoShowBarberFacts {
   enabledAt: string | null;
+  identity?: NoShowIdentityFacts;
+  /** Their first payout is not sent until the owner OKs it. */
+  firstPayoutReview?: boolean;
+  firstPayoutOkAt?: string | null;
   /** "plan": their subscription level turned it on. "owner": you granted it by hand. */
   source?: 'plan' | 'owner';
   /** The stores say they hold the level that includes protection. */
@@ -281,6 +311,8 @@ export interface NoShowCharge {
   disputeStatus: string | null;
   disputedAt?: string | null;
   refundedAt?: string | null;
+  /** Signs that the barber may be paying themselves (own_contact, same_network, card_on_several_clients). */
+  riskSigns?: string[];
   createdAt: string;
 }
 
@@ -308,15 +340,18 @@ export interface NoShowOverview {
     maxChargesPerDay: number;
     maxChargesPerWeek: number;
     alertRecipients: number;
+    /** Barbers on the level show a photo ID before a card is taken. */
+    identityCheckOn?: boolean;
+    maxIdentityTries?: number;
   };
   review: {
     state: 'fresh' | 'due_soon' | 'stale';
     /** Whole days since the last review. Null when there has never been one. */
     ageDays: number | null;
-    /** Whole days until cards stop. Zero once overdue. */
+    /** Whole days until payouts are held. Zero once overdue. */
     daysLeft: number;
     lastReviewedAt: string | null;
-    /** When cards stop unless the owner reviews again. */
+    /** When payouts are held unless the owner reviews again. */
     dueAt?: string | null;
   };
   platformPausedAt: string | null;
@@ -332,6 +367,8 @@ export interface NoShowOverview {
   };
   requests: NoShowRequestRow[];
   declined?: NoShowDeclinedRow[];
+  /** Barbers whose first payout waits for the owner's OK, oldest charge first. */
+  firstPayouts?: NoShowFirstPayoutRow[];
   barbers: NoShowEnabledBarber[];
   charges: NoShowCharge[];
   events: NoShowEvent[];
@@ -346,6 +383,14 @@ export interface NoShowBarberDetail {
   pauseReason: string | null;
   minTenureDays: number;
   blocks: string[];
+  identity?: {
+    required: boolean;
+    state: string;
+    canStart: boolean;
+    idName: string | null;
+    failures: number;
+  };
+  firstPayoutOkAt?: string | null;
   request: {
     id: string;
     userId: string;
@@ -735,7 +780,7 @@ class AdminApiClient {
 
   async noShowBarberAction(
     id: string,
-    action: 'approve' | 'decline' | 'pause' | 'resume' | 'revoke',
+    action: 'approve' | 'decline' | 'pause' | 'resume' | 'revoke' | 'first-payout-ok' | 'identity-reset',
     note?: string,
   ): Promise<{ ok: boolean; changed?: boolean }> {
     return this.request(`/api/admin/no-show/barbers/${id}/${action}`, {

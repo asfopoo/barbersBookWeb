@@ -11,6 +11,7 @@ import {
   type NoShowDeclinedRow,
   type NoShowEnabledBarber,
   type NoShowEvent,
+  type NoShowFirstPayoutRow,
   type NoShowOverview,
   type NoShowRequestRow,
 } from '../../lib/adminApi';
@@ -27,7 +28,15 @@ import {
   type ConfirmCopy,
   type Notice,
 } from '../../lib/noShowActions';
-import { attentionList, barberStatus, limitState, payoutState, runningState } from '../../lib/noShowStatus';
+import {
+  attentionList,
+  barberStatus,
+  limitState,
+  maxIdentityTries,
+  outOfIdentityTries,
+  payoutState,
+  runningState,
+} from '../../lib/noShowStatus';
 import {
   actorWords,
   appointmentWhen,
@@ -39,6 +48,7 @@ import {
   disputeIsOpen,
   disputeStatusWords,
   feeDollars,
+  identityWords,
   localDate,
   localDateTime,
   payoutWords,
@@ -48,6 +58,7 @@ import {
   requestImpactWords,
   requestSourceWords,
   reviewDueAt,
+  riskSignsLine,
   type Tone,
 } from '../../lib/noShowWords';
 
@@ -349,6 +360,14 @@ function BarberDetailRow({
             <Fact label="Timezone">{barber.timezone ?? 'Not set'}</Fact>
             <Fact label="Language">{barber.language === 'es' ? 'Spanish' : barber.language === 'en' ? 'English' : barber.language}</Fact>
             <Fact label="Sign-up IP">{barber.signupIp ?? 'Not recorded'}</Fact>
+            {data?.identity?.required && (
+              <Fact label="ID check">
+                {data.identity.state === 'verified'
+                  ? `Passed${data.identity.idName ? `. Name on the ID: ${data.identity.idName}` : ''}`
+                  : `${data.identity.state.replace(/_/g, ' ')}, ${data.identity.failures} failed`}
+              </Fact>
+            )}
+            {data?.firstPayoutOkAt && <Fact label="First payout OK'd">{localDate(data.firstPayoutOkAt)}</Fact>}
             {enabled && (
               <>
                 <Fact label="Held for them">{cents(enabled.allTime.heldCents)}</Fact>
@@ -431,6 +450,7 @@ function BarberDetailRow({
 // The page
 
 const REQUEST_COLS = 8;
+const FIRST_PAYOUT_COLS = 7;
 const BARBER_COLS = 12;
 const CHARGE_COLS = 7;
 
@@ -608,6 +628,68 @@ export default function AdminNoShow() {
     );
   };
 
+  // One barber whose first payout waits for the owner's OK.
+  const firstPayoutRow = (f: NoShowFirstPayoutRow, o: NoShowOverview) => {
+    const id = identityWords(f.identity, maxIdentityTries(o));
+    const signs = o.charges.filter((c) => c.barberId === f.id && (c.riskSigns?.length ?? 0) > 0).length;
+    return (
+      <Fragment key={f.id}>
+        <tr className="align-top">
+          <td className={TD}>
+            <Link to={`/admin/users/${f.id}`} className="font-medium text-gray-900 hover:underline">
+              {f.name || f.email}
+            </Link>
+            <div className="text-xs text-gray-500">{f.email}</div>
+            <div className="text-xs text-gray-500">{plural(f.daysOnApp, 'day', 'days')} on the app</div>
+            {!f.hasProtection && <div className="text-xs text-amber-700">Their Premium Protect subscription has ended.</div>}
+            {f.pausedAt && <div className="text-xs text-amber-700">Paused since {localDate(f.pausedAt)}.</div>}
+          </td>
+          <td className={TD}>
+            <span className={id.tone === 'plain' ? 'text-gray-700' : TEXT[id.tone]}>{id.text}</span>
+            {f.identity.state === 'verified' && f.identity.nameMatches !== false && f.identity.idName && (
+              <div className="text-xs text-gray-500">Name on the ID: {f.identity.idName}</div>
+            )}
+          </td>
+          <td className={TD}>
+            <div className="text-gray-700">{plural(f.charges, 'charge', 'charges')}</div>
+            {signs > 0 && (
+              <div className="text-xs text-amber-700">
+                {plural(signs, 'charge carries', 'charges carry')} signs of paying themselves. See Recent charges.
+              </div>
+            )}
+          </td>
+          <td className={`${TD} whitespace-nowrap text-gray-900 font-medium`}>{cents(f.shareCents)}</td>
+          <td className={TD}>
+            <When iso={f.firstChargedAt} now={now} />
+          </td>
+          <td className={`${TD} whitespace-nowrap text-gray-700`}>{f.nextDueAt ? localDate(f.nextDueAt) : 'Not set'}</td>
+          <td className={TD_ACTIONS}>
+            <div className={ACTIONS}>
+              <button
+                onClick={() => ask({ kind: 'first_payout_ok', id: f.id, email: f.email, shareCents: f.shareCents, charges: f.charges })}
+                disabled={busy}
+                className={BTN_DARK}
+              >
+                OK first payout
+              </button>
+              {/* Its own key, so opening the details here does not also open them in the barbers table. */}
+              {detailsButton(`first-payout:${f.id}`)}
+            </div>
+          </td>
+        </tr>
+        {asked === `first_payout_ok:${f.id}` && confirmRow(o, FIRST_PAYOUT_COLS)}
+        {openBarberId === `first-payout:${f.id}` && (
+          <BarberDetailRow
+            barber={f}
+            enabled={o.barbers.find((b) => b.id === f.id) ?? null}
+            colSpan={FIRST_PAYOUT_COLS}
+            now={now}
+          />
+        )}
+      </Fragment>
+    );
+  };
+
   const barberRow = (b: NoShowEnabledBarber, o: NoShowOverview) => {
     const status = barberStatus(b, o);
     const limit = limitState(b, o);
@@ -623,7 +705,7 @@ export default function AdminNoShow() {
             <div className="text-xs text-gray-500">{b.email}</div>
             {b.source === 'plan' ? (
               <div className="text-xs text-gray-500">
-                On the subscription level{b.planStartedAt ? ` since ${localDate(b.planStartedAt)}` : ''}
+                On Premium Protect{b.planStartedAt ? ` since ${localDate(b.planStartedAt)}` : ''}
                 {b.planActive === false ? ' (ended)' : ''}
               </div>
             ) : (
@@ -683,7 +765,16 @@ export default function AdminNoShow() {
                   Pause
                 </button>
               )}
-              {/* A barber on the subscription level has it from the stores. Pause is how you stop them. */}
+              {outOfIdentityTries(b, o) && (
+                <button
+                  onClick={() => ask({ kind: 'identity_reset', id: b.id, email: b.email, maxTries: maxIdentityTries(o) })}
+                  disabled={busy}
+                  className={BTN_LIGHT}
+                >
+                  Allow another ID check
+                </button>
+              )}
+              {/* A barber on Premium Protect has it from the stores. Pause is how you stop them. */}
               {b.source !== 'plan' && (
                 <button
                   onClick={() => ask({ kind: 'revoke', id: b.id, email: b.email })}
@@ -697,7 +788,8 @@ export default function AdminNoShow() {
             </div>
           </td>
         </tr>
-        {(asksFor('pause') || asksFor('resume') || asksFor('revoke')) && confirmRow(o, BARBER_COLS)}
+        {(asksFor('pause') || asksFor('resume') || asksFor('revoke') || asked === `identity_reset:${b.id}`) &&
+          confirmRow(o, BARBER_COLS)}
         {openBarberId === b.id && <BarberDetailRow barber={b} enabled={b} colSpan={BARBER_COLS} now={now} />}
       </Fragment>
     );
@@ -707,8 +799,12 @@ export default function AdminNoShow() {
     const open = disputeIsOpen(c);
     // A dispute that is over stays "disputed" on the server. Only an open one is red.
     const status = c.status === 'disputed' && !open ? { label: 'Disputed', tone: 'plain' as Tone } : chargeStatusWords(c.status);
-    const payout = payoutWords(c);
+    const payout = payoutWords(
+      c,
+      o.firstPayouts?.some((f) => f.id === c.barberId) ? 'first_payout' : o.masterOn && o.review.state === 'stale' ? 'review' : null,
+    );
     const share = c.amountCents - c.platformFeeCents;
+    const signs = riskSignsLine(c.riskSigns);
     return (
       <Fragment key={c.id}>
         <tr className="align-top">
@@ -738,6 +834,7 @@ export default function AdminNoShow() {
               <div className="text-xs text-gray-500 mt-1">{c.failureCode.replace(/_/g, ' ')}</div>
             )}
             {c.attempts > 1 && <div className="text-xs text-gray-500 mt-1">{c.attempts} tries</div>}
+            {signs && <div className="text-xs text-amber-700 mt-1 max-w-56 whitespace-normal">Signs to look at: {signs}.</div>}
           </td>
           <td className={`${TD} text-sm ${payout.tone === 'plain' ? 'text-gray-700' : TEXT[payout.tone]}`}>{payout.text}</td>
           <td className={TD_ACTIONS}>
@@ -771,6 +868,7 @@ export default function AdminNoShow() {
     const attention = attentionList(o, now);
     const dueAt = o.review.dueAt ?? reviewDueAt(o.review.lastReviewedAt, o.settings.reviewMaxAgeDays);
     const openDisputes = o.charges.filter(disputeIsOpen).length;
+    const firstPayouts = o.firstPayouts ?? [];
     // Overdue only matters while cards could be taken. With the switch off it is just a fact.
     const reviewTone: Tone =
       o.review.state === 'fresh' ? 'good' : o.review.state === 'due_soon' ? 'warn' : o.masterOn ? 'bad' : 'plain';
@@ -838,7 +936,7 @@ export default function AdminNoShow() {
                   : 'Nobody has pressed "I reviewed this" yet.'}{' '}
                 {o.review.state === 'stale'
                   ? o.masterOn
-                    ? 'No card is taken or charged until the next review.'
+                    ? 'Payouts to barbers are held until the next review. Cards are still taken and charged.'
                     : 'Nothing is affected while the feature is off.'
                   : `${plural(o.review.daysLeft, 'day', 'days')} left${dueAt ? `, until ${localDateTime(dueAt)}` : ''}.`}
               </p>
@@ -883,11 +981,37 @@ export default function AdminNoShow() {
           </div>
         </section>
 
+        {/* Money waiting on the owner */}
+        {firstPayouts.length > 0 && (
+          <Section
+            id="first-payouts"
+            title={`First payouts waiting for your OK (${firstPayouts.length})`}
+            intro="A barber on Premium Protect needed no approval to start, so their first payout is where you look at them. Check the charges, the ID check and any signs, then press OK. Nothing is sent to them until you do, and after that their payouts go out on their own."
+          >
+            <div className="bg-white rounded-lg border border-gray-200 overflow-x-auto">
+              <table className="min-w-full divide-y divide-gray-200 text-sm">
+                <thead className="bg-gray-50 text-left text-xs font-medium uppercase tracking-wide text-gray-500">
+                  <tr>
+                    <th className={TH}>Barber</th>
+                    <th className={TH}>ID check</th>
+                    <th className={TH}>Charges</th>
+                    <th className={TH}>Share waiting</th>
+                    <th className={TH}>First charged</th>
+                    <th className={TH}>Earliest it can go out</th>
+                    <th className={TH_ACTIONS} />
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">{firstPayouts.map((f) => firstPayoutRow(f, o))}</tbody>
+              </table>
+            </div>
+          </Section>
+        )}
+
         {/* Decide */}
         <Section
           id="requests"
           title={`Requests (${o.requests.length})`}
-          intro={`Barbers who asked for no-show protection before it was sold as a subscription level, oldest first. Nobody needs your approval to subscribe. You can still grant it by hand here, after ${o.settings.minTenureDays} days on the app, with Premium.`}
+          intro={`Barbers who asked for no-show protection before it was sold as Premium Protect, oldest first. Nobody needs your approval to subscribe. You can still grant it by hand here, after ${o.settings.minTenureDays} days on the app, with Premium.`}
         >
           {o.requests.length === 0 ? (
             <Empty>No requests waiting. A barber shows up here when they ask for no-show protection in the app.</Empty>
@@ -943,10 +1067,10 @@ export default function AdminNoShow() {
         <Section
           id="barbers"
           title={`Barbers with no-show protection (${o.barbers.length})`}
-          intro="Everyone who has it, newest first: barbers on the subscription level, who needed no approval, and barbers you granted it to by hand. Pause anyone who looks wrong. The charge limit counts charges in the last 24 hours and the last 7 days."
+          intro="Everyone who has it, newest first: barbers on Premium Protect, who needed no approval, and barbers you granted it to by hand. Pause anyone who looks wrong. The charge limit counts charges in the last 24 hours and the last 7 days."
         >
           {o.barbers.length === 0 ? (
-            <Empty>No barber has no-show protection yet. They show up here when they subscribe to the level, or when you grant it.</Empty>
+            <Empty>No barber has no-show protection yet. They show up here when they subscribe to Premium Protect, or when you grant it.</Empty>
           ) : (
             <div className="bg-white rounded-lg border border-gray-200 overflow-x-auto">
               <table className="min-w-full divide-y divide-gray-200 text-sm">
@@ -1041,8 +1165,22 @@ export default function AdminNoShow() {
               One barber can make {o.settings.maxChargesPerDay} charges in 24 hours and {o.settings.maxChargesPerWeek} in 7 days.
             </li>
             <li>
-              If this page goes {o.settings.reviewMaxAgeDays} days without a review, the server stops taking and charging cards
-              until you review it.
+              If this page goes {o.settings.reviewMaxAgeDays} days without a review, the server holds every payout to barbers
+              until you review it. Cards are still taken and charged.
+            </li>
+            <li>
+              {o.settings.identityCheckOn === false
+                ? 'The photo ID check is switched off on the server (NO_SHOW_IDENTITY_CHECK), so a barber on Premium Protect can take cards without one.'
+                : `A barber on Premium Protect shows a photo ID and a selfie to Stripe once before any card is taken. After ${maxIdentityTries(o)} failed tries they need you to allow more.`}
+            </li>
+            <li>
+              The first payout to a barber on Premium Protect waits for your OK. Barbers you granted protection by hand skip
+              the ID check and this OK.
+            </li>
+            <li>
+              A charge that looks like a barber paying themselves pauses the barber before the card is touched: the client's
+              phone or email is their own, or two other signs together (the card was typed in on a network their app uses,
+              the same card sits under several of their clients).
             </li>
             <li>
               Alerts and the daily email go to {plural(o.settings.alertRecipients, 'address', 'addresses')}.
@@ -1056,9 +1194,9 @@ export default function AdminNoShow() {
             <div>
               <h3 className="text-lg font-semibold text-gray-900">Done looking?</h3>
               <p className="text-sm text-gray-600 mt-1 max-w-3xl">
-                Press the button only after you have looked over the requests, the barbers, the charges and the log above. It
-                tells the server someone is watching and restarts the {o.settings.reviewMaxAgeDays}-day clock. Opening this page
-                does not count.
+                Press the button only after you have looked over the first payouts, the barbers, the charges and the log above.
+                It tells the server someone is watching and restarts the {o.settings.reviewMaxAgeDays}-day clock. Opening this
+                page does not count.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-3">
@@ -1096,9 +1234,9 @@ export default function AdminNoShow() {
             <h2 className="text-2xl font-bold text-gray-900">No-show protection</h2>
             <p className="text-gray-600 mt-1 max-w-3xl">
               A client saves a card when they book, and the barber can charge a fee if the client does not show up. A barber
-              gets it by subscribing to the level that includes it, with no approval from you, so this page is where you
-              watch and pause. Look it over often: the server stops taking and charging cards on its own when nobody has
-              reviewed it for {data?.settings.reviewMaxAgeDays ?? 7} days.
+              gets it by subscribing to Premium Protect, with no approval from you, so this page is where you watch, OK
+              first payouts and pause. Look it over often: the server holds every payout to barbers when nobody has reviewed
+              it for {data?.settings.reviewMaxAgeDays ?? 7} days.
             </p>
           </div>
           {data && (

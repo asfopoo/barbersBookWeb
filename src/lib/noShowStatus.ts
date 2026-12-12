@@ -2,7 +2,9 @@
 // the short list of things the owner should look at today.
 import type { NoShowBarberFacts, NoShowEnabledBarber, NoShowOverview } from './adminApi';
 import {
+  cents,
   disputeIsOpen,
+  identityWords,
   localDateTime,
   pauseReasonWords,
   pausedByServer,
@@ -41,12 +43,28 @@ export function runningState(o: NoShowOverview): { label: string; tone: Tone; wh
   }
   if (o.review.state === 'stale') {
     return {
-      label: 'Stopped',
+      label: 'Running, payouts held',
       tone: 'bad',
-      why: 'Your review is overdue, so the server stopped taking and charging cards. It starts again when you press "I reviewed this".',
+      why: 'Your review is overdue, so the server is holding every payout to barbers. Cards are still taken and charged. Payouts start again when you press "I reviewed this".',
     };
   }
-  return { label: 'Running', tone: 'good', why: 'Approved barbers can take cards and charge no-show fees.' };
+  return { label: 'Running', tone: 'good', why: 'Barbers who have it can take cards and charge no-show fees.' };
+}
+
+/** Cards can be taken and charged. An overdue review does not change this: it holds payouts only. */
+export function cardsRunning(o: NoShowOverview): boolean {
+  return o.masterOn && !o.platformPausedAt;
+}
+
+/** How many failed ID checks a barber gets before they need the owner. */
+export function maxIdentityTries(o: NoShowOverview): number {
+  return o.settings.maxIdentityTries ?? 3;
+}
+
+/** This barber failed the ID check as often as allowed and cannot open another. */
+export function outOfIdentityTries(b: Pick<NoShowEnabledBarber, 'identity'>, o: NoShowOverview): boolean {
+  const identity = b.identity;
+  return !!identity && identity.required && identity.state === 'failed' && identity.failures >= maxIdentityTries(o);
 }
 
 export function barberStatus(b: NoShowEnabledBarber, o: NoShowOverview): { label: string; tone: Tone; lines: string[] } {
@@ -65,6 +83,10 @@ export function barberStatus(b: NoShowEnabledBarber, o: NoShowOverview): { label
   if (b.block === 'charge_guard') {
     lines.push('Card processing is stopped on this account after unusual activity. No card is taken or charged while that lasts.');
   }
+  const identity = b.identity;
+  if (identity?.required && identity.state !== 'verified') {
+    lines.push(`ID check: ${identityWords(identity, maxIdentityTries(o)).text}. No card is taken until they pass.`);
+  }
   const payout = payoutState(b);
   if (!payout.ready) {
     lines.push(
@@ -74,9 +96,21 @@ export function barberStatus(b: NoShowEnabledBarber, o: NoShowOverview): { label
     );
   }
   if (!(b.feeAmount > 0)) lines.push('No fee picked yet, so no card is asked for.');
-  if (lines.length > 0) return { label: 'Not working yet', tone: 'plain', lines };
-  if (runningState(o).tone !== 'good') return { label: 'Ready', tone: 'plain', lines: ['Waiting on the switch at the top of the page.'] };
-  return { label: 'Active', tone: 'good', lines: [] };
+  // Worth knowing whether or not anything is in the way.
+  const notes: string[] = [];
+  if (identity?.state === 'verified' && identity.nameMatches === false) {
+    notes.push(`The name on their ID is ${identity.idName ?? 'not the one on the account'}.`);
+  }
+  if (b.firstPayoutReview) {
+    notes.push(
+      b.allTime.charges > 0 ? 'Their first payout waits for your OK.' : 'Their first payout will wait for your OK.',
+    );
+  }
+  if (lines.length > 0) return { label: 'Not working yet', tone: 'plain', lines: [...lines, ...notes] };
+  if (!cardsRunning(o)) {
+    return { label: 'Ready', tone: 'plain', lines: ['Waiting on the switch at the top of the page.', ...notes] };
+  }
+  return { label: 'Active', tone: 'good', lines: notes };
 }
 
 export type Attention = { tone: Tone; text: string; href: string };
@@ -87,14 +121,23 @@ export function attentionList(o: NoShowOverview, now: number): Attention[] {
   if (o.masterOn && o.review.state === 'stale') {
     items.push({
       tone: 'bad',
-      text: 'Your review is overdue. No card is being taken or charged until you press "I reviewed this".',
+      text: 'Your review is overdue. Payouts to barbers are held until you press "I reviewed this".',
       href: '#review',
     });
   } else if (o.review.state === 'due_soon') {
     items.push({
       tone: 'warn',
-      text: `Your review is due in ${plural(o.review.daysLeft, 'day', 'days')}. After that, cards stop on their own.`,
+      text: `Your review is due in ${plural(o.review.daysLeft, 'day', 'days')}. After that, payouts to barbers are held.`,
       href: '#review',
+    });
+  }
+  const firstPayouts = o.firstPayouts ?? [];
+  if (firstPayouts.length > 0) {
+    const waiting = firstPayouts.reduce((sum, f) => sum + f.shareCents, 0);
+    items.push({
+      tone: 'warn',
+      text: `${plural(firstPayouts.length, 'first payout is', 'first payouts are')} waiting for your OK (${cents(waiting)} in all).`,
+      href: '#first-payouts',
     });
   }
   if (o.platformPausedAt) {
@@ -131,6 +174,32 @@ export function attentionList(o: NoShowOverview, now: number): Attention[] {
         `${plural(paused.length, 'barber is', 'barbers are')} paused` +
         (pausedByTheServer > 0 ? `, ${pausedByTheServer} of them by the server.` : '.'),
       href: '#barbers',
+    });
+  }
+  // The server emails about each of these once. Here it stays until it is dealt with.
+  for (const b of o.barbers) {
+    if (outOfIdentityTries(b, o)) {
+      items.push({
+        tone: 'warn',
+        text: `${b.email} failed the ID check ${b.identity!.failures} times and cannot try again unless you allow it.`,
+        href: '#barbers',
+      });
+    } else if (b.identity?.state === 'verified' && b.identity.nameMatches === false) {
+      items.push({
+        tone: 'warn',
+        text: `${b.email} passed the ID check with a name that is not the one on the account.`,
+        href: '#barbers',
+      });
+    }
+  }
+  const withSigns = o.charges.filter(
+    (c) => (c.riskSigns?.length ?? 0) > 0 && c.status === 'succeeded' && c.transferStatus === 'held',
+  ).length;
+  if (withSigns > 0) {
+    items.push({
+      tone: 'warn',
+      text: `${plural(withSigns, 'charge whose share has not been paid carries', 'charges whose shares have not been paid carry')} signs of a barber paying themselves.`,
+      href: '#charges',
     });
   }
   for (const b of o.barbers) {
