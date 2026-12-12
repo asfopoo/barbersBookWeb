@@ -15,7 +15,7 @@ export default function TermsOfService() {
       {/* Content */}
       <div className="container mx-auto px-6 py-16 max-w-4xl">
         <h1 className="text-4xl font-bold text-gray-900 mb-4">Terms of Service</h1>
-        <p className="text-gray-600 mb-8">Last updated: December 11, 2026</p>
+        <p className="text-gray-600 mb-8">Last updated: December 12, 2026</p>
 
         <div className="prose prose-lg max-w-none">
           <section className="mb-8">
@@ -83,7 +83,7 @@ export default function TermsOfService() {
 
             <h3 className="text-xl font-semibold text-gray-900 mb-3">4.3 No-Show Protection</h3>
             <p className="text-gray-700 mb-4">
-              No-show protection lets a barber ask clients to save a card when they book online, and charge a fee if a client misses the appointment. It is offered only to barbers we approve, one at a time. It requires an active Premium subscription and a connected Stripe account, which is governed by Stripe's Connected Account Agreement. We may decline a request, and we may pause or end a barber's access at any time, including automatically when our systems see unusual card activity.
+              No-show protection lets a barber ask clients to save a card when they book online, and charge a fee if a client misses the appointment. It is part of the Premium Protect subscription described in Section 6.1, which is sold in the United States. It also requires a connected Stripe account, which is governed by Stripe's Connected Account Agreement, and a one-time identity check, described below. We may pause or end a barber's access to no-show protection at any time, including automatically when our systems see unusual card activity. A pause does not cancel your subscription: you can cancel it yourself as described in Section 6.4.
             </p>
             <p className="text-gray-700 mb-4">
               <strong>If you are a barber using no-show protection:</strong>
@@ -91,7 +91,10 @@ export default function TermsOfService() {
             <ul className="list-disc pl-6 text-gray-700 mb-4 space-y-2">
               <li>You choose your fee from the amounts offered in the app. The fee for an appointment is never more than the price of the service that was booked.</li>
               <li>You may charge the fee only when a client who saved a card for that appointment did not show up and did not cancel before the free-cancellation time they were shown. An appointment that was cancelled, or moved to another time after the card was saved, cannot be charged. The number of fees you can charge in a day and in a week is limited.</li>
-              <li>We keep a percentage of each fee, shown to you in the app before you turn the feature on. The rest is paid to your connected Stripe account after a holding period, currently 7 days.</li>
+              <li>We do not take a cut of your fees. Card processing costs are taken from each fee, and the amount is shown to you in the app before you turn the feature on (currently 3.5% of the fee plus $0.50). The rest is paid to your connected Stripe account after a holding period, currently 7 days.</li>
+              <li>Before your clients are asked for a card, you confirm your identity once by showing a government-issued photo ID and a selfie to Stripe. Until that check is passed, no-show protection stays off, and your subscription continues until you cancel it.</li>
+              <li>We look over your first payout before it is sent, which can add time to it. We may also hold payouts while we review activity on your account.</li>
+              <li>Charging a card that is your own, or that belongs to someone acting for you, is misuse. Our systems look for signs of it and may pause your access while we review.</li>
               <li>We may refund a fee to a client when we believe it was charged in error. If a fee is refunded or disputed, your share of it is not paid, and if it was already paid it may be taken back from your connected account.</li>
               <li>You are responsible for charging only clients who actually missed their appointment. Charging clients who showed up, who cancelled in time, or whom you turned away is misuse and ends your access.</li>
             </ul>
@@ -151,26 +154,27 @@ export default function TermsOfService() {
             
             <h3 className="text-xl font-semibold text-gray-900 mb-3">6.1 Subscription Plans</h3>
             <p className="text-gray-700 mb-4">
-              We offer a Free plan and a paid Premium plan. Premium is the only paid subscription available. In the United States Premium costs $4.99 per month. In other countries the price is set per country and currency, and your app store shows it to you before you subscribe. Paid subscriptions are billed on a recurring monthly basis through your chosen app store (Apple App Store or Google Play Store).
+              We offer a Free plan and two paid subscriptions, Premium and Premium Protect. In the United States Premium costs $4.99 per month and Premium Protect costs $12.99 per month. Premium Protect is sold in the United States only. In other countries the price of Premium is set per country and currency, and your app store shows it to you before you subscribe. Paid subscriptions are billed on a recurring monthly basis through your chosen app store (Apple App Store or Google Play Store).
             </p>
             <ul className="list-disc pl-6 text-gray-700 mb-4 space-y-2">
               <li><strong>Free:</strong> Unlimited earnings and tip logging, expense tracking, take-home for the current and previous month, a running tax estimate, your booking link and walk-in waitlist, your client list with recent visits, and service management.</li>
               <li><strong>Premium:</strong> Everything in Free, plus unlimited history (including take-home history and the year view), tax set-aside tracking, clients due for a cut and full client visit history, recurring appointments, unlimited data export, additional shop locations, custom wording for the texts and emails your clients receive, and your shop's branding on every customer-facing surface (booking page, waitlist, texts, emails).</li>
+              <li><strong>Premium Protect:</strong> Everything in Premium, plus no-show protection as described in Section 4.3.</li>
             </ul>
 
             <h3 className="text-xl font-semibold text-gray-900 mb-3">6.2 Free Trial</h3>
             <p className="text-gray-700 mb-4">
-              New Premium subscribers may be eligible for a 14-day free trial. Eligibility is determined by Apple App Store or Google Play, typically limited to users who have not previously subscribed to Premium. The trial begins when you start the subscription. If you do not cancel before the 14-day trial period ends, your subscription will automatically convert to a paid Premium subscription at the monthly price your app store showed you when you started the trial, and your payment method on file with the app store will be charged. You may cancel at any time during the trial through your app store account settings to avoid being charged.
+              New Premium subscribers may be eligible for a 14-day free trial. Eligibility is determined by Apple App Store or Google Play, typically limited to users who have not previously subscribed to Premium. The trial begins when you start the subscription. If you do not cancel before the 14-day trial period ends, your subscription will automatically convert to a paid Premium subscription at the monthly price your app store showed you when you started the trial, and your payment method on file with the app store will be charged. You may cancel at any time during the trial through your app store account settings to avoid being charged. Premium Protect has no free trial: billing starts on the day you subscribe.
             </p>
 
             <h3 className="text-xl font-semibold text-gray-900 mb-3">6.3 Auto-Renewal</h3>
             <p className="text-gray-700 mb-4">
-              Premium subscriptions automatically renew each month until cancelled. Your app store will charge your payment method for the renewal within 24 hours before the end of the current period. You can manage and cancel auto-renewal in your app store account settings.
+              Paid subscriptions automatically renew each month until cancelled. Your app store will charge your payment method for the renewal within 24 hours before the end of the current period. You can manage and cancel auto-renewal in your app store account settings.
             </p>
 
             <h3 className="text-xl font-semibold text-gray-900 mb-3">6.4 Cancellation</h3>
             <p className="text-gray-700 mb-4">
-              You may cancel your subscription at any time through your app store account settings. Cancellations take effect at the end of the current billing period; you retain Premium access until that period ends. Refunds are handled according to the app store's refund policy.
+              You may cancel your subscription at any time through your app store account settings. Cancellations take effect at the end of the current billing period; you keep what your subscription includes until that period ends. If you move between Premium and Premium Protect, your app store makes the change and handles any credit for time you already paid for. Refunds are handled according to the app store's refund policy.
             </p>
 
             <h3 className="text-xl font-semibold text-gray-900 mb-3">6.5 Referral Rewards</h3>

@@ -191,6 +191,247 @@ export interface PlatformVersions {
   storeUrl: string;
 }
 
+// No-show protection (the owner's review page). Shapes mirror the server's
+// services/noShow/overview.ts. Dates arrive as ISO strings.
+export interface NoShowBarberFacts {
+  id: string;
+  email: string;
+  name: string;
+  daysOnApp: number;
+  subscriptionTier: string;
+  language: string;
+  timezone: string | null;
+  signupIp: string | null;
+  bookingSlug: string | null;
+  hasPayoutAccount: boolean;
+  payoutsEnabled: boolean;
+}
+
+export interface NoShowRequestRow extends NoShowBarberFacts {
+  requestedAt: string;
+  source: string;
+  impact: string | null;
+  cutsLogged: number;
+  appointments: number;
+  otherAccountsOnSignupIp: number;
+  /** Reasons the server will not approve yet (deleted, not_premium, too_new, charge_guard). Empty when it will. */
+  blocks: string[];
+}
+
+/** A barber the owner declined, or turned protection off for. Approving them puts them back. */
+export interface NoShowDeclinedRow extends NoShowRequestRow {
+  decidedAt: string | null;
+  note: string | null;
+}
+
+/** A barber's photo ID check, with the name on the ID next to the account's. */
+export interface NoShowIdentityFacts {
+  /** This barber has to pass the check before a card is taken. */
+  required: boolean;
+  state: 'not_started' | 'started' | 'processing' | 'verified' | 'failed' | (string & {});
+  failures: number;
+  verifiedAt: string | null;
+  /** The name on the ID, once they passed. */
+  idName: string | null;
+  /** Null when there is no name to compare. */
+  nameMatches: boolean | null;
+}
+
+/** A barber whose first payout waits for the owner's OK. Their level may have ended since they charged. */
+export interface NoShowFirstPayoutRow extends NoShowBarberFacts {
+  hasProtection: boolean;
+  pausedAt: string | null;
+  identity: NoShowIdentityFacts;
+  /** Good charges whose share has not gone out. */
+  charges: number;
+  shareCents: number;
+  firstChargedAt: string | null;
+  /** The soonest any of it could go out once OK'd. */
+  nextDueAt: string | null;
+}
+
+export interface NoShowEnabledBarber extends NoShowBarberFacts {
+  enabledAt: string | null;
+  identity?: NoShowIdentityFacts;
+  /** Their first payout is not sent until the owner OKs it. */
+  firstPayoutReview?: boolean;
+  firstPayoutOkAt?: string | null;
+  /** "plan": their subscription level turned it on. "owner": you granted it by hand. */
+  source?: 'plan' | 'owner';
+  /** The stores say they hold the level that includes protection. */
+  planActive?: boolean;
+  planStartedAt?: string | null;
+  planExpiresAt?: string | null;
+  pausedAt: string | null;
+  pauseReason: string | null;
+  /** Why cards cannot be taken or charged for this barber right now, as the server decides it. Null when they can. */
+  block?: string | null;
+  /** Whether the server counts them as Premium (an admin account does). */
+  premium?: boolean;
+  /** Dollars. Zero until the barber picks a fee. */
+  feeAmount: number;
+  last30Days: {
+    linksSent: number;
+    pagesOpened: number;
+    cardsSaved: number;
+    cardsDeclined: number;
+    linksExpired: number;
+    chargesBlocked: number;
+    chargesFailed: number;
+  };
+  allTime: {
+    charges: number;
+    chargedCents: number;
+    heldCents: number;
+    disputes: number;
+    openDisputes?: number;
+    refunds: number;
+  };
+  chargesLastDay: number;
+  chargesLastWeek: number;
+}
+
+export interface NoShowCharge {
+  id: string;
+  barberId: string;
+  barberEmail: string;
+  appointmentId: string;
+  /** YYYY-MM-DD in the barber's own calendar, or null if the appointment is gone. */
+  appointmentDate: string | null;
+  appointmentStart: string | null;
+  serviceName: string | null;
+  amountCents: number;
+  platformFeeCents: number;
+  status: 'pending' | 'succeeded' | 'failed' | 'refunded' | 'disputed' | (string & {});
+  failureCode: string | null;
+  attempts: number;
+  transferStatus: 'held' | 'sending' | 'paid' | 'cancelled' | 'reversed' | (string & {});
+  transferDueAt: string | null;
+  transferredAt: string | null;
+  disputeStatus: string | null;
+  disputedAt?: string | null;
+  refundedAt?: string | null;
+  /** Signs that the barber may be paying themselves (own_contact, same_network, card_on_several_clients). */
+  riskSigns?: string[];
+  createdAt: string;
+}
+
+export interface NoShowEvent {
+  id: string;
+  at: string;
+  type: string;
+  actor: string;
+  barberId: string | null;
+  barberEmail: string | null;
+  detail: Record<string, unknown> | null;
+}
+
+export interface NoShowOverview {
+  masterOn: boolean;
+  settings: {
+    /** Card processing kept from each fee: this percent of it... */
+    cardFeePercent: number;
+    /** ...plus this many cents. */
+    cardFeeFixedCents: number;
+    feeOptions: number[];
+    minTenureDays: number;
+    transferHoldDays: number;
+    reviewMaxAgeDays: number;
+    maxChargesPerDay: number;
+    maxChargesPerWeek: number;
+    alertRecipients: number;
+    /** Barbers on the level show a photo ID before a card is taken. */
+    identityCheckOn?: boolean;
+    maxIdentityTries?: number;
+  };
+  review: {
+    state: 'fresh' | 'due_soon' | 'stale';
+    /** Whole days since the last review. Null when there has never been one. */
+    ageDays: number | null;
+    /** Whole days until payouts are held. Zero once overdue. */
+    daysLeft: number;
+    lastReviewedAt: string | null;
+    /** When payouts are held unless the owner reviews again. */
+    dueAt?: string | null;
+  };
+  platformPausedAt: string | null;
+  platformPauseReason: string | null;
+  totals: {
+    heldCents: number;
+    chargedLast30DaysCents: number;
+    platformLast30DaysCents: number;
+    /** Every disputed charge, open or closed. */
+    disputes?: number;
+    /** Disputes still open. */
+    openDisputes: number;
+  };
+  requests: NoShowRequestRow[];
+  declined?: NoShowDeclinedRow[];
+  /** Barbers whose first payout waits for the owner's OK, oldest charge first. */
+  firstPayouts?: NoShowFirstPayoutRow[];
+  barbers: NoShowEnabledBarber[];
+  charges: NoShowCharge[];
+  events: NoShowEvent[];
+}
+
+export interface NoShowBarberDetail {
+  id: string;
+  email: string;
+  name: string;
+  enabled: boolean;
+  pausedAt: string | null;
+  pauseReason: string | null;
+  minTenureDays: number;
+  blocks: string[];
+  identity?: {
+    required: boolean;
+    state: string;
+    canStart: boolean;
+    idName: string | null;
+    failures: number;
+  };
+  firstPayoutOkAt?: string | null;
+  request: {
+    id: string;
+    userId: string;
+    source: string;
+    impact: string | null;
+    decision: string | null;
+    decidedAt: string | null;
+    decidedBy: string | null;
+    note: string | null;
+    createdAt: string;
+  } | null;
+  /** Newest first. Note the time is `createdAt` here and `at` in the overview. */
+  events: {
+    id: string;
+    barberId: string | null;
+    type: string;
+    actor: string;
+    detail: Record<string, unknown> | null;
+    createdAt: string;
+  }[];
+}
+
+/**
+ * A request the server answered with an error. Keeps the HTTP status and the
+ * JSON body (`{ error, code, ... }`) so a page can tell a missing route from a
+ * rule that said no.
+ */
+export class AdminApiError extends Error {
+  status: number;
+  code: string | null;
+  body: Record<string, unknown>;
+
+  constructor(message: string, status: number, body: Record<string, unknown>) {
+    super(message);
+    this.name = 'AdminApiError';
+    this.status = status;
+    this.code = typeof body.code === 'string' ? body.code : null;
+    this.body = body;
+  }
+}
+
 export const POSTHOG_MOBILE_PROJECT = 133308;
 
 /** PostHog keys barbers by email, so the person page is addressable by it. */
@@ -276,8 +517,11 @@ class AdminApiClient {
     }
 
     if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.error || 'Request failed');
+      // A route the server does not have answers with an HTML page, not JSON.
+      const parsed: unknown = await response.json().catch(() => null);
+      const body = (parsed && typeof parsed === 'object' ? parsed : {}) as Record<string, unknown>;
+      const message = typeof body.error === 'string' && body.error ? body.error : 'Request failed';
+      throw new AdminApiError(message, response.status, body);
     }
 
     return response.json();
@@ -518,6 +762,39 @@ class AdminApiClient {
       method: 'PATCH',
       body: JSON.stringify(data),
     });
+  }
+
+  // No-show protection (owner review page)
+  async getNoShowOverview(): Promise<NoShowOverview> {
+    return this.request('/api/admin/no-show/overview', { cache: 'no-store' });
+  }
+
+  /** The owner says they looked the page over. Returns the fresh overview. */
+  async markNoShowReviewed(): Promise<NoShowOverview> {
+    return this.request('/api/admin/no-show/reviewed', { method: 'POST' });
+  }
+
+  async getNoShowBarber(id: string): Promise<NoShowBarberDetail> {
+    return this.request(`/api/admin/no-show/barbers/${id}`, { cache: 'no-store' });
+  }
+
+  async noShowBarberAction(
+    id: string,
+    action: 'approve' | 'decline' | 'pause' | 'resume' | 'revoke' | 'first-payout-ok' | 'identity-reset',
+    note?: string,
+  ): Promise<{ ok: boolean; changed?: boolean }> {
+    return this.request(`/api/admin/no-show/barbers/${id}/${action}`, {
+      method: 'POST',
+      body: JSON.stringify(note ? { note } : {}),
+    });
+  }
+
+  async noShowPlatformAction(action: 'pause' | 'resume'): Promise<{ ok: boolean; changed?: boolean }> {
+    return this.request(`/api/admin/no-show/platform/${action}`, { method: 'POST' });
+  }
+
+  async refundNoShowCharge(id: string): Promise<{ ok: boolean; status: string; transferStatus: string }> {
+    return this.request(`/api/admin/no-show/charges/${id}/refund`, { method: 'POST' });
   }
 
   // Payout Cron
