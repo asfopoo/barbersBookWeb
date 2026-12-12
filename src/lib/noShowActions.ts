@@ -74,12 +74,11 @@ export function confirmCopy(ask: Ask, o: NoShowOverview): ConfirmCopy {
         ...base,
         title: `Decline ${ask.email}?`,
         lines: [
-          'They come off this list. They are not told.',
-          'This page has no list of declined barbers, and asking again in the app does not put them back.',
+          'They move to the "Declined or turned off" list on this page. They are not told.',
+          'Asking again in the app does not put them back. You can approve them from that list later.',
         ],
         confirmLabel: 'Decline',
         danger: true,
-        final: true,
         allowNote: true,
       };
     case 'pause':
@@ -109,12 +108,11 @@ export function confirmCopy(ask: Ask, o: NoShowOverview): ConfirmCopy {
         ...base,
         title: `Turn off no-show protection for ${ask.email}?`,
         lines: [
-          'Their fee goes back to zero and their open card links are closed. Cards their clients already saved can no longer be charged.',
-          'They come off this page, and asking again in the app does not put them back.',
+          'Their fee goes back to zero and their open card links are closed. While it is off, cards their clients already saved cannot be charged, and their share of past charges stays with the platform.',
+          'They move to the "Declined or turned off" list on this page, where you can approve them again later.',
         ],
         confirmLabel: 'Turn it off',
         danger: true,
-        final: true,
         allowNote: true,
       };
     case 'refund':
@@ -166,7 +164,11 @@ export function resultNotice(ask: Ask, result: ActionResult): Notice {
         lines: ['They are now under "Barbers with no-show protection". It starts working when they pick a fee.'],
       };
     case 'decline':
-      return { tone: 'good', title: `${ask.email} was declined.`, lines: ['They are off the request list.'] };
+      return {
+        tone: 'good',
+        title: `${ask.email} was declined.`,
+        lines: ['They are on the "Declined or turned off" list, where you can approve them later.'],
+      };
     case 'pause':
       return unchanged
         ? { tone: 'warn', title: `${ask.email} was already paused.`, lines: ['Nothing changed.'] }
@@ -183,7 +185,10 @@ export function resultNotice(ask: Ask, result: ActionResult): Notice {
       return {
         tone: 'good',
         title: `No-show protection is off for ${ask.email}.`,
-        lines: ['Their fee is back to zero and the cards their clients saved can no longer be charged.'],
+        lines: [
+          'Their fee is back to zero and the cards their clients saved cannot be charged while it is off.',
+          'They are on the "Declined or turned off" list, where you can approve them again.',
+        ],
       };
     case 'platform_pause':
       return unchanged

@@ -213,6 +213,8 @@ export function payoutWords(charge: {
         text: charge.transferDueAt ? `Held until ${localDate(charge.transferDueAt)}` : 'Held',
         tone: 'plain',
       };
+    case 'sending':
+      return { text: 'Being sent to the barber now', tone: 'plain' };
     case 'paid':
       return takenBack
         ? { text: 'Already paid to the barber and not taken back. The platform is out this amount.', tone: 'bad' }
@@ -233,6 +235,8 @@ function chargeBlockWords(reason: unknown): string {
       return 'the feature is switched off';
     case 'not_approved':
       return 'the barber is not approved';
+    case 'barber_missing':
+      return 'the barber account is gone';
     case 'paused':
       return 'the barber is paused';
     case 'platform_paused':
@@ -252,13 +256,13 @@ function chargeBlockWords(reason: unknown): string {
     case 'no_fee':
       return 'no fee applies';
     case 'cancelled':
-      return 'the appointment was cancelled';
+      return 'the appointment was cancelled at some point, which ends the fee for good';
     case 'completed':
       return 'the appointment was completed';
     case 'not_confirmed':
-      return 'the booking was never confirmed';
+      return 'the booking was not confirmed before its start time';
     case 'time_changed':
-      return 'the appointment was moved after the card was saved';
+      return 'the appointment was moved after the card was saved, which ends the fee for good';
     case 'too_early':
       return 'it was too soon after the start time';
     case 'too_late':
@@ -419,15 +423,24 @@ export function describeEvent(event: {
         tone: 'warn',
       };
     case 'card_link_undeliverable':
-      return { text: 'Card link could not be texted to the client', tone: 'warn' };
+      return {
+        text: d.optedOut
+          ? 'Card link not sent: the number has opted out of our texts'
+          : 'Card link could not be texted to the client',
+        tone: 'warn',
+      };
     case 'card_page_opened':
       return { text: 'Client opened the card page', tone: 'plain' };
-    case 'card_setup_started':
-      return { text: d.returningClient ? 'Returning client started the card step' : 'Client started entering a card', tone: 'plain' };
+    case 'card_action_required':
+      return { text: "The client's bank asked them to approve the card", tone: 'plain' };
     case 'card_attempt_failed':
       return {
-        text: withExtra('Card declined while saving', [spaced(d.declineCode ?? d.code), cardWords(d)].filter(Boolean).join(', ')),
-        tone: 'warn',
+        text: withExtra(
+          // More than one try on a single card setup can only be made straight at Stripe, around the card page.
+          d.offScript ? 'Card declined in a try made straight at Stripe, not through the card page' : 'Card declined while saving',
+          [spaced(d.declineCode ?? d.code), cardWords(d)].filter(Boolean).join(', '),
+        ),
+        tone: d.offScript ? 'bad' : 'warn',
       };
     case 'card_saved':
       return { text: withExtra('Card saved and booking confirmed', cardWords(d)), tone: 'good' };
@@ -459,6 +472,19 @@ export function describeEvent(event: {
       };
     case 'charge_failed':
       return { text: withExtra('Charge failed', spaced(d.declineCode ?? d.code)), tone: 'warn' };
+    case 'charge_no_answer':
+      return {
+        text: 'A charge got no answer from Stripe. The server asks Stripe what happened before anything else is tried.',
+        tone: 'warn',
+      };
+    case 'fee_voided':
+      return {
+        text:
+          d.reason === 'cancelled'
+            ? 'No-show fee ended for good: the appointment was cancelled'
+            : 'No-show fee ended for good: the appointment was moved to another time',
+        tone: 'plain',
+      };
     case 'charge_notice_failed':
       return { text: 'The client was charged, but the text telling them could not be sent', tone: 'warn' };
     case 'refunded':
@@ -487,8 +513,13 @@ export function describeEvent(event: {
       return { text: withExtra(`Paying the barber ${money(d, 'amountCents')} failed. It is tried again the next day.`, spaced(d.code)), tone: 'bad' };
     case 'transfer_held_back':
       return { text: `Barber's share held back another day: ${holdBackWords(d.reason)}`, tone: 'warn' };
-    case 'transfer_cancelled':
-      return { text: "Barber's share cancelled", tone: 'plain' };
+    case 'transfer_reversed':
+      return d.reversed === false
+        ? {
+            text: `Barber's share (${money(d, 'amountCents')}) went out as the charge was disputed or refunded, and Stripe would not take it back. The platform is out this amount.`,
+            tone: 'bad',
+          }
+        : { text: `Barber's share taken back after a dispute or refund: ${money(d, 'amountCents')}`, tone: 'warn' };
 
     default:
       return { text: sentence(event.type), tone: 'plain' };
@@ -522,15 +553,7 @@ function holdFailureWords(reason: unknown): string {
   }
 }
 
+/** A share is held back for the same reasons a charge would be refused, apart from Premium. */
 function holdBackWords(reason: unknown): string {
-  switch (reason) {
-    case 'platform_paused':
-      return 'everything is paused';
-    case 'barber_paused':
-      return 'the barber is paused';
-    case 'no_payout_account':
-      return 'the barber has no working payout account';
-    default:
-      return spaced(reason) || 'no reason recorded';
-  }
+  return chargeBlockWords(reason);
 }

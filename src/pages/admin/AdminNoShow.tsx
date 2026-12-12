@@ -8,6 +8,7 @@ import {
   posthogPersonUrl,
   type NoShowBarberFacts,
   type NoShowCharge,
+  type NoShowDeclinedRow,
   type NoShowEnabledBarber,
   type NoShowEvent,
   type NoShowOverview,
@@ -520,7 +521,9 @@ export default function AdminNoShow() {
     </button>
   );
 
-  const requestRow = (r: NoShowRequestRow, o: NoShowOverview) => {
+  // One row for a barber waiting on a decision, or (with `declined`) for one
+  // who was declined or turned off and can be approved again.
+  const requestRow = (r: NoShowRequestRow, o: NoShowOverview, declined?: NoShowDeclinedRow) => {
     const premium = !r.blocks.includes('not_premium');
     const payout = payoutState(r);
     const asksFor = (kind: BarberActionKind) => asked === `${kind}:${r.id}`;
@@ -538,6 +541,12 @@ export default function AdminNoShow() {
             <div className="text-xs text-gray-500">{relativeTime(r.requestedAt, now)}</div>
             <div className="text-xs text-gray-500 mt-1">{requestSourceWords(r.source)}</div>
             <div className="text-xs text-gray-500">{requestImpactWords(r.impact)}</div>
+            {declined && (
+              <div className="text-xs text-gray-700 mt-1">
+                Declined or turned off {declined.decidedAt ? localDate(declined.decidedAt) : ''}
+                {declined.note ? `. Your note: ${declined.note}` : ''}
+              </div>
+            )}
           </td>
           <td className={TD}>
             <div className={r.blocks.includes('too_new') ? 'text-amber-700 font-medium' : 'text-gray-700'}>
@@ -583,9 +592,11 @@ export default function AdminNoShow() {
               >
                 Approve
               </button>
-              <button onClick={() => ask({ kind: 'decline', id: r.id, email: r.email })} disabled={busy} className={BTN_LIGHT}>
-                Decline
-              </button>
+              {!declined && (
+                <button onClick={() => ask({ kind: 'decline', id: r.id, email: r.email })} disabled={busy} className={BTN_LIGHT}>
+                  Decline
+                </button>
+              )}
               {detailsButton(r.id)}
             </div>
           </td>
@@ -747,7 +758,7 @@ export default function AdminNoShow() {
   const page = (o: NoShowOverview) => {
     const running = runningState(o);
     const attention = attentionList(o, now);
-    const dueAt = reviewDueAt(o.review.lastReviewedAt, o.settings.reviewMaxAgeDays);
+    const dueAt = o.review.dueAt ?? reviewDueAt(o.review.lastReviewedAt, o.settings.reviewMaxAgeDays);
     const openDisputes = o.charges.filter(disputeIsOpen).length;
     // Overdue only matters while cards could be taken. With the switch off it is just a fact.
     const reviewTone: Tone =
@@ -854,7 +865,7 @@ export default function AdminNoShow() {
             <StatCard label="Platform's cut, last 30 days" value={cents(o.totals.platformLast30DaysCents)} hint={`${o.settings.platformFeePercent}% of each fee`} />
             <StatCard
               label="Disputed charges"
-              value={String(o.totals.openDisputes)}
+              value={String(o.totals.disputes ?? o.totals.openDisputes)}
               tone={openDisputes > 0 ? 'bad' : 'plain'}
               hint={openDisputes > 0 ? `${openDisputes} still open. Answer them in the Stripe dashboard.` : 'All time, open or closed'}
             />
@@ -889,6 +900,33 @@ export default function AdminNoShow() {
             </div>
           )}
         </Section>
+
+        {/* Decisions that can be undone */}
+        {(o.declined?.length ?? 0) > 0 && (
+          <Section
+            id="declined"
+            title={`Declined or turned off (${o.declined!.length})`}
+            intro="Barbers you declined, or turned protection off for, newest first. Approving one here puts them back: their fee starts at zero again."
+          >
+            <div className="bg-white rounded-lg border border-gray-200 overflow-x-auto">
+              <table className="min-w-full divide-y divide-gray-200 text-sm">
+                <thead className="bg-gray-50 text-left text-xs font-medium uppercase tracking-wide text-gray-500">
+                  <tr>
+                    <th className={TH}>Barber</th>
+                    <th className={TH}>Asked</th>
+                    <th className={TH}>On the app</th>
+                    <th className={TH}>Premium</th>
+                    <th className={TH}>Payout account</th>
+                    <th className={TH}>Sign-up IP</th>
+                    <th className={TH}>Can be approved</th>
+                    <th className={TH_ACTIONS} />
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">{o.declined!.map((r) => requestRow(r, o, r))}</tbody>
+              </table>
+            </div>
+          </Section>
+        )}
 
         {/* Watch */}
         <Section

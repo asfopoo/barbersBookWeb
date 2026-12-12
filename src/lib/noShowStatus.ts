@@ -58,8 +58,12 @@ export function barberStatus(b: NoShowEnabledBarber, o: NoShowOverview): { label
     };
   }
   const lines: string[] = [];
-  if (b.subscriptionTier !== 'premium') {
-    lines.push('Subscription is not Premium. Protection does not work without it, unless this is an admin account.');
+  // The server says whether it counts them as Premium. An older server does not, so fall back to the plan.
+  if (!(b.premium ?? b.subscriptionTier === 'premium')) {
+    lines.push('Subscription is not Premium. Protection does not work without it.');
+  }
+  if (b.block === 'charge_guard') {
+    lines.push('Card processing is stopped on this account after unusual activity. No card is taken or charged while that lasts.');
   }
   const payout = payoutState(b);
   if (!payout.ready) {

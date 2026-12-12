@@ -218,10 +218,20 @@ export interface NoShowRequestRow extends NoShowBarberFacts {
   blocks: string[];
 }
 
+/** A barber the owner declined, or turned protection off for. Approving them puts them back. */
+export interface NoShowDeclinedRow extends NoShowRequestRow {
+  decidedAt: string | null;
+  note: string | null;
+}
+
 export interface NoShowEnabledBarber extends NoShowBarberFacts {
   enabledAt: string | null;
   pausedAt: string | null;
   pauseReason: string | null;
+  /** Why cards cannot be taken or charged for this barber right now, as the server decides it. Null when they can. */
+  block?: string | null;
+  /** Whether the server counts them as Premium (an admin account does). */
+  premium?: boolean;
   /** Dollars. Zero until the barber picks a fee. */
   feeAmount: number;
   last30Days: {
@@ -238,6 +248,7 @@ export interface NoShowEnabledBarber extends NoShowBarberFacts {
     chargedCents: number;
     heldCents: number;
     disputes: number;
+    openDisputes?: number;
     refunds: number;
   };
   chargesLastDay: number;
@@ -258,10 +269,12 @@ export interface NoShowCharge {
   status: 'pending' | 'succeeded' | 'failed' | 'refunded' | 'disputed' | (string & {});
   failureCode: string | null;
   attempts: number;
-  transferStatus: 'held' | 'paid' | 'cancelled' | 'reversed' | (string & {});
+  transferStatus: 'held' | 'sending' | 'paid' | 'cancelled' | 'reversed' | (string & {});
   transferDueAt: string | null;
   transferredAt: string | null;
   disputeStatus: string | null;
+  disputedAt?: string | null;
+  refundedAt?: string | null;
   createdAt: string;
 }
 
@@ -294,6 +307,8 @@ export interface NoShowOverview {
     /** Whole days until cards stop. Zero once overdue. */
     daysLeft: number;
     lastReviewedAt: string | null;
+    /** When cards stop unless the owner reviews again. */
+    dueAt?: string | null;
   };
   platformPausedAt: string | null;
   platformPauseReason: string | null;
@@ -301,9 +316,13 @@ export interface NoShowOverview {
     heldCents: number;
     chargedLast30DaysCents: number;
     platformLast30DaysCents: number;
+    /** Every disputed charge, open or closed. */
+    disputes?: number;
+    /** Disputes still open. */
     openDisputes: number;
   };
   requests: NoShowRequestRow[];
+  declined?: NoShowDeclinedRow[];
   barbers: NoShowEnabledBarber[];
   charges: NoShowCharge[];
   events: NoShowEvent[];
