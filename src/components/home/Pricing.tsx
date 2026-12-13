@@ -1,8 +1,12 @@
-import { useT } from '../../i18n'
+import { Link } from 'react-router-dom'
+import { useGuides, useLang, useT } from '../../i18n'
+import { track } from '../../lib/analytics'
 import { Eyebrow, Icon, StoreBadges, trackStore, useReveal, useStoreUrl } from './shared'
 
 export default function Pricing() {
   const t = useT().pricing
+  const lang = useLang()
+  const faqPath = useGuides().guides.faq.path
   const storeUrl = useStoreUrl()
   const root = useReveal<HTMLElement>()
 
@@ -69,6 +73,47 @@ export default function Pricing() {
               >
                 {t.cta}
               </a>
+            </div>
+          </div>
+        </div>
+
+        {/* Premium Protect is sold in the United States only, so it sits under the two levels anyone can get. */}
+        <div className="reveal card-surface mt-6 rounded-[28px] p-8 md:p-10 [--d:200ms]">
+          <div className="grid gap-8 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] md:gap-12">
+            <div>
+              <div className="flex flex-wrap items-center gap-3">
+                <h3 className="font-display text-2xl font-bold text-white">{t.protectName}</h3>
+                <span className="rounded-full bg-white/5 px-3 py-1 text-xs font-bold uppercase tracking-wider text-zinc-300 ring-1 ring-white/15">
+                  {t.protectBadge}
+                </span>
+              </div>
+              {/* The Spanish page states no dollar price, so it has no price line. */}
+              {t.protectPrice && (
+                <p className="mt-4 flex items-end gap-3">
+                  <span className="font-display text-5xl font-extrabold tracking-tight text-white">{t.protectPrice}</span>
+                  <span className="mb-1.5 text-zinc-500">{t.protectPriceUnit}</span>
+                </p>
+              )}
+              <p className={`text-zinc-500 ${t.protectPrice ? 'mt-2' : 'mt-4'}`}>{t.protectNote}</p>
+            </div>
+            <div>
+              <p className="text-sm font-semibold text-zinc-300">{t.protectLead}</p>
+              <ul className="mt-4 space-y-3.5">
+                {t.protectFeatures.map((f) => (
+                  <li key={f} className="flex gap-3 text-zinc-200">
+                    <Icon name="check" className="mt-0.5 h-5 w-5 shrink-0 text-app-green" />
+                    {f}
+                  </li>
+                ))}
+              </ul>
+              <Link
+                to={faqPath}
+                onClick={() => track('marketing_protect_faq_clicked', { placement: 'pricing', lang })}
+                className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-zinc-300 underline decoration-white/25 underline-offset-4 transition hover:text-white"
+              >
+                {t.protectMore}
+                <Icon name="arrow" className="h-4 w-4" />
+              </Link>
             </div>
           </div>
         </div>
