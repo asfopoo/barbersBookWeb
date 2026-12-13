@@ -134,8 +134,31 @@ const homeJsonLd = (route: RouteMeta) => {
             : {}),
           description: `${pricing.premiumNote} ${pricing.premiumLead} ${pricing.premiumFeatures.join('. ')}`,
         },
+        {
+          '@type': 'Offer',
+          name: pricing.protectName,
+          // Sold in the United States only, in dollars. The Spanish page still states no figure.
+          ...(route.lang === 'en'
+            ? {
+                price: '12.99',
+                priceCurrency: 'USD',
+                priceSpecification: {
+                  '@type': 'UnitPriceSpecification',
+                  price: '12.99',
+                  priceCurrency: 'USD',
+                  unitText: 'month',
+                },
+              }
+            : {}),
+          eligibleRegion: { '@type': 'Country', name: 'US' },
+          description: `${pricing.protectNote} ${pricing.protectLead} ${pricing.protectFeatures.join('. ')}`,
+        },
       ],
-      featureList: [...pricing.freeFeatures, ...pricing.premiumFeatures.map((f) => `${pricing.premiumName}: ${f}`)],
+      featureList: [
+        ...pricing.freeFeatures,
+        ...pricing.premiumFeatures.map((f) => `${pricing.premiumName}: ${f}`),
+        ...pricing.protectFeatures.map((f) => `${pricing.protectName}: ${f}`),
+      ],
       downloadUrl: [
         'https://apps.apple.com/us/app/barbers-book/id6740193881',
         'https://play.google.com/store/apps/details?id=com.thebarbersbook.app',
