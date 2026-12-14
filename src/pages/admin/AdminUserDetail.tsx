@@ -3,6 +3,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { adminApi, barberBookingUrl, posthogPersonUrl, shopBookingUrl } from '../../lib/adminApi';
 import AdminLayout from '../../components/admin/AdminLayout';
 import BookingLink from '../../components/admin/BookingLink';
+import NoShowGrant from '../../components/admin/NoShowGrant';
+import OwnerNotes from '../../components/admin/OwnerNotes';
 import { useState } from 'react';
 
 export default function AdminUserDetail() {
@@ -442,6 +444,19 @@ export default function AdminUserDetail() {
             </div>
           </div>
         </div>
+
+        {/* A note that shows on Today in the barber's app */}
+        {id && !user.deletedAt && (
+          <OwnerNotes
+            userId={id}
+            firstName={user.firstName || 'this barber'}
+            language={user.language ?? null}
+            hasPushToken={!!user.expoPushToken}
+          />
+        )}
+
+        {/* No-show protection: status, and a free grant by hand */}
+        {id && !user.deletedAt && <NoShowGrant userId={id} firstName={user.firstName || 'this barber'} />}
 
         {/* Stats */}
         <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">

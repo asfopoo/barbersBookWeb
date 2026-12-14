@@ -379,6 +379,10 @@ export interface NoShowBarberDetail {
   email: string;
   name: string;
   enabled: boolean;
+  /** How they have it: their subscription ("plan") or granted by the owner ("owner"). */
+  source?: 'plan' | 'owner' | null;
+  /** The stores say they hold the level that includes protection. */
+  planActive?: boolean;
   pausedAt: string | null;
   pauseReason: string | null;
   minTenureDays: number;
@@ -411,6 +415,31 @@ export interface NoShowBarberDetail {
     detail: Record<string, unknown> | null;
     createdAt: string;
   }[];
+}
+
+/** A note from the owner to one barber, shown as a card on Today in the app. */
+export interface OwnerNote {
+  id: string;
+  userId: string;
+  body: string;
+  /** The app screen the card offers a button for, or null. */
+  link: string | null;
+  createdBy: string | null;
+  createdAt: string;
+  seenAt: string | null;
+  closedAt: string | null;
+  reply: string | null;
+  repliedAt: string | null;
+  withdrawnAt: string | null;
+  pushedAt: string | null;
+}
+
+export interface OwnerNoteList {
+  /** Newest first. */
+  notes: OwnerNote[];
+  /** The screens a note can link to. */
+  links: string[];
+  maxLength: number;
 }
 
 /**
@@ -795,6 +824,27 @@ class AdminApiClient {
 
   async refundNoShowCharge(id: string): Promise<{ ok: boolean; status: string; transferStatus: string }> {
     return this.request(`/api/admin/no-show/charges/${id}/refund`, { method: 'POST' });
+  }
+
+  // Notes to one barber (the card on Today in the app)
+  async getOwnerNotes(userId: string): Promise<OwnerNoteList> {
+    return this.request(`/api/admin/notes?userId=${encodeURIComponent(userId)}`, { cache: 'no-store' });
+  }
+
+  async createOwnerNote(userId: string, body: string, link: string | null): Promise<{ note: OwnerNote }> {
+    return this.request('/api/admin/notes', {
+      method: 'POST',
+      body: JSON.stringify({ userId, body, link }),
+    });
+  }
+
+  /** A push that points the barber at a note still on their screen. */
+  async pushOwnerNote(id: string): Promise<{ ok: boolean }> {
+    return this.request(`/api/admin/notes/${id}/push`, { method: 'POST' });
+  }
+
+  async withdrawOwnerNote(id: string): Promise<{ note: OwnerNote }> {
+    return this.request(`/api/admin/notes/${id}/withdraw`, { method: 'POST' });
   }
 
   // Payout Cron
