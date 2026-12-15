@@ -9,6 +9,7 @@ import TermsOfService from './pages/TermsOfService'
 import CookiePolicy from './pages/CookiePolicy'
 import StripeReturn from './pages/StripeReturn'
 import StripeRefresh from './pages/StripeRefresh'
+import HolidayOffer, { HOLIDAY_OFFER_PATH } from './pages/HolidayOffer'
 import IdCheckReturn, { ID_CHECK_RETURN_PATH } from './pages/IdCheckReturn'
 import Referral from './pages/Referral'
 import AffiliateStats from './pages/AffiliateStats'
@@ -64,6 +65,7 @@ function App() {
 
         {/* Where Stripe sends a barber after the photo ID check */}
         <Route path={ID_CHECK_RETURN_PATH} element={<IdCheckReturn />} />
+        <Route path={HOLIDAY_OFFER_PATH} element={<HolidayOffer />} />
         
         {/* Admin Routes - No reference from home page */}
         <Route path="/admin/login" element={<AdminLogin />} />
