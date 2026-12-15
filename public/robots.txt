@@ -4,5 +4,6 @@ Disallow: /r/
 Disallow: /stripe-return
 Disallow: /stripe-refresh
 Disallow: /id-check-return
+Disallow: /holiday-offer
 
 Sitemap: https://www.thebarbersbook.com/sitemap.xml

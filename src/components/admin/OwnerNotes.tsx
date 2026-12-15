@@ -5,6 +5,7 @@ import { AdminApiError, adminApi, type OwnerNote } from '../../lib/adminApi';
 /** The words for a link value, as the owner reads them. */
 const LINK_LABEL: Record<string, string> = {
   'booking-settings': 'Add a button that opens Booking settings (where no-show protection is set up)',
+  'holiday-offer': 'Add a button that opens the holiday offer (normal subscription screen when the offer is off)',
 };
 
 const when = (iso: string) =>
