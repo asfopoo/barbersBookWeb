@@ -1,0 +1,54 @@
+import { describe, expect, test } from 'vitest'
+import { render, llmsTxt } from './entry-server'
+
+// These read the pages the way the build writes them (see scripts/prerender.mjs).
+
+// The Play link's referrer as it sits in an href: percent-encoded once.
+const playTag = (lang: string, page: string) => `utm_source%3Dwebsite%26utm_medium%3D${lang}%26utm_campaign%3D${page}%26`
+
+describe('store links say which page sent the visitor', () => {
+  test('home page, English', () => {
+    expect(render('/')).toContain(playTag('en', 'home'))
+  })
+
+  test('home page, Spanish', () => {
+    expect(render('/es')).toContain(playTag('es', 'home'))
+  })
+
+  test('a guide is named by its English address in both languages', () => {
+    expect(render('/calculator')).toContain(playTag('en', 'calculator'))
+    expect(render('/es/calculadora')).toContain(playTag('es', 'calculator'))
+  })
+
+  test('no public page still carries a bare Google Play link', () => {
+    for (const path of ['/', '/es', '/calculator', '/es/preguntas', '/compare']) {
+      expect(render(path)).not.toMatch(/details\?id=com\.thebarbersbook\.app"/)
+    }
+  })
+
+  test('App Store links name the page too', () => {
+    expect(render('/')).toContain('ct=web-home&amp;')
+    expect(render('/es/calculadora')).toContain('ct=web-calculator&amp;')
+  })
+
+  test('no public page still carries a bare App Store link', () => {
+    for (const path of ['/', '/es', '/calculator', '/es/preguntas', '/compare', '/premium-protect']) {
+      expect(render(path)).not.toMatch(/id6740193881"/)
+    }
+  })
+
+  test('the summary for AI assistants tags its links too', () => {
+    expect(llmsTxt()).toContain(playTag('en', 'llms'))
+  })
+})
+
+describe('the Safari banner on iPhone', () => {
+  test('names the app and tags its installs as coming from the site banner', async () => {
+    const { default: template } = await import('../index.html?raw')
+    const { APPLE_PROVIDER_TOKEN } = await import('./lib/storeLinks')
+
+    expect(template).toContain(
+      `<meta name="apple-itunes-app" content="app-id=6740193881, affiliate-data=pt=${APPLE_PROVIDER_TOKEN}&amp;ct=web-banner&amp;mt=8" />`,
+    )
+  })
+})

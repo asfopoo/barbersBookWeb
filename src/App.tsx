@@ -1,5 +1,5 @@
-import { useEffect } from 'react'
-import { Routes, Route, Navigate, useLocation, useNavigationType } from 'react-router-dom'
+import { lazy, Suspense, useEffect } from 'react'
+import { Routes, Route, useLocation, useNavigationType } from 'react-router-dom'
 import { useRouteMeta } from './seo'
 import { GUIDE_PAGES } from './i18n'
 import HomePage from './pages/Home'
@@ -9,26 +9,18 @@ import TermsOfService from './pages/TermsOfService'
 import CookiePolicy from './pages/CookiePolicy'
 import StripeReturn from './pages/StripeReturn'
 import StripeRefresh from './pages/StripeRefresh'
-import HolidayOffer, { HOLIDAY_OFFER_PATH } from './pages/HolidayOffer'
-import IdCheckReturn, { ID_CHECK_RETURN_PATH } from './pages/IdCheckReturn'
+import HolidayOffer from './pages/HolidayOffer'
+import IdCheckReturn from './pages/IdCheckReturn'
 import Referral from './pages/Referral'
 import AffiliateStats from './pages/AffiliateStats'
-import AdminLogin from './pages/admin/AdminLogin'
-import AdminUsers from './pages/admin/AdminUsers'
-import AdminUserDetail from './pages/admin/AdminUserDetail'
-import AdminShops from './pages/admin/AdminShops'
-import AdminInvitations from './pages/admin/AdminInvitations'
-import AdminAnalytics from './pages/admin/AdminAnalytics'
-import AdminNotifications from './pages/admin/AdminNotifications'
-import AdminTransactions from './pages/admin/AdminTransactions'
-import AdminPayouts from './pages/admin/AdminPayouts'
-import AdminFeedback from './pages/admin/AdminFeedback'
-import AdminReferrals from './pages/admin/AdminReferrals'
-import AdminAffiliates from './pages/admin/AdminAffiliates'
-import AdminAffiliateDetail from './pages/admin/AdminAffiliateDetail'
-import AdminVersions from './pages/admin/AdminVersions'
-import AdminNoShow from './pages/admin/AdminNoShow'
-import ProtectedRoute from './components/admin/ProtectedRoute'
+import NotFound from './pages/NotFound'
+import { AdminLoadBoundary } from './pages/AdminLoadBoundary'
+import { CLIENT_ROUTE_PATHS as PATHS } from './routes'
+import { pageSeen } from './lib/analytics'
+
+// The admin console is fetched only when an /admin address is opened, so the
+// public pages do not carry it.
+const AdminRoutes = lazy(() => import('./pages/admin/AdminRoutes'))
 
 // A link to another page opens it at the top. Back and forward keep the
 // browser's own scroll position, and so does the first load.
@@ -41,149 +33,62 @@ function useScrollTopOnNavigate() {
   }, [pathname, type])
 }
 
+// The analytics library counts pages itself once it has arrived. Until then
+// this notes each page, so one the visitor leaves early is still counted.
+function usePageSeen() {
+  const { pathname } = useLocation()
+
+  useEffect(() => {
+    pageSeen()
+  }, [pathname])
+}
+
 function App() {
   useRouteMeta()
   useScrollTopOnNavigate()
+  usePageSeen()
 
   return (
     <div className="min-h-screen bg-gray-950">
+      {/* Each route tells upper case from lower, as the host does: /FAQ is a
+          wrong address there, so it has to be one here. */}
       <Routes>
-        <Route path="/" element={<HomePage />} />
-        <Route path="/es" element={<HomePage lang="es" />} />
-        <Route path="/privacy" element={<PrivacyPolicy />} />
-        <Route path="/terms" element={<TermsOfService />} />
-        <Route path="/cookies" element={<CookiePolicy />} />
+        <Route caseSensitive path="/" element={<HomePage />} />
+        <Route caseSensitive path="/es" element={<HomePage lang="es" />} />
+        <Route caseSensitive path="/privacy" element={<PrivacyPolicy />} />
+        <Route caseSensitive path="/terms" element={<TermsOfService />} />
+        <Route caseSensitive path="/cookies" element={<CookiePolicy />} />
         {GUIDE_PAGES.map(({ path, id, lang }) => (
-          <Route key={path} path={path} element={<GuidePage id={id} lang={lang} />} />
+          <Route key={path} caseSensitive path={path} element={<GuidePage id={id} lang={lang} />} />
         ))}
-        <Route path="/r/:code" element={<Referral />} />
-        <Route path="/a/:token" element={<AffiliateStats />} />
-        
+        {/* Browser-only pages. Each also needs its line in vercel.json (see routes.ts). */}
+        <Route caseSensitive path={PATHS.invite} element={<Referral />} />
+        <Route caseSensitive path={PATHS.inviteEs} element={<Referral lang="es" />} />
+        <Route caseSensitive path={PATHS.affiliate} element={<AffiliateStats />} />
+
         {/* Stripe Connect redirect pages */}
-        <Route path="/stripe-return" element={<StripeReturn />} />
-        <Route path="/stripe-refresh" element={<StripeRefresh />} />
+        <Route caseSensitive path={PATHS.stripeReturn} element={<StripeReturn />} />
+        <Route caseSensitive path={PATHS.stripeRefresh} element={<StripeRefresh />} />
 
         {/* Where Stripe sends a barber after the photo ID check */}
-        <Route path={ID_CHECK_RETURN_PATH} element={<IdCheckReturn />} />
-        <Route path={HOLIDAY_OFFER_PATH} element={<HolidayOffer />} />
-        
-        {/* Admin Routes - No reference from home page */}
-        <Route path="/admin/login" element={<AdminLogin />} />
-        {/* Users is the landing page; old Dashboard links land there too. */}
-        <Route path="/admin" element={<Navigate to="/admin/users" replace />} />
-        <Route path="/admin/dashboard" element={<Navigate to="/admin/users" replace />} />
+        <Route caseSensitive path={PATHS.idCheckReturn} element={<IdCheckReturn />} />
+        <Route caseSensitive path={PATHS.holidayOffer} element={<HolidayOffer />} />
+
+        {/* Admin console: not linked from any public page */}
         <Route
-          path="/admin/feedback"
+          caseSensitive
+          path={PATHS.admin}
           element={
-            <ProtectedRoute>
-              <AdminFeedback />
-            </ProtectedRoute>
+            <AdminLoadBoundary>
+              <Suspense fallback={null}>
+                <AdminRoutes />
+              </Suspense>
+            </AdminLoadBoundary>
           }
         />
-        <Route
-          path="/admin/referrals"
-          element={
-            <ProtectedRoute>
-              <AdminReferrals />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/admin/affiliates"
-          element={
-            <ProtectedRoute>
-              <AdminAffiliates />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/admin/affiliates/:id"
-          element={
-            <ProtectedRoute>
-              <AdminAffiliateDetail />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/admin/versions"
-          element={
-            <ProtectedRoute>
-              <AdminVersions />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/admin/no-show"
-          element={
-            <ProtectedRoute>
-              <AdminNoShow />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/admin/users"
-          element={
-            <ProtectedRoute>
-              <AdminUsers />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/admin/users/:id"
-          element={
-            <ProtectedRoute>
-              <AdminUserDetail />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/admin/shops"
-          element={
-            <ProtectedRoute>
-              <AdminShops />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/admin/invitations"
-          element={
-            <ProtectedRoute>
-              <AdminInvitations />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/admin/analytics"
-          element={
-            <ProtectedRoute>
-              <AdminAnalytics />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/admin/notifications"
-          element={
-            <ProtectedRoute>
-              <AdminNotifications />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/admin/transactions"
-          element={
-            <ProtectedRoute>
-              <AdminTransactions />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/admin/payouts"
-          element={
-            <ProtectedRoute>
-              <AdminPayouts />
-            </ProtectedRoute>
-          }
-        />
+
+        {/* Any other address does not exist. */}
+        <Route caseSensitive path="*" element={<NotFound />} />
       </Routes>
     </div>
   )

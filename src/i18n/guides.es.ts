@@ -1,7 +1,8 @@
 import type { GuidesDict } from './guides'
 
 // Spanish copy for the guide pages. Mirrors guides.en.ts. Premium is named
-// without a dollar figure here: the price depends on the country.
+// without a dollar figure here: the price depends on the country. Premium
+// Protect is sold in the United States only, so its $12.99 is stated.
 
 const es: GuidesDict = {
   updatedIso: '2026-12-11',
@@ -314,8 +315,9 @@ const es: GuidesDict = {
           blocks: [
             {
               type: 'p',
-              text: 'Está en la app como Premium Protect, en Estados Unidos y sin prueba gratis. Incluye todo lo de Premium. Tu cliente guarda una tarjeta al reservar, y tú puedes cobrarle el cargo que definas si falta sin cancelar. El costo de procesar la tarjeta (3.5% más 50 centavos) sale de cada cargo y el resto es tuyo, enviado a tu cuenta de pagos 7 días después del cobro. Antes de tu primera tarjeta configuras tus pagos con una cuenta bancaria en EE. UU. y muestras una identificación con foto una sola vez.',
+              text: 'Está en la app como Premium Protect: $12.99 al mes, en Estados Unidos, sin prueba gratis. Incluye todo lo de Premium. Tu cliente guarda una tarjeta al reservar, y tú puedes cobrarle el cargo que definas si falta sin cancelar. El costo de procesar la tarjeta (3.5% más 50 centavos) sale de cada cargo y el resto es tuyo, enviado a tu cuenta de pagos 7 días después del cobro. Antes de tu primera tarjeta configuras tus pagos con una cuenta bancaria en EE. UU. y muestras una identificación con foto una sola vez.',
             },
+            { type: 'link', label: 'Cómo funciona Premium Protect', to: 'protect' },
           ],
         },
         {
@@ -367,6 +369,147 @@ const es: GuidesDict = {
       ],
     },
 
+    protect: {
+      path: '/es/premium-protect',
+      navLabel: 'Protección contra inasistencias',
+      metaTitle: "Protección contra inasistencias para barberos: Premium Protect | Barber's Book",
+      metaDescription:
+        "Premium Protect agrega protección contra inasistencias a Barber's Book. Tus clientes guardan una tarjeta al reservar en línea, y tú puedes cobrar el cargo que definas si faltan sin cancelar. $12.99 al mes, solo en Estados Unidos.",
+      eyebrow: 'Premium Protect',
+      title: 'Protección contra inasistencias para barberos',
+      lede: "Premium Protect es el nivel de Barber's Book con protección contra inasistencias. Tu cliente guarda una tarjeta al reservar en línea, y tú puedes cobrarle el cargo que definas si falta a la cita sin cancelar. Cuesta $12.99 al mes, se vende solo en Estados Unidos y no tiene prueba gratis.",
+      cta: {
+        title: 'Obtén Premium Protect en la app',
+        body: "Descarga Barber's Book, abre Reservas y toca Protección contra inasistencias. $12.99 al mes en Estados Unidos, sin prueba gratis.",
+      },
+      sections: [
+        {
+          heading: 'Cómo funciona',
+          blocks: [
+            {
+              type: 'ol',
+              items: [
+                'Suscríbete a Premium Protect en la app. El cobro empieza ese día.',
+                'Configúralo una sola vez: agrega una cuenta bancaria en EE. UU. para tus pagos, muestra una identificación con foto y elige tu cargo. A tus clientes no se les pide una tarjeta hasta que hagas las tres cosas.',
+                'El cliente que reserva en línea recibe un mensaje de texto con un enlace para añadir una tarjeta. La reserva cuenta cuando la añade. No se cobra nada al reservar.',
+                'Antes de añadir la tarjeta, tu cliente ve el cargo y hasta cuándo puede cancelar sin costo.',
+                'Si falta a la cita sin cancelar, puedes cobrar el cargo desde la cita, en la app. Tú decides cada vez: nada se cobra de forma automática.',
+                'Tu parte se envía a tu cuenta de pagos 7 días después del cobro.',
+              ],
+            },
+          ],
+        },
+        {
+          heading: 'Cuánto cuesta',
+          blocks: [
+            {
+              type: 'table',
+              head: ['Lo que pagas', 'Costo'],
+              rows: [
+                ['Premium Protect', '$12.99 al mes'],
+                ['Procesar la tarjeta, se descuenta de cada cargo', '3.5% + 50 centavos'],
+              ],
+            },
+            {
+              type: 'p',
+              text: 'En un cargo de $20, procesar la tarjeta cuesta $1.20 y $18.80 son tuyos. Premium Protect incluye todo lo de Premium, así que no pagas los dos.',
+            },
+            { type: 'note', text: 'No tiene prueba gratis. Puedes cancelar cuando quieras desde tu tienda de apps.' },
+          ],
+        },
+        {
+          heading: 'El cargo y cuándo puedes cobrarlo',
+          blocks: [
+            {
+              type: 'ul',
+              items: [
+                'Tú eliges un cargo: $10, $15, $20, $25, $30, $35, $40 o $50.',
+                'Un cargo nunca es más que el precio del servicio reservado.',
+                'Puedes cobrarlo a partir de 15 minutos después de la hora de inicio de la cita y hasta por 7 días.',
+                'El cargo deja de aplicar si mueves o cancelas la cita, o si el cliente cancela a tiempo.',
+                'Hay un límite de cargos que puedes cobrar por día y por semana.',
+                'La app lista cada cargo que cobraste y dónde está su dinero, en Tus cargos.',
+              ],
+            },
+          ],
+        },
+        {
+          heading: 'Qué ve tu cliente',
+          blocks: [
+            {
+              type: 'ul',
+              items: [
+                'Un mensaje de texto con un enlace para añadir una tarjeta, después de reservar en línea. No necesita la app ni una cuenta.',
+                'El cargo, y hasta cuándo puede cancelar sin costo, antes de añadir la tarjeta.',
+                'Ningún cobro al guardar la tarjeta.',
+                'Un enlace para cancelar en su mensaje de confirmación.',
+                'Un mensaje de texto si se le cobra el cargo.',
+              ],
+            },
+            { type: 'note', text: 'Los datos de la tarjeta los recibe y los guarda Stripe.' },
+          ],
+        },
+        {
+          heading: 'Qué necesitas',
+          blocks: [
+            {
+              type: 'ul',
+              items: [
+                "Barber's Book en iPhone o Android, versión 4.23.0 o posterior.",
+                'Una cuenta bancaria en EE. UU. para tus pagos.',
+                'Una verificación de identidad, una sola vez: licencia de conducir, pasaporte o identificación estatal, más una selfie. La verificación la hace Stripe.',
+              ],
+            },
+            { type: 'note', text: 'Tu primer pago se revisa antes de enviarse, lo que puede sumar unos días.' },
+          ],
+        },
+        {
+          heading: 'Qué no es',
+          blocks: [
+            {
+              type: 'ul',
+              items: [
+                'No es un anticipo ni un pago por adelantado. No se cobra nada cuando un cliente reserva.',
+                'No cobra tus cortes ni tus propinas con tarjeta. Tú sigues anotando cómo pagó cada cliente.',
+                'No es una promesa del dinero. Una tarjeta puede ser rechazada, y el banco del cliente puede revertir un cobro.',
+                'No se vende fuera de Estados Unidos.',
+              ],
+            },
+          ],
+        },
+      ],
+      faq: [
+        {
+          q: '¿Premium Protect tiene prueba gratis?',
+          a: 'No. El cobro empieza el día que te suscribes. Puedes cancelar cuando quieras desde tu tienda de apps.',
+        },
+        {
+          q: '¿Necesito también Premium?',
+          a: 'No. Premium Protect incluye todo lo de Premium.',
+        },
+        {
+          q: '¿Se le cobra al cliente de forma automática cuando falta?',
+          a: 'No. Tú decides cada vez. Si un cliente falta sin cancelar, puedes cobrar el cargo desde esa cita, a partir de 15 minutos después de su hora de inicio y hasta por 7 días.',
+        },
+        {
+          q: '¿Con cuánto de un cargo me quedo?',
+          a: "Con todo menos el costo de procesar la tarjeta, que es el 3.5% del cargo más 50 centavos. Barber's Book no cobra comisión sobre tus cargos. De un cargo de $20 te quedan $18.80.",
+        },
+        {
+          q: '¿Cuándo recibo mi pago?',
+          a: 'Tu parte se envía a tu cuenta de pagos 7 días después del cobro. Tu primer pago se revisa antes de enviarse, lo que puede sumar unos días.',
+        },
+        {
+          q: '¿Qué pasa si un cargo se reembolsa o se disputa?',
+          a: 'Si un cargo se reembolsa, o el banco del cliente se lo devuelve, no se te paga. Mientras un banco decide una disputa, tu parte queda retenida. Una parte que ya se envió se puede recuperar.',
+        },
+        {
+          q: '¿Puedo usarlo fuera de Estados Unidos?',
+          a: 'No. Premium Protect se vende solo en Estados Unidos, y los pagos necesitan una cuenta bancaria en EE. UU.',
+        },
+      ],
+    },
+
     faq: {
       path: '/es/preguntas',
       navLabel: 'Preguntas frecuentes',
@@ -396,7 +539,7 @@ const es: GuidesDict = {
         },
         {
           q: "¿Barber's Book tiene protección contra inasistencias?",
-          a: 'Sí, en Estados Unidos, con Premium Protect (sin prueba gratis). Tu cliente guarda una tarjeta al reservar, y tú puedes cobrarle el cargo que definas si falta sin cancelar. El costo de procesar la tarjeta (3.5% más 50 centavos) sale de cada cargo, y el resto se envía a tu cuenta de pagos 7 días después del cobro.',
+          a: 'Sí, en Estados Unidos, con Premium Protect ($12.99 al mes, sin prueba gratis). Tu cliente guarda una tarjeta al reservar, y tú puedes cobrarle el cargo que definas si falta sin cancelar. El costo de procesar la tarjeta (3.5% más 50 centavos) sale de cada cargo, y el resto se envía a tu cuenta de pagos 7 días después del cobro.',
         },
         {
           q: '¿Sirve si rento mi silla o trabajo por comisión?',

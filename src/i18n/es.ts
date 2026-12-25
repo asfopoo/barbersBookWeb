@@ -265,9 +265,11 @@ const es: Dict = {
     ],
     protectName: 'Premium Protect',
     protectBadge: 'Solo en Estados Unidos',
-    protectPrice: '',
-    protectPriceUnit: '',
-    protectNote: 'Se paga por mes y no tiene prueba gratis. Tu tienda de apps te muestra el precio antes de suscribirte. Cancela cuando quieras.',
+    // Sold in the United States only, at one price, so the dollar figure is
+    // right for every reader. Premium above has none: its price is per country.
+    protectPrice: '$12.99',
+    protectPriceUnit: '/ mes',
+    protectNote: 'Sin prueba gratis. Cancela cuando quieras.',
     protectLead: 'Todo lo de Premium, más protección contra inasistencias:',
     protectFeatures: [
       'Tus clientes guardan una tarjeta al reservar en línea',
@@ -299,6 +301,37 @@ const es: Dict = {
     cookies: 'Política de cookies',
     rights: '© 2026 eansolutions llc. Todos los derechos reservados.',
     contact: 'support@thebarbersbook.com',
+  },
+  notFound: {
+    metaTitle: "Página no encontrada | Barber's Book",
+    eyebrow: 'Página no encontrada',
+    title: 'Esa página no está aquí.',
+    body: "Puede que el enlace sea viejo o que la dirección tenga un error. Barber's Book sigue donde estaba: la app gratis para que los barberos registren cada corte, vean cuánto les queda de verdad y reciban reservas.",
+    home: 'Ir a la página de inicio',
+  },
+  referral: {
+    shareTitle: "Te invitaron a Barber's Book",
+    shareDescription:
+      'La app gratis para barberos: registra cortes y propinas, ve cuánto te queda de verdad y recibe reservas. Tu código de invitación te da tiempo gratis de Premium cuando empieces a registrar cortes.',
+    heading: "{name} te invitó a Barber's Book",
+    headingNoName: "Te invitaron a Barber's Book",
+    intro: 'Registra cada corte y propina, recibe reservas en línea y lleva una fila de espera digital desde una sola app.',
+    offerYou: 'Regístrate con este código y recibes',
+    offerBoth: 'Regístrate con este código y los dos reciben',
+    rewardOne: 'un mes gratis de Premium',
+    rewardMany: '{months} meses gratis de Premium',
+    codeLabel: 'Tu código de invitación',
+    copy: 'Copiar código',
+    copied: 'Copiado',
+    codeHelpBefore: 'Tu código debería ponerse solo cuando crees tu cuenta. Si no aparece, toca',
+    codeHelpField: '"¿Tienes un código de invitación?"',
+    codeHelpAfter: 'y pégalo.',
+    invalid: 'No encontramos ese código de invitación. Aun así puedes descargar la app y probar Premium gratis por 14 días.',
+    step1: 'Descarga la app y crea tu cuenta con el código.',
+    step2: 'Registra tus cortes sobre la marcha. Cuando hayas registrado 5 cortes en 2 días distintos dentro de 30 días, ya está.',
+    step3You: 'Recibes {reward}, sin hacer nada más.',
+    step3Both: 'Los dos reciben {reward}, sin hacer nada más.',
+    openApp: '¿Ya tienes la app instalada? Ábrela',
   },
 }
 

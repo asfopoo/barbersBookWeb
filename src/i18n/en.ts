@@ -325,6 +325,43 @@ const en = {
     rights: '© 2026 eansolutions llc. All rights reserved.',
     contact: 'support@thebarbersbook.com',
   },
+  // Shown for any address that does not exist (pages/NotFound.tsx).
+  notFound: {
+    metaTitle: "Page not found | Barber's Book",
+    eyebrow: 'Page not found',
+    title: 'That page is not here.',
+    body: "The link may be old, or the address may have a typo. Barber's Book is right where it was: the free app for barbers to log every cut, see what they really take home and take bookings.",
+    home: 'Go to the home page',
+  },
+  // The invite page a barber's link opens (pages/Referral.tsx). {name},
+  // {months} and {reward} are filled in by the page.
+  referral: {
+    // What a messaging app shows under a shared invite link. One text for
+    // every code, so it promises only what is true of all of them.
+    shareTitle: "You're invited to Barber's Book",
+    shareDescription:
+      'The free app for barbers: log cuts and tips, see what you really take home, and take bookings. Your invite code adds free time on Premium once you start logging cuts.',
+    heading: "{name} invited you to Barber's Book",
+    headingNoName: "You're invited to Barber's Book",
+    intro: 'Log every cut and tip, take bookings online, and run a digital waitlist from one app.',
+    offerYou: 'Sign up with this code and you get',
+    offerBoth: 'Sign up with this code and you both get',
+    rewardOne: 'a free month of Premium',
+    rewardMany: '{months} free months of Premium',
+    codeLabel: 'Your invite code',
+    copy: 'Copy code',
+    copied: 'Copied',
+    codeHelpBefore: "Your code should fill in by itself when you create your account. If it doesn't, tap",
+    // the app's own label for the field (app locale key referral.haveCode)
+    codeHelpField: '"Have an invite code?"',
+    codeHelpAfter: 'and paste it in.',
+    invalid: "We couldn't find that invite code. You can still download the app and try Premium free for 14 days.",
+    step1: 'Download the app and create your account with the code.',
+    step2: "Log your cuts as you go. Once you've logged 5 cuts on 2 different days within 30 days, you're in.",
+    step3You: 'You get {reward}, added automatically.',
+    step3Both: 'You both get {reward}, added automatically.',
+    openApp: 'Already have the app installed? Open it',
+  },
 }
 
 export type Dict = typeof en

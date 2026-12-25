@@ -6,8 +6,9 @@ import { Eyebrow, Icon, StoreBadges, trackStore, useReveal, useStoreUrl } from '
 export default function Pricing() {
   const t = useT().pricing
   const lang = useLang()
-  const faqPath = useGuides().guides.faq.path
-  const storeUrl = useStoreUrl()
+  const protectPath = useGuides().guides.protect.path
+  const freeUrl = useStoreUrl('pricing_free')
+  const premiumUrl = useStoreUrl('pricing_premium')
   const root = useReveal<HTMLElement>()
 
   return (
@@ -35,7 +36,7 @@ export default function Pricing() {
               ))}
             </ul>
             <a
-              href={storeUrl}
+              href={freeUrl}
               onClick={() => trackStore('pricing_free', 'auto')}
               className="mt-10 rounded-xl border border-white/15 py-3.5 text-center font-semibold text-white transition hover:bg-white/5"
             >
@@ -67,7 +68,7 @@ export default function Pricing() {
                 ))}
               </ul>
               <a
-                href={storeUrl}
+                href={premiumUrl}
                 onClick={() => trackStore('pricing_premium', 'auto')}
                 className="mt-10 rounded-xl bg-gradient-to-r from-[#0a84ff] to-[#7d5cff] py-3.5 text-center font-semibold text-white shadow-[0_10px_40px_-10px_rgba(10,132,255,0.7)] transition hover:brightness-110"
               >
@@ -87,14 +88,11 @@ export default function Pricing() {
                   {t.protectBadge}
                 </span>
               </div>
-              {/* The Spanish page states no dollar price, so it has no price line. */}
-              {t.protectPrice && (
-                <p className="mt-4 flex items-end gap-3">
-                  <span className="font-display text-5xl font-extrabold tracking-tight text-white">{t.protectPrice}</span>
-                  <span className="mb-1.5 text-zinc-500">{t.protectPriceUnit}</span>
-                </p>
-              )}
-              <p className={`text-zinc-500 ${t.protectPrice ? 'mt-2' : 'mt-4'}`}>{t.protectNote}</p>
+              <p className="mt-4 flex items-end gap-3">
+                <span className="font-display text-5xl font-extrabold tracking-tight text-white">{t.protectPrice}</span>
+                <span className="mb-1.5 text-zinc-500">{t.protectPriceUnit}</span>
+              </p>
+              <p className="mt-2 text-zinc-500">{t.protectNote}</p>
             </div>
             <div>
               <p className="text-sm font-semibold text-zinc-300">{t.protectLead}</p>
@@ -106,10 +104,11 @@ export default function Pricing() {
                   </li>
                 ))}
               </ul>
+              {/* The event keeps its first name (the link went to the FAQ until 1.15.0) so its history stays in one line. */}
               <Link
-                to={faqPath}
-                onClick={() => track('marketing_protect_faq_clicked', { placement: 'pricing', lang })}
-                className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-zinc-300 underline decoration-white/25 underline-offset-4 transition hover:text-white"
+                to={protectPath}
+                onClick={() => track('marketing_protect_faq_clicked', { placement: 'pricing', lang, to: 'protect_page' })}
+                className="mt-7 inline-flex items-center gap-2 rounded-xl border border-white/15 px-5 py-3 text-sm font-semibold text-white transition hover:bg-white/5"
               >
                 {t.protectMore}
                 <Icon name="arrow" className="h-4 w-4" />

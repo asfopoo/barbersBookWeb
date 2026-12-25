@@ -318,6 +318,7 @@ const en: GuidesDict = {
               type: 'p',
               text: 'It is in the app as Premium Protect: $12.99 a month, in the United States, with no free trial. It includes everything in Premium. A client saves a card when they book, and you can charge the fee you set if they miss without cancelling. Card processing (3.5% plus 50 cents) comes out of each fee and the rest is yours, sent to your payout account 7 days after the charge. Before your first card you set up payouts with a US bank account and show a photo ID once.',
             },
+            { type: 'link', label: 'How Premium Protect works', to: 'protect' },
           ],
         },
         {
@@ -365,6 +366,147 @@ const en: GuidesDict = {
         {
           q: "Can I use Barber's Book with another booking app?",
           a: "Yes. Log each cut in Barber's Book as you finish it, however the client booked or paid.",
+        },
+      ],
+    },
+
+    protect: {
+      path: '/premium-protect',
+      navLabel: 'No-show protection',
+      metaTitle: "No-Show Protection for Barbers: Premium Protect | Barber's Book",
+      metaDescription:
+        "Premium Protect adds no-show protection to Barber's Book. Clients save a card when they book online, and you can charge the fee you set if they miss without cancelling. $12.99 a month, United States only.",
+      eyebrow: 'Premium Protect',
+      title: 'No-show protection for barbers',
+      lede: "Premium Protect is the level of Barber's Book with no-show protection. A client saves a card when they book online, and you can charge the fee you set if they miss the appointment without cancelling. It costs $12.99 a month, is sold in the United States only, and has no free trial.",
+      cta: {
+        title: 'Get Premium Protect in the app',
+        body: "Download Barber's Book, open Booking and tap No-show protection. $12.99 a month in the United States, with no free trial.",
+      },
+      sections: [
+        {
+          heading: 'How it works',
+          blocks: [
+            {
+              type: 'ol',
+              items: [
+                'Subscribe to Premium Protect in the app. Billing starts that day.',
+                'Set it up once: add a US bank account for your payouts, show a photo ID and pick your fee. Clients are not asked for a card until all three are done.',
+                'A client who books online gets a text with a link to add a card. The booking counts once they add it. Nothing is charged at booking.',
+                'Before adding the card, the client sees the fee and how long they can still cancel free of charge.',
+                'If they miss the appointment without cancelling, you can charge the fee from the appointment in the app. You decide each time: nothing is charged automatically.',
+                'Your share is sent to your payout account 7 days after the charge.',
+              ],
+            },
+          ],
+        },
+        {
+          heading: 'What it costs',
+          blocks: [
+            {
+              type: 'table',
+              head: ['What you pay', 'Cost'],
+              rows: [
+                ['Premium Protect', '$12.99 a month'],
+                ['Card processing, taken from each fee', '3.5% + 50 cents'],
+              ],
+            },
+            {
+              type: 'p',
+              text: 'On a $20 fee, card processing is $1.20 and $18.80 is yours. Premium Protect includes everything in Premium, so you do not pay for both.',
+            },
+            { type: 'note', text: 'There is no free trial. You can cancel anytime in your app store.' },
+          ],
+        },
+        {
+          heading: 'The fee, and when you can charge it',
+          blocks: [
+            {
+              type: 'ul',
+              items: [
+                'You pick one fee: $10, $15, $20, $25, $30, $35, $40 or $50.',
+                'A fee is never more than the price of the service that was booked.',
+                "You can charge it from 15 minutes after the appointment's start time, and for up to 7 days.",
+                'The fee no longer applies if you move or cancel the appointment, or if the client cancels in time.',
+                'The number of fees you can charge in a day and in a week is limited.',
+                'The app lists every fee you charged and where its money is, under Your fees.',
+              ],
+            },
+          ],
+        },
+        {
+          heading: 'What your client sees',
+          blocks: [
+            {
+              type: 'ul',
+              items: [
+                'A text with a link to add a card, after they book online. They need no app and no account.',
+                'The fee, and the time until which they can cancel free of charge, before they add the card.',
+                'No charge when the card is saved.',
+                'A link in their confirmation text to cancel.',
+                'A text if the fee is charged.',
+              ],
+            },
+            { type: 'note', text: 'Card details are collected and stored by Stripe.' },
+          ],
+        },
+        {
+          heading: 'What you need',
+          blocks: [
+            {
+              type: 'ul',
+              items: [
+                "Barber's Book on iPhone or Android, version 4.23.0 or later.",
+                'A US bank account for your payouts.',
+                "A photo ID check, done once: a driver's license, passport or state ID, plus a selfie. The check is run by Stripe.",
+              ],
+            },
+            { type: 'note', text: 'Your first payout is looked over before it is sent, which can add a few days.' },
+          ],
+        },
+        {
+          heading: 'What it is not',
+          blocks: [
+            {
+              type: 'ul',
+              items: [
+                'It is not a deposit or a prepayment. Nothing is charged when a client books.',
+                'It does not take card payments for your cuts or your tips. You still record how each client paid.',
+                "It is not a promise of the money. A card can be declined, and a client's bank can reverse a charge.",
+                'It is not sold outside the United States.',
+              ],
+            },
+          ],
+        },
+      ],
+      faq: [
+        {
+          q: 'Does Premium Protect have a free trial?',
+          a: 'No. Billing starts the day you subscribe. You can cancel anytime in your app store.',
+        },
+        {
+          q: 'Do I need Premium as well?',
+          a: 'No. Premium Protect includes everything in Premium.',
+        },
+        {
+          q: 'Is a client charged automatically when they miss?',
+          a: "No. You decide each time. If a client misses without cancelling, you can charge the fee from that appointment, from 15 minutes after its start time and for up to 7 days.",
+        },
+        {
+          q: 'How much of a fee do I keep?',
+          a: "Everything except card processing, which is 3.5% of the fee plus 50 cents. Barber's Book does not take a cut of your fees. On a $20 fee you keep $18.80.",
+        },
+        {
+          q: 'When am I paid?',
+          a: 'Your share is sent to your payout account 7 days after the charge. Your first payout is looked over before it is sent, which can add a few days.',
+        },
+        {
+          q: 'What if a fee is refunded or disputed?',
+          a: "If a fee is refunded, or the client's bank returns it to the client, you are not paid for it. While a bank is deciding a dispute, your share is on hold. A share that was already sent can be taken back.",
+        },
+        {
+          q: 'Can I use it outside the United States?',
+          a: 'No. Premium Protect is sold in the United States only, and payouts need a US bank account.',
         },
       ],
     },

@@ -10,7 +10,39 @@
   ],
   "rewrites": [
     {
-      "source": "/(.*)",
+      "source": "/r/([^/]+)",
+      "destination": "/spa-invite"
+    },
+    {
+      "source": "/es/r/([^/]+)",
+      "destination": "/spa-invite-es"
+    },
+    {
+      "source": "/a/([^/]+)",
+      "destination": "/spa"
+    },
+    {
+      "source": "/stripe-return",
+      "destination": "/spa"
+    },
+    {
+      "source": "/stripe-refresh",
+      "destination": "/spa"
+    },
+    {
+      "source": "/id-check-return",
+      "destination": "/spa"
+    },
+    {
+      "source": "/holiday-offer",
+      "destination": "/spa"
+    },
+    {
+      "source": "/admin",
+      "destination": "/spa"
+    },
+    {
+      "source": "/admin/(.*)",
       "destination": "/spa"
     }
   ],
@@ -44,6 +76,15 @@
     },
     {
       "source": "/r/(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        }
+      ]
+    },
+    {
+      "source": "/es/r/(.*)",
       "headers": [
         {
           "key": "X-Robots-Tag",

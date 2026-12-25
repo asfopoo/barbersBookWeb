@@ -1,6 +1,7 @@
 import { DICTS, GUIDES, type Lang } from './i18n'
 import { GUIDE_IDS, type Block, type Guide } from './i18n/guides'
 import { SITE_URL } from './seo'
+import { appStoreLink, playLink } from './lib/storeLinks'
 
 // Plain-text summaries of the site for AI assistants, written at build time
 // to /llms.txt (short, with links) and /llms-full.txt (the guides in full).
@@ -9,8 +10,11 @@ import { SITE_URL } from './seo'
 
 const abs = (path: string) => SITE_URL + path
 
-const APP_STORE = 'https://apps.apple.com/us/app/barbers-book/id6740193881'
-const GOOGLE_PLAY = 'https://play.google.com/store/apps/details?id=com.thebarbersbook.app'
+// Tagged like every other store link, so an install that follows an AI
+// assistant's answer can be told apart from one off the site's own pages.
+const LLMS_CAMPAIGN = { page: 'llms', lang: 'en', placement: 'llms' } as const
+const APP_STORE = appStoreLink(LLMS_CAMPAIGN)
+const GOOGLE_PLAY = playLink(LLMS_CAMPAIGN)
 
 function summary(): string[] {
   const pricing = DICTS.en.pricing
