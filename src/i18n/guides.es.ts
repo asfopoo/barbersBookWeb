@@ -408,7 +408,6 @@ const es: GuidesDict = {
               rows: [
                 ['Premium Protect', '$12.99 al mes'],
                 ['Procesar la tarjeta, se descuenta de cada cargo', '3.5% + 50 centavos'],
-                ["Lo que Barber's Book se queda de un cargo", 'Nada'],
               ],
             },
             {
@@ -494,7 +493,7 @@ const es: GuidesDict = {
         },
         {
           q: '¿Con cuánto de un cargo me quedo?',
-          a: "Con todo menos el costo de procesar la tarjeta, que es el 3.5% del cargo más 50 centavos. Barber's Book no se queda con nada de un cargo. De un cargo de $20 te quedan $18.80.",
+          a: "Con todo menos el costo de procesar la tarjeta, que es el 3.5% del cargo más 50 centavos. Barber's Book no cobra comisión sobre tus cargos. De un cargo de $20 te quedan $18.80.",
         },
         {
           q: '¿Cuándo recibo mi pago?',

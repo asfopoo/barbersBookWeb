@@ -44,6 +44,20 @@ describe('Premium Protect has its own page', () => {
     }
   })
 
+  // Terms 6.1: "We do not take a cut of your fees. Card processing costs are
+  // taken from each fee". The processing figure is set to cover what the card
+  // costs and little more (barbersBookServer src/config/noShow.ts), so the page
+  // may not claim that nothing at all stays with Barber's Book.
+  test('it says what the Terms say about a cut, and no more', () => {
+    const en = render(pages.en)
+    expect(en).toContain('does not take a cut of your fees')
+    expect(en).not.toMatch(/keeps nothing|keeps from a fee/i)
+
+    const es = render(pages.es)
+    expect(es).toContain('no cobra comisión sobre tus cargos')
+    expect(es).not.toMatch(/no se queda con nada|se queda de un cargo/i)
+  })
+
   test('the pricing block on the home page leads to it', () => {
     expect(render('/')).toContain('href="/premium-protect"')
     expect(render('/es')).toContain('href="/es/premium-protect"')

@@ -409,7 +409,6 @@ const en: GuidesDict = {
               rows: [
                 ['Premium Protect', '$12.99 a month'],
                 ['Card processing, taken from each fee', '3.5% + 50 cents'],
-                ["What Barber's Book keeps from a fee", 'Nothing'],
               ],
             },
             {
@@ -495,7 +494,7 @@ const en: GuidesDict = {
         },
         {
           q: 'How much of a fee do I keep?',
-          a: "Everything except card processing, which is 3.5% of the fee plus 50 cents. Barber's Book keeps nothing from a fee. On a $20 fee you keep $18.80.",
+          a: "Everything except card processing, which is 3.5% of the fee plus 50 cents. Barber's Book does not take a cut of your fees. On a $20 fee you keep $18.80.",
         },
         {
           q: 'When am I paid?',
