@@ -165,8 +165,8 @@ export default function GuidePage({ id, lang = 'en' }: { id: GuideId; lang?: Lan
 
             <div className="mx-auto mt-16 max-w-3xl px-5">
               <div className="card-surface rounded-[28px] p-8 md:p-10">
-                <h2 className="font-display text-2xl font-bold tracking-[-0.02em] text-white md:text-3xl">{dict.ctaTitle}</h2>
-                <p className="mt-3 text-[17px] leading-relaxed text-zinc-400">{dict.ctaBody}</p>
+                <h2 className="font-display text-2xl font-bold tracking-[-0.02em] text-white md:text-3xl">{guide.cta?.title ?? dict.ctaTitle}</h2>
+                <p className="mt-3 text-[17px] leading-relaxed text-zinc-400">{guide.cta?.body ?? dict.ctaBody}</p>
                 <StoreBadges placement={`guide_${id}`} className="mt-7" />
               </div>
 

@@ -6,7 +6,7 @@ import { Eyebrow, Icon, StoreBadges, trackStore, useReveal, useStoreUrl } from '
 export default function Pricing() {
   const t = useT().pricing
   const lang = useLang()
-  const faqPath = useGuides().guides.faq.path
+  const protectPath = useGuides().guides.protect.path
   const freeUrl = useStoreUrl('pricing_free')
   const premiumUrl = useStoreUrl('pricing_premium')
   const root = useReveal<HTMLElement>()
@@ -104,10 +104,11 @@ export default function Pricing() {
                   </li>
                 ))}
               </ul>
+              {/* The event keeps its first name (the link went to the FAQ until 1.15.0) so its history stays in one line. */}
               <Link
-                to={faqPath}
-                onClick={() => track('marketing_protect_faq_clicked', { placement: 'pricing', lang })}
-                className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-zinc-300 underline decoration-white/25 underline-offset-4 transition hover:text-white"
+                to={protectPath}
+                onClick={() => track('marketing_protect_faq_clicked', { placement: 'pricing', lang, to: 'protect_page' })}
+                className="mt-7 inline-flex items-center gap-2 rounded-xl border border-white/15 px-5 py-3 text-sm font-semibold text-white transition hover:bg-white/5"
               >
                 {t.protectMore}
                 <Icon name="arrow" className="h-4 w-4" />

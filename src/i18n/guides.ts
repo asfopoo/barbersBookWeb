@@ -1,14 +1,14 @@
 // Shape of the guide pages (calculator, booth rent vs commission, cash and
-// tips, comparison, FAQ). The copy lives in guides.en.ts and guides.es.ts;
+// tips, comparison, Premium Protect, FAQ). The copy lives in guides.en.ts and guides.es.ts;
 // both must provide every guide.
 //
 // These pages exist so a person, a search engine or an AI assistant asking a
 // plain question ("how do barbers track cash and tips?") finds a page that
 // answers it in the first paragraph. Keep the lede a direct answer.
 
-export type GuideId = 'calculator' | 'rentVsCommission' | 'cashAndTips' | 'compare' | 'faq'
+export type GuideId = 'calculator' | 'rentVsCommission' | 'cashAndTips' | 'compare' | 'protect' | 'faq'
 
-export const GUIDE_IDS: GuideId[] = ['calculator', 'rentVsCommission', 'cashAndTips', 'compare', 'faq']
+export const GUIDE_IDS: GuideId[] = ['calculator', 'rentVsCommission', 'cashAndTips', 'compare', 'protect', 'faq']
 
 export type Block =
   | { type: 'p'; text: string }
@@ -40,6 +40,10 @@ export type Guide = {
   calculator?: boolean
   sections: Section[]
   faq?: { q: string; a: string }[]
+  // The box above the store buttons, when the shared one (ctaTitle, ctaBody)
+  // does not fit. The Premium Protect page has its own: the shared box says
+  // "free", and nothing free may sit next to Premium Protect.
+  cta?: { title: string; body: string }
 }
 
 export type GuidesDict = {
