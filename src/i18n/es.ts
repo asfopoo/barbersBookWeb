@@ -265,9 +265,11 @@ const es: Dict = {
     ],
     protectName: 'Premium Protect',
     protectBadge: 'Solo en Estados Unidos',
-    protectPrice: '',
-    protectPriceUnit: '',
-    protectNote: 'Se paga por mes y no tiene prueba gratis. Tu tienda de apps te muestra el precio antes de suscribirte. Cancela cuando quieras.',
+    // Sold in the United States only, at one price, so the dollar figure is
+    // right for every reader. Premium above has none: its price is per country.
+    protectPrice: '$12.99',
+    protectPriceUnit: '/ mes',
+    protectNote: 'Sin prueba gratis. Cancela cuando quieras.',
     protectLead: 'Todo lo de Premium, más protección contra inasistencias:',
     protectFeatures: [
       'Tus clientes guardan una tarjeta al reservar en línea',

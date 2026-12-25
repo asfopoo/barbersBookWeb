@@ -88,14 +88,11 @@ export default function Pricing() {
                   {t.protectBadge}
                 </span>
               </div>
-              {/* The Spanish page states no dollar price, so it has no price line. */}
-              {t.protectPrice && (
-                <p className="mt-4 flex items-end gap-3">
-                  <span className="font-display text-5xl font-extrabold tracking-tight text-white">{t.protectPrice}</span>
-                  <span className="mb-1.5 text-zinc-500">{t.protectPriceUnit}</span>
-                </p>
-              )}
-              <p className={`text-zinc-500 ${t.protectPrice ? 'mt-2' : 'mt-4'}`}>{t.protectNote}</p>
+              <p className="mt-4 flex items-end gap-3">
+                <span className="font-display text-5xl font-extrabold tracking-tight text-white">{t.protectPrice}</span>
+                <span className="mb-1.5 text-zinc-500">{t.protectPriceUnit}</span>
+              </p>
+              <p className="mt-2 text-zinc-500">{t.protectNote}</p>
             </div>
             <div>
               <p className="text-sm font-semibold text-zinc-300">{t.protectLead}</p>

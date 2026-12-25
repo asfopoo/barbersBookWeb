@@ -314,7 +314,7 @@ const es: GuidesDict = {
           blocks: [
             {
               type: 'p',
-              text: 'Está en la app como Premium Protect, en Estados Unidos y sin prueba gratis. Incluye todo lo de Premium. Tu cliente guarda una tarjeta al reservar, y tú puedes cobrarle el cargo que definas si falta sin cancelar. El costo de procesar la tarjeta (3.5% más 50 centavos) sale de cada cargo y el resto es tuyo, enviado a tu cuenta de pagos 7 días después del cobro. Antes de tu primera tarjeta configuras tus pagos con una cuenta bancaria en EE. UU. y muestras una identificación con foto una sola vez.',
+              text: 'Está en la app como Premium Protect: $12.99 al mes, en Estados Unidos, sin prueba gratis. Incluye todo lo de Premium. Tu cliente guarda una tarjeta al reservar, y tú puedes cobrarle el cargo que definas si falta sin cancelar. El costo de procesar la tarjeta (3.5% más 50 centavos) sale de cada cargo y el resto es tuyo, enviado a tu cuenta de pagos 7 días después del cobro. Antes de tu primera tarjeta configuras tus pagos con una cuenta bancaria en EE. UU. y muestras una identificación con foto una sola vez.',
             },
           ],
         },
@@ -396,7 +396,7 @@ const es: GuidesDict = {
         },
         {
           q: "¿Barber's Book tiene protección contra inasistencias?",
-          a: 'Sí, en Estados Unidos, con Premium Protect (sin prueba gratis). Tu cliente guarda una tarjeta al reservar, y tú puedes cobrarle el cargo que definas si falta sin cancelar. El costo de procesar la tarjeta (3.5% más 50 centavos) sale de cada cargo, y el resto se envía a tu cuenta de pagos 7 días después del cobro.',
+          a: 'Sí, en Estados Unidos, con Premium Protect ($12.99 al mes, sin prueba gratis). Tu cliente guarda una tarjeta al reservar, y tú puedes cobrarle el cargo que definas si falta sin cancelar. El costo de procesar la tarjeta (3.5% más 50 centavos) sale de cada cargo, y el resto se envía a tu cuenta de pagos 7 días después del cobro.',
         },
         {
           q: '¿Sirve si rento mi silla o trabajo por comisión?',

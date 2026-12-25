@@ -94,7 +94,8 @@ const ORGANIZATION = {
 // Structured data for the home pages (SoftwareApplication + Organization).
 // Both offers are listed so a reader of this data sees the app is free to use
 // and what Premium costs. The Premium price is the United States price; the
-// stores set it per country, so only the English page states it.
+// stores set it per country, so only the English page states it. Premium
+// Protect is sold in the United States only, so both pages state its price.
 const homeJsonLd = (route: RouteMeta) => {
   const pricing = DICTS[route.lang].pricing
   return [
@@ -138,19 +139,15 @@ const homeJsonLd = (route: RouteMeta) => {
         {
           '@type': 'Offer',
           name: pricing.protectName,
-          // Sold in the United States only, in dollars. The Spanish page still states no figure.
-          ...(route.lang === 'en'
-            ? {
-                price: '12.99',
-                priceCurrency: 'USD',
-                priceSpecification: {
-                  '@type': 'UnitPriceSpecification',
-                  price: '12.99',
-                  priceCurrency: 'USD',
-                  unitText: 'month',
-                },
-              }
-            : {}),
+          // Sold in the United States only, in dollars, so both languages state it.
+          price: '12.99',
+          priceCurrency: 'USD',
+          priceSpecification: {
+            '@type': 'UnitPriceSpecification',
+            price: '12.99',
+            priceCurrency: 'USD',
+            unitText: 'month',
+          },
           eligibleRegion: { '@type': 'Country', name: 'US' },
           description: `${pricing.protectNote} ${pricing.protectLead} ${pricing.protectFeatures.join('. ')}`,
         },
