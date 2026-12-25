@@ -49,6 +49,13 @@
 //                   over $150,000.
 //   Kansas          2026 Form K-40ES: "$500 or more"; 90% of this year or
 //                   100% of last year.
+//   Delaware        2026 Form PIT-EST instructions: owed "can reasonably be
+//                   expected to exceed $800.00"; 90% of this year, or 100%
+//                   of last year, "110%" over "$150,000"; "April 30, June
+//                   15, September 15, and January 15".
+//   Maine           2026 Form 1040ES-ME: "$1,000 or more and if your tax
+//                   liability for the prior year was also $1,000 or more";
+//                   90% of this year or all of last year.
 //   Montana         Publication 1 for 2026: "If the result is less than
 //                   $500, stop here"; 90% of this year or 100% of last year.
 //                   Publication 1 for 2027 keeps the rules and the days.
@@ -145,6 +152,13 @@ const THE_20TH: readonly Part[] = [
   ['2027-01-20', 0.25],
 ]
 
+const FROM_APRIL_30: readonly Part[] = [
+  ['2026-04-30', 0.25],
+  ['2026-06-15', 0.25],
+  ['2026-09-15', 0.25],
+  ['2027-01-15', 0.25],
+]
+
 const OVER_150_000 = { over: 150_000, shareOfLastYear: 1.1 }
 
 // null: the state has no income tax, so there is nothing to pay ahead.
@@ -169,6 +183,7 @@ const PAYMENT_RULES: Record<2026, Record<StateCode, PaymentRules | null>> = {
     },
     CO: { owed: { over: 1_000 }, shareOfThisYear: 0.7, higherIncome: OVER_150_000 },
     CT: { owed: { from: 1_000 }, shareOfThisYear: 0.9 },
+    DE: { owed: { over: 800 }, shareOfThisYear: 0.9, higherIncome: OVER_150_000, parts: FROM_APRIL_30 },
     FL: null,
     GA: { owed: { over: 0 }, shareOfThisYear: 0.7 },
     HI: { owed: { from: 500 }, shareOfThisYear: 0.6, parts: THE_20TH },
@@ -179,6 +194,7 @@ const PAYMENT_RULES: Record<2026, Record<StateCode, PaymentRules | null>> = {
     KY: { owed: { over: 500 }, shareOfThisYear: 0.9, higherIncome: OVER_150_000 },
     LA: { owed: { over: { single: 1_000, joint: 2_000, head: 1_000 } }, shareOfThisYear: 0.7 },
     MA: { owed: { over: 400 }, shareOfThisYear: 0.8 },
+    ME: { owed: { from: 1_000 }, shareOfThisYear: 0.9, onlyWithLastYearTaxFrom: 1_000 },
     MI: { owed: { over: 500 }, shareOfThisYear: 0.9, higherIncome: OVER_150_000 },
     MN: { owed: { from: 500 }, shareOfThisYear: 0.9, higherIncome: OVER_150_000 },
     MO: { owed: { from: 100 }, shareOfThisYear: 0.9, lastYearMustHaveOwed: true },

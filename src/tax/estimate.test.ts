@@ -58,6 +58,15 @@ describe('the whole estimate for a year', () => {
     expect(tipped.state.incomeTax).toBe(0)
   })
 
+  test('works Delaware and Maine from federal adjusted gross income', () => {
+    const de = estimateTaxes({ year: 2026, state: 'DE', filingStatus: 'single', netProfit: 60_000 })
+    expect(cents(de.state.incomeTax)).toBe(2417.87)
+    expect(cents(de.totalTax)).toBe(14_455.07)
+    const me = estimateTaxes({ year: 2026, state: 'ME', filingStatus: 'single', netProfit: 60_000 })
+    expect(cents(me.state.incomeTax)).toBe(2085.88)
+    expect(cents(me.totalTax)).toBe(14_123.08)
+  })
+
   test('leaves the business income deduction out in Montana and keeps it in North Dakota', () => {
     // Montana: 4.7% x (55,761.14 - 16,100) = 1,864.07
     const mt = estimateTaxes({ year: 2026, state: 'MT', filingStatus: 'single', netProfit: 60_000 })

@@ -33,6 +33,8 @@ import { stateEstimatedPayments, stateNextYearPayments } from './statePayments'
 //   New Mexico      Form PIT-ES instructions (the 2025 edition, with 2026 dates)
 //   Hawaii          2026 Form N-11 instructions
 //   Montana         Publication 1 for 2026, and for 2027
+//   Delaware        2026 Form PIT-EST instructions
+//   Maine           2026 Form 1040ES-ME
 //   North Dakota    2026 Form ND-1ES
 
 const USUAL_DATES = ['2026-04-15', '2026-06-15', '2026-09-15', '2027-01-15']
@@ -85,6 +87,7 @@ describe('state estimated payments for 2026', () => {
     ['NM', '$1,000 or more', 999.99, 1_000, 225],
     ['MT', '$500 or more', 499.99, 500, 112.5],
     ['ND', '$1,000 or more', 999.99, 1_000, 225],
+    ['ME', '$1,000 or more', 999.99, 1_000, 225],
   ] as const)('%s asks for them when the tax still owed is %s', (state, _words, notYet, enough, first) => {
     expect(plan(state, { tax: notYet })).toEqual({ required: false, payments: [] })
     expect(plan(state, { tax: enough }).required).toBe(true)
@@ -111,6 +114,23 @@ describe('state estimated payments for 2026', () => {
       { due: '2027-01-20', amount: 300 },
     ])
     expect(amounts('HI', { tax: 9_000, lastYear: { tax: 4_000, agi: 200_000 } })).toEqual([1000, 1000, 1000, 1000])
+  })
+
+  test('starts on April 30 in Delaware, from more than $800 owed', () => {
+    expect(plan('DE', { tax: 800 }).required).toBe(false)
+    expect(plan('DE', { tax: 2_000 }).payments).toEqual([
+      { due: '2026-04-30', amount: 450 },
+      { due: '2026-06-15', amount: 450 },
+      { due: '2026-09-15', amount: 450 },
+      { due: '2027-01-15', amount: 450 },
+    ])
+    // 110% of last year when that income was over 150,000
+    expect(amounts('DE', { tax: 9_000, lastYear: { tax: 4_000, agi: 200_000 } })).toEqual([1100, 1100, 1100, 1100])
+  })
+
+  test("asks for nothing in Maine when last year's tax was under $1,000", () => {
+    expect(plan('ME', { tax: 3_000, lastYear: { tax: 999.99, agi: 60_000 } }).required).toBe(false)
+    expect(amounts('ME', { tax: 3_000, lastYear: { tax: 1_000, agi: 60_000 } })).toEqual([250, 250, 250, 250])
   })
 
   test("asks for nothing in North Dakota when last year's tax was under $1,000", () => {
@@ -141,6 +161,7 @@ describe('state estimated payments for 2026', () => {
     expect(amounts('NM', { tax: 9_000, lastYear })).toEqual([1000, 1000, 1000, 1000])
     expect(amounts('MT', { tax: 9_000, lastYear })).toEqual([1000, 1000, 1000, 1000])
     expect(amounts('ND', { tax: 9_000, lastYear })).toEqual([1000, 1000, 1000, 1000])
+    expect(amounts('ME', { tax: 9_000, lastYear })).toEqual([1000, 1000, 1000, 1000])
   })
 
   test('are 70% of the year in Oklahoma, asked for from $500 owed and $1,000 of tax', () => {
@@ -346,6 +367,15 @@ describe('the state payment plan for 2027, from 2026 figures', () => {
       { due: '2027-09-20', amount: 600 },
       { due: '2028-01-20', amount: 600 },
     ])
+  })
+
+  test('starts on April 30 in Delaware', () => {
+    expect(next('DE', { tax: 2_400 }).payments.map((p) => p.due)).toEqual(['2027-04-30', '2027-06-15', '2027-09-15', '2028-01-18'])
+  })
+
+  test('asks for nothing in Maine when this year stays under $1,000 of tax', () => {
+    expect(next('ME', { tax: 999.99 }).required).toBe(false)
+    expect(nextAmounts('ME', { tax: 1_000 })).toEqual([250, 250, 250, 250])
   })
 
   test('asks for nothing in North Dakota when this year stays under $1,000 of tax', () => {

@@ -136,6 +136,23 @@ import {
 //                   "$2,320" more for a head of household. 2026 Form K-40ES:
 //                   "5.2% of line 5", then "$1,196 plus 5.58% of excess over
 //                   $23,000", "$2,392" and "$46,000" joint. Nothing for tips.
+//   Delaware        2026 Form PIT-EST instructions: "$3,250", "$6,500 if
+//                   married filing jointly", "$110.00 X total number of
+//                   Federal Exemptions". The 2026 tax table's schedule:
+//                   "$2,943.50" at $60,000 (the estimate form prints
+//                   "$2,943.00", which is not what the steps add up to). 2025
+//                   Form PIT-RES instructions: with filing status 4 "you are
+//                   in fact filing two separate returns", with "$110 in
+//                   each column". The Division of Revenue:
+//                   the federal tips deduction "will not flow through". The
+//                   2026 Form PIT-RES is not posted yet.
+//   Maine           2026 rate schedules, and the two 2026 phaseout
+//                   worksheets: standard deduction lost over "$102,250"
+//                   across "$75,000", exemption of "$5,300" lost over
+//                   "$341,000" across "$125,000", each by a share written to
+//                   four places. 2026 Form 1040ES-ME: "a surcharge of 2%"
+//                   over "$1,000,000". The 2026 Form 1040ME is not posted
+//                   yet.
 //   Montana         Publication 1 for 2026: "4.7%" to "$47,500", "$95,000"
 //                   for a couple, "$71,250" for a head of household, then
 //                   "5.65%"; its worksheet takes off federal deductions but
@@ -277,6 +294,7 @@ export type OtherStateTax =
   | 'ia-emergency-medical-services-surtax'
   | 'co-city-occupational-privilege-tax'
   | 'hi-general-excise-tax'
+  | 'de-wilmington-earned-income-tax'
 
 const people = (status: FilingStatus) => (status === 'joint' ? 2 : 1)
 
@@ -972,6 +990,70 @@ function nebraska(f: Figures): Worked {
   return { taxableIncome, incomeTax: Math.min(tax, f.federalIncomeTax) } // line 35
 }
 
+// Delaware Form PIT-RES. The steps are the same for everyone. A couple may
+// file as two returns on the one form, each spouse with their own income,
+// deduction and $110 credit; a couple takes whichever way comes to less. The
+// credit never pays out, and a spouse's own credit cannot move to the other.
+const DELAWARE = {
+  standardDeduction: { single: 3_250, joint: 6_500, head: 3_250 },
+  credit: 110,
+  brackets: [[0, 0, 0], [2_000, 0, 0.022], [5_000, 66, 0.039], [10_000, 261, 0.048], [20_000, 741, 0.052], [25_000, 1_001, 0.0555], [60_000, 2_943.5, 0.066]],
+} satisfies { standardDeduction: ByStatus; credit: number; brackets: readonly Bracket[] }
+
+function delaware(f: Figures): Worked {
+  const { standardDeduction, credit, brackets } = DELAWARE
+  let taxableIncome = atLeastZero(f.adjustedGrossIncome - standardDeduction[f.status]) // line 23
+  let incomeTax = atLeastZero(fromSchedule(taxableIncome, brackets) - credit * people(f.status))
+  if (f.status === 'joint' && f.spouseWages > 0) {
+    const yours = atLeastZero(f.adjustedGrossIncome - f.spouseWages - standardDeduction.single)
+    const theirs = atLeastZero(f.spouseWages - standardDeduction.single)
+    const apart = atLeastZero(fromSchedule(yours, brackets) - credit) + atLeastZero(fromSchedule(theirs, brackets) - credit)
+    if (apart < incomeTax) {
+      taxableIncome = yours + theirs
+      incomeTax = apart
+    }
+  }
+  return { taxableIncome, incomeTax }
+}
+
+// Maine Form 1040ME, on the amounts of its 2026 worksheets. The deduction
+// and, at higher incomes, the exemption shrink by a share of the income over
+// a line, worked to four decimal places. Base amounts as printed, in whole
+// dollars.
+const MAINE = {
+  standardDeduction: {
+    amount: { single: 15_700, joint: 31_400, head: 23_550 },
+    over: { single: 102_250, joint: 204_550, head: 153_400 },
+    across: { single: 75_000, joint: 150_000, head: 112_500 },
+  },
+  exemption: {
+    each: 5_300,
+    over: { single: 341_000, joint: 409_150, head: 375_050 },
+    across: { single: 125_000, joint: 125_000, head: 125_000 },
+  },
+  brackets: {
+    single: [[0, 0, 0.058], [27_400, 1_589, 0.0675], [64_850, 4_117, 0.0715]],
+    joint: [[0, 0, 0.058], [54_850, 3_181, 0.0675], [129_750, 8_237, 0.0715]],
+    head: [[0, 0, 0.058], [41_100, 2_384, 0.0675], [97_300, 6_178, 0.0715]],
+  },
+  surcharge: { rate: 0.02, over: { single: 1_000_000, joint: 1_500_000, head: 1_500_000 } },
+} satisfies Record<string, unknown> & { brackets: Record<FilingStatus, readonly Bracket[]> }
+
+function maine(f: Figures): Worked {
+  const rules = MAINE
+  const income = f.adjustedGrossIncome // line 16
+  // Line 5 of each worksheet: "If one or more, enter 1.0000".
+  const lost = (amount: number, limits: { over: ByStatus; across: ByStatus }) =>
+    amount * Math.min(1, Math.round((atLeastZero(income - limits.over[f.status]) / limits.across[f.status]) * 10_000) / 10_000)
+  const deduction = rules.standardDeduction.amount[f.status]
+  const exemption = rules.exemption.each * people(f.status)
+  const taxableIncome = atLeastZero(
+    income - (deduction - lost(deduction, rules.standardDeduction)) - (exemption - lost(exemption, rules.exemption)), // line 19
+  )
+  const surcharge = rules.surcharge.rate * atLeastZero(taxableIncome - rules.surcharge.over[f.status])
+  return { taxableIncome, incomeTax: fromSchedule(taxableIncome, rules.brackets[f.status]) + surcharge }
+}
+
 // Montana Form 2: federal adjusted gross income less the federal standard
 // deduction and the federal Schedule 1-A deductions, which here is the one
 // for tips. The federal deduction for business income is never taken off.
@@ -1123,6 +1205,8 @@ const STATE_RULES = {
     // Denver and a few other cities charge a flat monthly head tax.
     CO: { ownWay: colorado, notInThisEstimate: ['co-city-occupational-privilege-tax'] },
     CT: { ownWay: connecticut },
+    // Wilmington taxes what its residents earn, and what is earned in the city.
+    DE: { ownWay: delaware, notInThisEstimate: ['de-wilmington-earned-income-tax'] },
     FL: NO_INCOME_TAX,
     GA: {
       rate: 0.0499,
@@ -1154,6 +1238,7 @@ const STATE_RULES = {
     },
     MA: { ownWay: massachusetts },
     // 24 cities charge an income tax of their own, Detroit the highest.
+    ME: { ownWay: maine },
     MI: {
       rate: 0.0425,
       exemption: { each: 5_900 },

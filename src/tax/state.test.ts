@@ -1300,6 +1300,96 @@ describe('Hawaii, 2026', () => {
   })
 })
 
+describe('Delaware, 2026', () => {
+  test('takes off a $3,250 deduction, follows its seven steps, then takes off a $110 credit', () => {
+    // 55,761.14 - 3,250 = 52,511.14; 1,001 + 5.55% x 27,511.14 = 2,527.87; less 110
+    const r = person('DE', 'single', PROFIT_60K)
+
+    expect(cents(r.taxableIncome)).toBe(52_511.14)
+    expect(cents(r.incomeTax)).toBe(2417.87)
+    expect(cents(person('DE', 'head', PROFIT_60K).incomeTax)).toBe(2417.87)
+  })
+
+  test('gives a couple $6,500 and two credits, on the same steps', () => {
+    // 111,522.27 - 6,500 = 105,022.27; 2,943.50 + 6.6% x 45,022.27 = 5,914.97; less 220
+    expect(cents(person('DE', 'joint', { agi: 111_522.27, profit: 120_000, halfSe: 8_477.73 }).incomeTax)).toBe(5694.97)
+  })
+
+  test('taxes nothing on the first $2,000, and the credit never pays out', () => {
+    // 10,000 - 3,250 = 6,750; 66 + 3.9% x 1,750 = 134.25; less 110
+    expect(cents(state('DE', 'single', 10_000).incomeTax)).toBe(24.25)
+    // 8,000 - 3,250 = 4,750; 2.2% x 2,750 = 60.50, under the credit
+    expect(state('DE', 'single', 8_000).incomeTax).toBe(0)
+    expect(state('DE', 'single', 5_250).incomeTax).toBe(0)
+  })
+
+  test('works a couple who both earn as two returns on one form when that comes to less', () => {
+    // 60,050 - 3,250 = 56,800; 1,001 + 5.55% x 31,800 = 2,765.90
+    // 40,050 - 3,250 = 36,800; 1,001 + 5.55% x 11,800 = 1,655.90; less 110 each
+    expect(cents(person('DE', 'joint', { agi: 100_100, wages: 100_100, spouseWages: 40_050 }).incomeTax)).toBe(4201.8)
+  })
+
+  test('keeps the joint way when one spouse earns too little to use their own credit', () => {
+    // Together: 64,100 - 6,500 = 57,600; 1,001 + 5.55% x 32,600 = 2,810.30; less 220.
+    // Apart the spouse with 4,000 owes nothing and their 110 is lost: 2,658.68.
+    expect(cents(person('DE', 'joint', { agi: 64_100, wages: 64_100, spouseWages: 4_000 }).incomeTax)).toBe(2590.3)
+  })
+
+  test('taxes tips in full and names the Wilmington tax', () => {
+    const r = person('DE', 'single', { ...PROFIT_60K, tips: 12_000, tipsDeduction: 12_000 })
+
+    expect(cents(r.incomeTax)).toBe(2417.87)
+    expect(r.notInThisEstimate).toEqual(['de-wilmington-earned-income-tax'])
+  })
+})
+
+describe('Maine, 2026', () => {
+  test('takes off its own $15,700 deduction and a $5,300 exemption, then follows three steps', () => {
+    // 55,761.14 - 15,700 - 5,300 = 34,761.14; 1,589 + 6.75% x 7,361.14
+    const r = person('ME', 'single', PROFIT_60K)
+
+    expect(cents(r.taxableIncome)).toBe(34_761.14)
+    expect(cents(r.incomeTax)).toBe(2085.88)
+  })
+
+  test('gives a couple $31,400 and two exemptions, a head of household $23,550 and one', () => {
+    // 111,522.27 - 31,400 - 10,600 = 69,522.27; 3,181 + 6.75% x 14,672.27
+    expect(cents(person('ME', 'joint', { agi: 111_522.27, profit: 120_000, halfSe: 8_477.73 }).incomeTax)).toBe(4171.38)
+    // 55,761.14 - 23,550 - 5,300 = 26,911.14 at 5.8%
+    expect(cents(person('ME', 'head', PROFIT_60K).incomeTax)).toBe(1560.85)
+  })
+
+  test('reaches 7.15%', () => {
+    // 100,050 - 21,000 = 79,050; 4,117 + 7.15% x 14,200
+    expect(cents(state('ME', 'single', 100_050).incomeTax)).toBe(5132.3)
+  })
+
+  test('shrinks the deduction over $102,250, by a share worked to four places', () => {
+    // 30,000 over, of 75,000: 0.4000. 15,700 x 0.6 = 9,420; 132,250 - 9,420 - 5,300 = 117,530
+    expect(cents(state('ME', 'single', 132_250).incomeTax)).toBe(7883.62)
+    // 7,750 over: 0.1033, not 0.10333. 15,700 - 1,621.81 = 14,078.19; 90,621.81 taxable
+    expect(cents(state('ME', 'single', 110_000).incomeTax)).toBe(5959.68)
+    // Gone from 177,250: 200,050 - 5,300 = 194,750; 4,117 + 7.15% x 129,900
+    expect(cents(state('ME', 'single', 200_050).incomeTax)).toBe(13_404.85)
+    // A couple, 75,000 over 204,550, of 150,000: half of 31,400; 253,250 taxable
+    expect(cents(state('ME', 'joint', 279_550).incomeTax)).toBe(17_067.25)
+  })
+
+  test('shrinks the exemption over $341,000', () => {
+    // 62,500 over, of 125,000: half of 5,300; 403,500 - 2,650 = 400,850; 4,117 + 7.15% x 336,000
+    expect(cents(state('ME', 'single', 403_500).incomeTax)).toBe(28_141)
+  })
+
+  test('adds 2% on taxable income over $1,000,000', () => {
+    // 4,117 + 7.15% x 1,035,200 = 78,133.80; 2% x 100,050 = 2,001
+    expect(cents(state('ME', 'single', 1_100_050).incomeTax)).toBe(80_134.8)
+  })
+
+  test('taxes tips in full', () => {
+    expect(cents(person('ME', 'single', { ...PROFIT_60K, tips: 12_000, tipsDeduction: 12_000 }).incomeTax)).toBe(2085.88)
+  })
+})
+
 describe('Montana, 2026', () => {
   test('is 4.7% of federal adjusted gross income less the federal standard deduction', () => {
     // 55,761.14 - 16,100 = 39,661.14
@@ -1568,7 +1658,7 @@ describe('a state whose rules are not checked yet', () => {
 
   test('is not in the list of covered states until it has been', () => {
     expect([...COVERED_STATES].sort()).toEqual(
-      ['AK', 'AZ', 'CA', 'CO', 'CT', 'FL', 'GA', 'HI', 'IA', 'IL', 'IN', 'KS', 'KY', 'LA', 'MA', 'MI', 'MN', 'MO', 'MT', 'NC', 'ND', 'NE', 'NH', 'NJ', 'NM', 'NV', 'NY', 'OH', 'OK', 'PA', 'SC', 'SD', 'TN', 'TX', 'VA', 'WA', 'WI', 'WY'],
+      ['AK', 'AZ', 'CA', 'CO', 'CT', 'DE', 'FL', 'GA', 'HI', 'IA', 'IL', 'IN', 'KS', 'KY', 'LA', 'MA', 'ME', 'MI', 'MN', 'MO', 'MT', 'NC', 'ND', 'NE', 'NH', 'NJ', 'NM', 'NV', 'NY', 'OH', 'OK', 'PA', 'SC', 'SD', 'TN', 'TX', 'VA', 'WA', 'WI', 'WY'],
     )
   })
 })
