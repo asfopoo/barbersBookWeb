@@ -118,6 +118,18 @@ import {
 //   Connecticut     2026 Form CT-1040 TCS (Rev. 12/26), Tables A to E, all
 //                   keyed on Connecticut adjusted gross income. Nothing for
 //                   tips.
+//   Colorado        The Department's Individual Income Tax Guide, "Revised
+//                   January 2026": the return starts from federal taxable
+//                   income; "No addback is required on the taxpayer's
+//                   Colorado return for any deduction claimed on their
+//                   federal return for qualified tips"; the business income
+//                   deduction is added back whole when adjusted gross income
+//                   "exceeds $500,000", "$1,000,000" joint; the standard
+//                   deduction above "$1,000", "$2,000" joint, "2026 and
+//                   later", at higher incomes. C.R.S. 39-22-104 (3)(p.7):
+//                   "equal to or exceeding three hundred thousand dollars".
+//                   2026 Form DR 0104EP: "4.4% of line 1". The 2026 return
+//                   and booklet are not posted yet.
 //   South Carolina  Information Letter 26-20 on Act 110 of 2026: the return
 //                   starts from federal adjusted gross income; the South
 //                   Carolina Income Adjusted Deduction ($15,000, $30,000
@@ -148,11 +160,13 @@ import {
 // filer may choose each year in place of the ordinary rates; and Iowa's
 // alternate tax and its reduction for a single filer, which add the federal
 // standard deduction back and so cannot come out lower for anyone under 65
-// who takes it.
+// who takes it; and what Colorado adds back that this estimate never hears
+// about: the federal deduction for overtime pay and, through 2030, a business's
+// deduction for meals.
 // City, county, school district and other local income taxes are named, never
-// worked out. Iowa starts from federal taxable income, so the federal
-// business income deduction carries through there. No other state here
-// allows it; Missouri gives one of its own.
+// worked out. Iowa and Colorado start from federal taxable income, so the
+// federal business income deduction carries through there. No other state
+// here allows it; Missouri gives one of its own.
 
 type ByStatus = Record<FilingStatus, number>
 
@@ -168,6 +182,8 @@ type Figures = {
   halfOfSelfEmploymentTax: number
   federalIncomeTax: number
   federalTaxableIncome: number
+  federalStandardDeduction: number
+  federalBusinessIncomeDeduction: number
 }
 
 type Worked = { taxableIncome: number; incomeTax: number }
@@ -217,6 +233,7 @@ export type OtherStateTax =
   | 'ky-local-occupational-tax'
   | 'ia-school-district-surtax'
   | 'ia-emergency-medical-services-surtax'
+  | 'co-city-occupational-privilege-tax'
 
 const people = (status: FilingStatus) => (status === 'joint' ? 2 : 1)
 
@@ -852,6 +869,28 @@ function iowa(f: Figures): Worked {
   return { taxableIncome, incomeTax: atLeastZero(taxableIncome * IOWA.rate - IOWA.credit[f.status]) }
 }
 
+// Colorado Form DR 0104 for 2026: federal taxable income at one rate, so what
+// the federal return took off for tips stays off. At higher incomes two
+// federal deductions are put back: all but a small part of the standard
+// deduction, and the whole deduction for business income. A head of household
+// is with the single filer for both, as on the 2025 return.
+const COLORADO = {
+  rate: 0.044,
+  standardDeduction: { from: 300_000, keeps: { single: 1_000, joint: 2_000, head: 1_000 } },
+  businessIncomeDeduction: { over: { single: 500_000, joint: 1_000_000, head: 500_000 } },
+} satisfies { rate: number; standardDeduction: { from: number; keeps: ByStatus }; businessIncomeDeduction: { over: ByStatus } }
+
+function colorado(f: Figures): Worked {
+  const rules = COLORADO
+  const income = inCents(f.adjustedGrossIncome)
+  let taxableIncome = f.federalTaxableIncome // line 1
+  if (income > inCents(rules.businessIncomeDeduction.over[f.status])) taxableIncome += f.federalBusinessIncomeDeduction
+  if (income >= inCents(rules.standardDeduction.from)) {
+    taxableIncome += atLeastZero(f.federalStandardDeduction - rules.standardDeduction.keeps[f.status])
+  }
+  return { taxableIncome, incomeTax: taxableIncome * rules.rate }
+}
+
 // Oklahoma Form 511 for 2026. A head of household uses the couple's steps.
 const OKLAHOMA = {
   standardDeduction: { single: 6_350, joint: 12_700, head: 9_350 },
@@ -918,6 +957,8 @@ const STATE_RULES = {
       subtractsFederalTips: true,
     },
     CA: { ownWay: california },
+    // Denver and a few other cities charge a flat monthly head tax.
+    CO: { ownWay: colorado, notInThisEstimate: ['co-city-occupational-privilege-tax'] },
     CT: { ownWay: connecticut },
     FL: NO_INCOME_TAX,
     GA: {
@@ -979,8 +1020,8 @@ const STATE_RULES = {
     },
     // Most cities tax the profit, and about a third of school districts do.
     OH: { ownWay: ohio, notInThisEstimate: ['oh-city-income-tax', 'oh-school-district-income-tax'] },
-    // A local earned income tax nearly everywhere; Philadelphia has its own.
     OK: { ownWay: oklahoma },
+    // A local earned income tax nearly everywhere; Philadelphia has its own.
     PA: { ownWay: pennsylvania, notInThisEstimate: ['pa-local-income-tax'] },
     SC: { ownWay: southCarolina },
     SD: NO_INCOME_TAX,
@@ -1013,6 +1054,10 @@ export type StateInput = {
   // Federal taxable income, after the standard deduction and the deductions
   // for tips and for business income.
   federalTaxableIncome: number
+  // The federal standard deduction and the federal deduction for business
+  // income, as taken on the federal return.
+  federalStandardDeduction: number
+  federalBusinessIncomeDeduction: number
   // What the federal estimate started from: the profit, the wages on the
   // return (both spouses' when joint), the part of those wages that is the
   // spouse's, and the tips shown on a Form 1099.
@@ -1035,6 +1080,8 @@ export function stateInputFrom(state: StateCode, input: FederalInput, federal: F
     halfOfSelfEmploymentTax: federal.selfEmploymentTax / 2,
     federalIncomeTax: federal.incomeTax,
     federalTaxableIncome: federal.taxableIncome,
+    federalStandardDeduction: federal.standardDeduction,
+    federalBusinessIncomeDeduction: federal.businessIncomeDeduction,
     netProfit: input.netProfit,
     wages: atLeastZero(input.ownWages ?? 0) + spouseWages,
     spouseWages,
@@ -1061,6 +1108,8 @@ export function estimateState(input: StateInput): StateEstimate {
     spouseWages: atLeastZero(amount('spouseWages', input.spouseWages)),
     federalIncomeTax: atLeastZero(amount('federalIncomeTax', input.federalIncomeTax)),
     federalTaxableIncome: atLeastZero(amount('federalTaxableIncome', input.federalTaxableIncome)),
+    federalStandardDeduction: atLeastZero(amount('federalStandardDeduction', input.federalStandardDeduction)),
+    federalBusinessIncomeDeduction: atLeastZero(amount('federalBusinessIncomeDeduction', input.federalBusinessIncomeDeduction)),
     reportedTips: atLeastZero(amount('reportedTips', input.reportedTips)),
     halfOfSelfEmploymentTax: atLeastZero(amount('halfOfSelfEmploymentTax', input.halfOfSelfEmploymentTax)),
   }

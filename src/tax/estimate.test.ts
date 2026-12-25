@@ -34,6 +34,18 @@ describe('the whole estimate for a year', () => {
     expect(cents(e.state.incomeTax)).toBe(2_680)
   })
 
+  test('hands a state the federal figures it starts from', () => {
+    // Colorado: 4.4% of 31,728.91 of federal taxable income is 1,396.07
+    const profit = estimateTaxes({ year: 2026, state: 'CO', filingStatus: 'single', netProfit: 60_000 })
+    expect(cents(profit.state.incomeTax)).toBe(1396.07)
+    expect(cents(profit.totalTax)).toBe(13_433.27)
+
+    // 350,000 of wages: 333,900 of federal taxable income, and Colorado puts
+    // back 15,100 of the standard deduction: 4.4% of 349,000
+    const wages = estimateTaxes({ year: 2026, state: 'CO', filingStatus: 'single', netProfit: 0, ownWages: 350_000 })
+    expect(cents(wages.state.incomeTax)).toBe(15_356)
+  })
+
   test('names the local taxes that are not in the figure', () => {
     expect(estimateTaxes({ year: 2026, state: 'KY', filingStatus: 'single', netProfit: 60_000 }).state.notInThisEstimate).toEqual(['ky-local-occupational-tax'])
   })

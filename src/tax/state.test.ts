@@ -67,6 +67,8 @@ const state = (code: StateCode, filingStatus: 'single' | 'joint' | 'head', agi: 
     halfOfSelfEmploymentTax: 0,
     federalIncomeTax: 0,
     federalTaxableIncome: 0,
+    federalStandardDeduction: 0,
+    federalBusinessIncomeDeduction: 0,
   })
 
 // For the states that look behind federal adjusted gross income. spouseWages
@@ -82,6 +84,10 @@ type Person = {
   federalTax?: number
   // Federal taxable income, for the states that start from it.
   taxable?: number
+  // The federal standard deduction and the federal deduction for business
+  // income, for the state that puts them back.
+  standard?: number
+  businessDeduction?: number
 }
 const person = (code: StateCode, filingStatus: 'single' | 'joint' | 'head', p: Person) =>
   estimateState({
@@ -97,6 +103,8 @@ const person = (code: StateCode, filingStatus: 'single' | 'joint' | 'head', p: P
     halfOfSelfEmploymentTax: p.halfSe ?? 0,
     federalIncomeTax: p.federalTax ?? 0,
     federalTaxableIncome: p.taxable ?? 0,
+    federalStandardDeduction: p.standard ?? 0,
+    federalBusinessIncomeDeduction: p.businessDeduction ?? 0,
   })
 
 // $60,000 of profit, single: half of self-employment tax is 4,238.86.
@@ -1056,6 +1064,73 @@ describe('Iowa, 2026', () => {
   })
 })
 
+describe('Colorado, 2026', () => {
+  test('is 4.4% of federal taxable income', () => {
+    // 55,761.14 - 16,100 - 7,932.23 of business income deduction = 31,728.91
+    const r = person('CO', 'single', { ...PROFIT_60K, taxable: 31_728.91, standard: 16_100, businessDeduction: 7_932.23 })
+
+    expect(cents(r.taxableIncome)).toBe(31_728.91)
+    expect(cents(r.incomeTax)).toBe(1396.07)
+  })
+
+  test('is the same rate for a couple and a head of household', () => {
+    // 63,457.82 x 4.4%
+    expect(cents(person('CO', 'joint', { agi: 111_522.27, profit: 120_000, halfSe: 8_477.73, taxable: 63_457.82, standard: 32_200 }).incomeTax)).toBe(2792.14)
+    // 25,288.91 x 4.4%
+    expect(cents(person('CO', 'head', { ...PROFIT_60K, taxable: 25_288.91, standard: 24_150 }).incomeTax)).toBe(1112.71)
+  })
+
+  test('follows the federal return on tips: what it took off stays off', () => {
+    expect(cents(person('CO', 'single', { ...PROFIT_60K, tips: 12_000, tipsDeduction: 12_000, taxable: 20_000, standard: 16_100 }).incomeTax)).toBe(880)
+  })
+
+  test('puts back all but $1,000 of the federal standard deduction from $300,000 of income', () => {
+    // 350,000 - 16,100 = 333,900 federal; 333,900 + 15,100 = 349,000
+    const r = person('CO', 'single', { agi: 350_000, wages: 350_000, taxable: 333_900, standard: 16_100 })
+    expect(cents(r.taxableIncome)).toBe(349_000)
+    expect(cents(r.incomeTax)).toBe(15_356)
+
+    // Exactly 300,000 is in; a cent under is not
+    expect(cents(person('CO', 'single', { agi: 300_000, wages: 300_000, taxable: 283_900, standard: 16_100 }).incomeTax)).toBe(13_156)
+    expect(cents(person('CO', 'single', { agi: 299_999.99, wages: 299_999.99, taxable: 283_899.99, standard: 16_100 }).incomeTax)).toBe(12_491.6)
+  })
+
+  test('leaves a couple $2,000 of it, and a head of household $1,000', () => {
+    // 350,000 - 32,200 = 317,800; + 30,200 = 348,000
+    expect(cents(person('CO', 'joint', { agi: 350_000, wages: 350_000, taxable: 317_800, standard: 32_200 }).incomeTax)).toBe(15_312)
+    // 350,000 - 24,150 = 325,850; + 23,150 = 349,000
+    expect(cents(person('CO', 'head', { agi: 350_000, wages: 350_000, taxable: 325_850, standard: 24_150 }).incomeTax)).toBe(15_356)
+  })
+
+  test('puts back the whole federal deduction for business income over $500,000, or $1,000,000 for a couple', () => {
+    // 600,000 - 16,100 - 400 = 583,500; + 400 + 15,100 = 599,000
+    expect(cents(person('CO', 'single', { agi: 600_000, profit: 600_000, taxable: 583_500, standard: 16_100, businessDeduction: 400 }).incomeTax)).toBe(26_356)
+    // Exactly 500,000 is not over: 483,500 + 15,100 = 498,600
+    expect(cents(person('CO', 'single', { agi: 500_000, profit: 500_000, taxable: 483_500, standard: 16_100, businessDeduction: 400 }).incomeTax)).toBe(21_938.4)
+    // A couple at 600,000 keeps theirs: 547,800 + 30,200 = 578,000
+    expect(cents(person('CO', 'joint', { agi: 600_000, profit: 600_000, taxable: 547_800, standard: 32_200, businessDeduction: 20_000 }).incomeTax)).toBe(25_432)
+    // Over 1,000,000 they do not: 1,167,400 + 400 + 30,200 = 1,198,000
+    expect(cents(person('CO', 'joint', { agi: 1_200_000, profit: 1_200_000, taxable: 1_167_400, standard: 32_200, businessDeduction: 400 }).incomeTax)).toBe(52_712)
+  })
+
+  test('is nothing when the federal return shows no taxable income', () => {
+    expect(person('CO', 'single', { agi: 12_000, profit: 13_000, halfSe: 918.42, taxable: 0, standard: 16_100 }).incomeTax).toBe(0)
+  })
+
+  test('names the head tax a few cities charge', () => {
+    expect(person('CO', 'single', PROFIT_60K).notInThisEstimate).toEqual(['co-city-occupational-privilege-tax'])
+  })
+
+  test('takes its federal figures from the federal estimate', () => {
+    const input = { year: 2026, filingStatus: 'single', netProfit: 60_000 } as const
+    const handed = stateInputFrom('CO', input, estimateFederal(input))
+
+    expect(cents(handed.federalStandardDeduction)).toBe(16_100)
+    expect(cents(handed.federalBusinessIncomeDeduction)).toBe(7_932.23)
+    expect(cents(estimateState(handed).incomeTax)).toBe(1396.07)
+  })
+})
+
 describe('Oklahoma, 2026', () => {
   test('takes off a $6,350 deduction and a $1,000 exemption, then nothing, 2.5%, 3.5% and 4.5%', () => {
     // 55,761.14 - 7,350 = 48,411.14; 109.25 + 4.5% x 41,211.14
@@ -1254,14 +1329,14 @@ describe('the figures a state works from', () => {
 
 describe('a state whose rules are not checked yet', () => {
   test('is refused, not guessed at', () => {
-    // Colorado: its 2026 return and tax table are not published yet.
-    expect(() => state('CO' as StateCode, 'single', AGI_60K)).toThrow(RangeError)
-    expect(COVERED_STATES).not.toContain('CO')
+    // Oregon: two of its 2026 documents disagree, and its return is not posted.
+    expect(() => state('OR' as StateCode, 'single', AGI_60K)).toThrow(RangeError)
+    expect(COVERED_STATES).not.toContain('OR')
   })
 
   test('is not in the list of covered states until it has been', () => {
     expect([...COVERED_STATES].sort()).toEqual(
-      ['AK', 'AZ', 'CA', 'CT', 'FL', 'GA', 'IA', 'IL', 'IN', 'KY', 'LA', 'MA', 'MI', 'MN', 'MO', 'NC', 'NH', 'NJ', 'NV', 'NY', 'OH', 'OK', 'PA', 'SC', 'SD', 'TN', 'TX', 'VA', 'WA', 'WI', 'WY'],
+      ['AK', 'AZ', 'CA', 'CO', 'CT', 'FL', 'GA', 'IA', 'IL', 'IN', 'KY', 'LA', 'MA', 'MI', 'MN', 'MO', 'NC', 'NH', 'NJ', 'NV', 'NY', 'OH', 'OK', 'PA', 'SC', 'SD', 'TN', 'TX', 'VA', 'WA', 'WI', 'WY'],
     )
   })
 })

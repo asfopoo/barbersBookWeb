@@ -44,6 +44,9 @@
 //                   return is less than $1,000".
 //   Connecticut     2026 Form CT-1040ES: $1,000 or more; 90% of this year or
 //                   100% of last year.
+//   Colorado        2026 Form DR 0104EP: "more than $1,000"; "70% of the
+//                   actual net Colorado tax liability"; 110% of last year
+//                   over $150,000.
 //   South Carolina  Form SC1040ES: "$100 or more"; 110% of last year over
 //                   $150,000. S.C. Code 12-6-3910 follows the federal rules
 //                   with a small amount of one hundred dollars.
@@ -131,6 +134,7 @@ const PAYMENT_RULES: Record<2026, Record<StateCode, PaymentRules | null>> = {
         ['2027-01-15', 0.3],
       ],
     },
+    CO: { owed: { over: 1_000 }, shareOfThisYear: 0.7, higherIncome: OVER_150_000 },
     CT: { owed: { from: 1_000 }, shareOfThisYear: 0.9 },
     FL: null,
     GA: { owed: { over: 0 }, shareOfThisYear: 0.7 },

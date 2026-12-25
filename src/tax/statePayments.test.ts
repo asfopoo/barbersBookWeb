@@ -27,6 +27,7 @@ import { stateEstimatedPayments, stateNextYearPayments } from './statePayments'
 //   Iowa            2026 IA 1040ES instructions and Form IA 2210
 //   Oklahoma        Form OW-8-ES
 //   Connecticut     2026 Form CT-1040ES
+//   Colorado        2026 Form DR 0104EP
 
 const USUAL_DATES = ['2026-04-15', '2026-06-15', '2026-09-15', '2027-01-15']
 
@@ -58,6 +59,7 @@ describe('state estimated payments for 2026', () => {
     ['IL', 'more than $1,000', 1_000, 1_000.01, 225.01],
     ['VA', 'more than $1,000', 1_000, 1_000.01, 225.01],
     ['IN', 'more than $1,000', 1_000, 1_000.01, 225.01],
+    ['CO', 'more than $1,000', 1_000, 1_000.01, 175.01],
     ['NC', '$1,000 or more', 999.99, 1_000, 225],
     ['MI', 'more than $500', 500, 500.01, 112.51],
     ['KY', 'more than $500', 500, 500.01, 112.51],
@@ -81,6 +83,12 @@ describe('state estimated payments for 2026', () => {
   test('have no small-amount line in Georgia, which asks for 70% of the year', () => {
     expect(amounts('GA', { tax: 2_000 })).toEqual([350, 350, 350, 350])
     expect(amounts('GA', { tax: 1 })).toEqual([0.18, 0.18, 0.18, 0.18])
+  })
+
+  test("are 70% of the year in Colorado, or 110% of last year's tax over $150,000 of income", () => {
+    expect(plan('CO', { tax: 2_000 }).payments).toEqual(USUAL_DATES.map((due) => ({ due, amount: 350 })))
+    expect(amounts('CO', { tax: 9_000, lastYear: { tax: 4_000, agi: 150_000 } })).toEqual([1000, 1000, 1000, 1000])
+    expect(amounts('CO', { tax: 9_000, lastYear: { tax: 4_000, agi: 150_000.01 } })).toEqual([1100, 1100, 1100, 1100])
   })
 
   test('are 80% of the year in New Jersey', () => {
@@ -225,7 +233,7 @@ describe('state estimated payments for 2026', () => {
   })
 
   test('refuse a state that has not been checked, and an amount that is not a number', () => {
-    expect(() => plan('CO' as StateCode, { tax: 1_000 })).toThrow(RangeError)
+    expect(() => plan('OR' as StateCode, { tax: 1_000 })).toThrow(RangeError)
     expect(() => plan('IL', { tax: Number.NaN })).toThrow(RangeError)
     expect(() => plan('IL', { tax: 5_000, agi: Number.NaN })).toThrow(RangeError)
     expect(() => plan('IL', { tax: 5_000, lastYear: { tax: Number.NaN, agi: 1 } })).toThrow(RangeError)
@@ -264,13 +272,14 @@ describe('the state payment plan for 2027, from 2026 figures', () => {
   })
 
   test('is the whole tax even where a smaller share of the new year would do', () => {
-    // Georgia and Louisiana ask for 70% of the year, New Jersey and Massachusetts for 80%
-    for (const code of ['GA', 'LA', 'NJ', 'MA'] as const) expect(nextAmounts(code, { tax: 2_400 })).toEqual([600, 600, 600, 600])
+    // Georgia, Louisiana and Colorado ask for 70% of the year, New Jersey and Massachusetts for 80%
+    for (const code of ['GA', 'LA', 'CO', 'NJ', 'MA'] as const) expect(nextAmounts(code, { tax: 2_400 })).toEqual([600, 600, 600, 600])
   })
 
   test("is 110% of this year's tax over $150,000 of income, where the state says so", () => {
     expect(nextAmounts('MI', { tax: 8_000, agi: 150_000.01 })).toEqual([2200, 2200, 2200, 2200])
     expect(nextAmounts('MI', { tax: 8_000, agi: 150_000 })).toEqual([2000, 2000, 2000, 2000])
+    expect(nextAmounts('CO', { tax: 8_000, agi: 150_000.01 })).toEqual([2200, 2200, 2200, 2200])
     // Illinois has no such rule
     expect(nextAmounts('IL', { tax: 8_000, agi: 200_000 })).toEqual([2000, 2000, 2000, 2000])
   })
