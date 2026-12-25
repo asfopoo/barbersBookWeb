@@ -341,8 +341,8 @@ const en = {
     shareTitle: "You're invited to Barber's Book",
     shareDescription:
       'The free app for barbers: log cuts and tips, see what you really take home, and take bookings. Your invite code adds free time on Premium once you start logging cuts.',
-    heading: "{name} invited you to The Barber's Book",
-    headingNoName: "You're invited to The Barber's Book",
+    heading: "{name} invited you to Barber's Book",
+    headingNoName: "You're invited to Barber's Book",
     intro: 'Log every cut and tip, take bookings online, and run a digital waitlist from one app.',
     offerYou: 'Sign up with this code and you get',
     offerBoth: 'Sign up with this code and you both get',

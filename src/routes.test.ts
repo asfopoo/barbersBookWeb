@@ -96,3 +96,18 @@ describe('robots.txt', () => {
     expect(group).not.toMatch(/Disallow: \/es\/r\//)
   })
 })
+
+describe('what the host is trusted to do', () => {
+  // With no rule that catches every address, a page address with a slash or
+  // .html on the end is found only because the host redirects it first.
+  test('it redirects a slash or .html on the end to the plain address', () => {
+    expect(vercel.trailingSlash).toBe(false)
+    expect(vercel.cleanUrls).toBe(true)
+  })
+
+  test('an invite or affiliate link with something after the code is a wrong address', () => {
+    for (const path of ['/r/MARCUS7K4/extra', '/es/r/MARCUS7K4/extra', '/a/0123456789abcdef/extra', '/a/b/c/d']) {
+      expect(vercel.rewrites.find((rule) => new RegExp(`^${rule.source}$`).test(path))).toBeUndefined()
+    }
+  })
+})
