@@ -135,16 +135,16 @@ export type FederalEstimate = {
   totalTax: number
 }
 
-const atLeastZero = (n: number) => Math.max(0, n)
+export const atLeastZero = (n: number) => Math.max(0, n)
 
 // Money is compared in whole cents: 1028.87 - 28.87 is not exactly 1000 in
 // the way computers store fractions.
-const inCents = (n: number) => Math.round(n * 100)
+export const inCents = (n: number) => Math.round(n * 100)
 
 // A missing amount is zero. Anything that is not a number is refused: NaN
 // would otherwise pass through the comparisons and come out as a believable,
 // wrong estimate.
-function amount(name: string, value: number | undefined): number {
+export function amount(name: string, value: number | undefined): number {
   if (value === undefined) return 0
   if (!Number.isFinite(value)) throw new RangeError(`${name} must be a number`)
   return value
