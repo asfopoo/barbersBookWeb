@@ -275,3 +275,48 @@ export function quarterlyPayments(input: QuarterlyInput): QuarterlyPlan {
   const each = Math.ceil((stillOwed / 4) * 100 - 1e-6) / 100
   return { required: true, payments: rules.estimateDue.map((due) => ({ due, amount: each })) }
 }
+
+// A plan for the year after. `coversARise` is true when the payments are
+// enough however much more is earned in the new year, because they rest on
+// this year's tax, which is already known.
+export type NextYearPlan = QuarterlyPlan & { coversARise: boolean }
+
+export type NextYearInput = {
+  // The year the figures are for. The plan is for the year after.
+  year: TaxYear
+  // This year's tax: income tax plus self-employment tax.
+  totalTax: number
+  adjustedGrossIncome: number
+  // Income tax an employer will take out of wages in the new year.
+  withheld?: number
+}
+
+// The four dates of the year after: section 6654(c)(2) of the Internal
+// Revenue Code, moved off a Saturday and a holiday by section 7503. January
+// 15, 2028 is a Saturday and the Monday is Martin Luther King Jr. Day. To be
+// read against the 2027 Form 1040-ES once the IRS posts it.
+const NEXT_YEAR_DUE: Record<TaxYear, readonly [string, string, string, string]> = {
+  2026: ['2027-04-15', '2027-06-15', '2027-09-15', '2028-01-18'],
+}
+
+// What to pay through the year after so that no penalty is due however that
+// year turns out: all of this year's tax, 110% of it when this year's income
+// was over $150,000 (section 6654(d)(1)(B) and (C)). Nothing is asked when
+// less than $1,000 would be owed on an income like this year's ((e)(1)), or
+// when this year shows no tax ((e)(2)). These lines are in the statute, the
+// same from one year to the next, so the plan needs no rates for the new year.
+export function nextYearPayments(input: NextYearInput): NextYearPlan {
+  const rules = RULES[input.year]
+  const totalTax = amount('totalTax', input.totalTax)
+  const income = amount('adjustedGrossIncome', input.adjustedGrossIncome)
+  const withheld = atLeastZero(amount('withheld', input.withheld))
+  const none: NextYearPlan = { required: false, payments: [], coversARise: false }
+  if (totalTax <= 0) return none
+  if (inCents(totalTax - withheld) < inCents(rules.estimateNotNeededUnder)) return none
+
+  const share = income > rules.estimateHigherIncomeOver ? rules.estimateHigherIncomeShare : 1
+  const stillOwed = share * totalTax - withheld
+  if (inCents(stillOwed) <= 0) return none
+  const each = Math.ceil((stillOwed / 4) * 100 - 1e-6) / 100
+  return { required: true, payments: NEXT_YEAR_DUE[input.year].map((due) => ({ due, amount: each })), coversARise: true }
+}

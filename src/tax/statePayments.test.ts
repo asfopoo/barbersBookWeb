@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { COVERED_STATES, type StateCode } from './state'
-import { stateEstimatedPayments } from './statePayments'
+import { stateEstimatedPayments, stateNextYearPayments } from './statePayments'
 
 // Expected figures are worked by hand from each state's own 2026 estimated
 // tax form and its underpayment form:
@@ -198,5 +198,108 @@ describe('state estimated payments for 2026', () => {
     expect(() => plan('IL', { tax: Number.NaN })).toThrow(RangeError)
     expect(() => plan('IL', { tax: 5_000, agi: Number.NaN })).toThrow(RangeError)
     expect(() => plan('IL', { tax: 5_000, lastYear: { tax: Number.NaN, agi: 1 } })).toThrow(RangeError)
+  })
+})
+
+// The plan for the year after, from this year's figures: last year's tax is
+// enough in every one of these states (the forms listed at the top), so the
+// plan rests on a tax that is already known. The rules are this year's until
+// each state posts its 2027 form. Dates: the state's usual ones, moved off a
+// Saturday and a holiday (May 1, 2027 and January 15, 2028 are Saturdays,
+// and January 17, 2028 is Martin Luther King Jr. Day).
+const DATES_2027 = ['2027-04-15', '2027-06-15', '2027-09-15', '2028-01-18']
+
+type ThisYear = { tax: number; withheld?: number; agi?: number; status?: 'single' | 'joint' | 'head' }
+
+const next = (state: StateCode, y: ThisYear) =>
+  stateNextYearPayments({
+    year: 2026,
+    state,
+    filingStatus: y.status ?? 'single',
+    stateTax: y.tax,
+    withheld: y.withheld,
+    adjustedGrossIncome: y.agi ?? 60_000,
+  })
+
+const nextAmounts = (state: StateCode, y: ThisYear) => next(state, y).payments.map((p) => p.amount)
+
+describe('the state payment plan for 2027, from 2026 figures', () => {
+  test("is the whole of this year's tax in four equal parts, on the four dates of 2027", () => {
+    const p = next('IL', { tax: 2_500 })
+
+    expect(p.required).toBe(true)
+    expect(p.coversARise).toBe(true)
+    expect(p.payments).toEqual(DATES_2027.map((due) => ({ due, amount: 625 })))
+  })
+
+  test('is the whole tax even where a smaller share of the new year would do', () => {
+    // Georgia and Louisiana ask for 70% of the year, New Jersey and Massachusetts for 80%
+    for (const code of ['GA', 'LA', 'NJ', 'MA'] as const) expect(nextAmounts(code, { tax: 2_400 })).toEqual([600, 600, 600, 600])
+  })
+
+  test("is 110% of this year's tax over $150,000 of income, where the state says so", () => {
+    expect(nextAmounts('MI', { tax: 8_000, agi: 150_000.01 })).toEqual([2200, 2200, 2200, 2200])
+    expect(nextAmounts('MI', { tax: 8_000, agi: 150_000 })).toEqual([2000, 2000, 2000, 2000])
+    // Illinois has no such rule
+    expect(nextAmounts('IL', { tax: 8_000, agi: 200_000 })).toEqual([2000, 2000, 2000, 2000])
+  })
+
+  test('asks for nothing where the state has no income tax', () => {
+    expect(next('TX', { tax: 0 })).toEqual({ required: false, payments: [], coversARise: false })
+  })
+
+  test("asks for nothing when this year's tax is under the state's line", () => {
+    expect(next('IL', { tax: 1_000 }).required).toBe(false)
+    expect(next('IL', { tax: 1_000.01 }).required).toBe(true)
+    expect(next('MO', { tax: 0 }).required).toBe(false)
+  })
+
+  test('takes off tax an employer will withhold from wages', () => {
+    expect(nextAmounts('IL', { tax: 2_500, withheld: 500 })).toEqual([500, 500, 500, 500])
+    expect(next('IL', { tax: 2_500, withheld: 1_500 }).required).toBe(false)
+  })
+
+  test('starts on May 3 in Virginia, because May 1 is a Saturday', () => {
+    expect(next('VA', { tax: 2_400 }).payments.map((p) => p.due)).toEqual(['2027-05-03', '2027-06-15', '2027-09-15', '2028-01-18'])
+  })
+
+  test('comes in three parts of 30%, 40% and 30% in California', () => {
+    expect(next('CA', { tax: 10_000, agi: 200_000 }).payments).toEqual([
+      { due: '2027-04-15', amount: 3300 },
+      { due: '2027-06-15', amount: 4400 },
+      { due: '2028-01-18', amount: 3300 },
+    ])
+  })
+
+  test('cannot rest on this year in California from $1,000,000 of income', () => {
+    const p = next('CA', { tax: 100_000, agi: 1_000_000 })
+
+    // 90% of the tax, on the guess that next year matches this one
+    expect(p.payments.map((x) => x.amount)).toEqual([27_000, 36_000, 27_000])
+    expect(p.coversARise).toBe(false)
+  })
+
+  test('asks for nothing in Arizona at or under $75,000 of income, $150,000 for a couple', () => {
+    expect(next('AZ', { tax: 1_800, agi: 75_000 }).required).toBe(false)
+    expect(nextAmounts('AZ', { tax: 1_800, agi: 80_000 })).toEqual([450, 450, 450, 450])
+    expect(next('AZ', { tax: 3_000, agi: 150_000, status: 'joint' }).required).toBe(false)
+  })
+
+  test('rounds each part up to the cent', () => {
+    expect(nextAmounts('IL', { tax: 2_500.01 })).toEqual([625.01, 625.01, 625.01, 625.01])
+  })
+
+  test('has a plan for every covered state', () => {
+    for (const code of COVERED_STATES) expect(() => next(code, { tax: 3_000, agi: 200_000 })).not.toThrow()
+  })
+
+  test('gives every payment a date in 2027 or in January 2028', () => {
+    for (const code of COVERED_STATES) {
+      for (const p of next(code, { tax: 3_000, agi: 200_000, status: 'joint' }).payments) expect(p.due, code).toMatch(/^(2027-\d\d|2028-01)-\d\d$/)
+    }
+  })
+
+  test('refuses a state that has not been checked', () => {
+    expect(() => next('ZZ' as StateCode, { tax: 3_000 })).toThrow(RangeError)
   })
 })

@@ -47,7 +47,7 @@
 // counties, New York City, Yonkers). The income tests use federal adjusted
 // gross income, which is the state's own figure or close to it for a barber.
 
-import { amount, atLeastZero, inCents, type FilingStatus, type QuarterlyPlan } from './federal'
+import { amount, atLeastZero, inCents, type FilingStatus, type NextYearPlan, type QuarterlyPlan } from './federal'
 import type { StateCode } from './state'
 
 type Part = readonly [due: string, share: number]
@@ -76,6 +76,17 @@ const QUARTERS: readonly Part[] = [
   ['2026-09-15', 0.25],
   ['2027-01-15', 0.25],
 ]
+
+// The same dates a year on, moved off a Saturday and a holiday: May 1, 2027
+// and January 15, 2028 are Saturdays, and January 17, 2028 is Martin Luther
+// King Jr. Day. To be read against each state's 2027 form once it is posted.
+const A_YEAR_ON: Record<string, string> = {
+  '2026-04-15': '2027-04-15',
+  '2026-05-01': '2027-05-03',
+  '2026-06-15': '2027-06-15',
+  '2026-09-15': '2027-09-15',
+  '2027-01-15': '2028-01-18',
+}
 
 const OVER_150_000 = { over: 150_000, shareOfLastYear: 1.1 }
 
@@ -159,10 +170,7 @@ export function stateEstimatedPayments(input: StatePaymentsInput): QuarterlyPlan
   const none: QuarterlyPlan = { required: false, payments: [] }
   if (rules === null) return none
 
-  const owed = inCents(stateTax - withheld)
-  const line = 'from' in rules.owed ? rules.owed.from : typeof rules.owed.over === 'number' ? rules.owed.over : rules.owed.over[input.filingStatus]
-  const enoughOwed = 'from' in rules.owed ? owed >= inCents(line) : owed > inCents(line)
-  if (!enoughOwed) return none
+  if (!enoughOwed(rules, input.filingStatus, stateTax - withheld)) return none
 
   if (rules.onlyWithIncomeOver) {
     const line = rules.onlyWithIncomeOver[input.filingStatus]
@@ -181,9 +189,61 @@ export function stateEstimatedPayments(input: StatePaymentsInput): QuarterlyPlan
   const stillOwed = forTheYear - withheld
   if (inCents(stillOwed) <= 0) return none
 
-  // Each payment is rounded up to the cent, so together they never fall
-  // short. The small subtraction keeps a whole-cent amount from being pushed
-  // up by the way computers store fractions.
-  const parts = rules.parts ?? QUARTERS
-  return { required: true, payments: parts.map(([due, share]) => ({ due, amount: Math.ceil(stillOwed * share * 100 - 1e-6) / 100 })) }
+  return { required: true, payments: inParts(stillOwed, rules.parts ?? QUARTERS) }
+}
+
+function enoughOwed(rules: PaymentRules, status: FilingStatus, stillOwed: number): boolean {
+  const owed = inCents(stillOwed)
+  if ('from' in rules.owed) return owed >= inCents(rules.owed.from)
+  const line = typeof rules.owed.over === 'number' ? rules.owed.over : rules.owed.over[status]
+  return owed > inCents(line)
+}
+
+// Each payment is rounded up to the cent, so together they never fall short.
+// The small subtraction keeps a whole-cent amount from being pushed up by the
+// way computers store fractions.
+function inParts(stillOwed: number, parts: readonly Part[]): QuarterlyPlan['payments'] {
+  return parts.map(([due, share]) => ({ due, amount: Math.ceil(stillOwed * share * 100 - 1e-6) / 100 }))
+}
+
+export type StateNextYearInput = {
+  // The year the figures are for. The plan is for the year after.
+  year: 2026
+  state: StateCode
+  filingStatus: FilingStatus
+  // This year's state income tax, as estimated.
+  stateTax: number
+  // State income tax an employer will take out of wages in the new year.
+  withheld?: number
+  // This year's federal adjusted gross income.
+  adjustedGrossIncome: number
+}
+
+// What to pay through the year after so that the state charges no penalty
+// however that year turns out: all of this year's tax, or more of it where
+// the state says so for a higher income. Every state above takes last year's
+// tax as enough, with one exception: California from $1,000,000 of income,
+// where the plan is its share of this year's tax, on the guess that the new
+// year matches this one, and `coversARise` says so. Nothing is asked when an
+// income like this year's would stay under the state's line. The rules are
+// this year's until each state posts its 2027 form.
+export function stateNextYearPayments(input: StateNextYearInput): NextYearPlan {
+  const rules = PAYMENT_RULES[input.year]?.[input.state]
+  if (rules === undefined) throw new RangeError(`No checked payment rules for ${input.state} in ${input.year}`)
+  const stateTax = atLeastZero(amount('stateTax', input.stateTax))
+  const withheld = atLeastZero(amount('withheld', input.withheld))
+  const income = amount('adjustedGrossIncome', input.adjustedGrossIncome)
+  const none: NextYearPlan = { required: false, payments: [], coversARise: false }
+  if (rules === null) return none
+  if (!enoughOwed(rules, input.filingStatus, stateTax - withheld)) return none
+  if (rules.onlyWithIncomeOver && income <= rules.onlyWithIncomeOver[input.filingStatus]) return none
+
+  const coversARise = !(rules.thisYearOnlyFrom !== undefined && income >= rules.thisYearOnlyFrom)
+  let share = rules.shareOfThisYear
+  if (coversARise) share = rules.higherIncome && income > rules.higherIncome.over ? rules.higherIncome.shareOfLastYear : 1
+  const stillOwed = share * stateTax - withheld
+  if (inCents(stillOwed) <= 0) return none
+
+  const parts = (rules.parts ?? QUARTERS).map(([due, part]): Part => [A_YEAR_ON[due], part])
+  return { required: true, payments: inParts(stillOwed, parts), coversARise }
 }

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { estimateFederal, quarterlyPayments } from './federal'
+import { estimateFederal, nextYearPayments, quarterlyPayments } from './federal'
 
 // Each case was worked line by line from the 2026 forms (Schedule SE, Schedule
 // 1-A, Form 8995, the 2026 Tax Rate Schedules in Form 1040-ES), not by this
@@ -257,5 +257,66 @@ describe('quarterly estimated payments for 2026', () => {
     const q = quarterlyPayments({ year: 2026, totalTax: 12_000, lastYear: { totalTax: 0, adjustedGrossIncome: 9_000 } })
 
     expect(q.required).toBe(false)
+  })
+})
+
+// The plan for the year after, from this year's figures. Internal Revenue
+// Code section 6654: last year's tax, paid in four parts, is enough however
+// the new year turns out ((d)(1)(B)), 110% of it when last year's income was
+// over $150,000 ((d)(1)(C)); no payments when less than $1,000 would be owed
+// ((e)(1)) or when last year showed no tax ((e)(2)). Dates: (c)(2), moved off
+// a Saturday and a holiday by section 7503 (January 15, 2028 is a Saturday
+// and the Monday is Martin Luther King Jr. Day).
+describe('the payment plan for 2027, from 2026 figures', () => {
+  test("is the whole of this year's tax in four equal parts, on the four dates of 2027", () => {
+    // $60,000 of profit, single: 8,477.73 of self-employment tax and 3,559.47 of income tax
+    const q = nextYearPayments({ year: 2026, totalTax: 12_037.2, adjustedGrossIncome: 55_761.14 })
+
+    expect(q.required).toBe(true)
+    expect(q.payments).toEqual([
+      { due: '2027-04-15', amount: 3009.3 },
+      { due: '2027-06-15', amount: 3009.3 },
+      { due: '2027-09-15', amount: 3009.3 },
+      { due: '2028-01-18', amount: 3009.3 },
+    ])
+  })
+
+  test('is enough however much more is earned next year', () => {
+    expect(nextYearPayments({ year: 2026, totalTax: 12_037.2, adjustedGrossIncome: 55_761.14 }).coversARise).toBe(true)
+  })
+
+  test("is 110% of this year's tax when this year's income was over $150,000", () => {
+    const over = nextYearPayments({ year: 2026, totalTax: 50_000, adjustedGrossIncome: 150_000.01 })
+    const at = nextYearPayments({ year: 2026, totalTax: 50_000, adjustedGrossIncome: 150_000 })
+
+    expect(over.payments.map((p) => p.amount)).toEqual([13750, 13750, 13750, 13750])
+    expect(at.payments.map((p) => p.amount)).toEqual([12500, 12500, 12500, 12500])
+  })
+
+  test('takes off tax an employer will withhold from wages', () => {
+    const q = nextYearPayments({ year: 2026, totalTax: 12_037.2, adjustedGrossIncome: 95_761.14, withheld: 2_000 })
+
+    expect(q.payments.map((p) => p.amount)).toEqual([2509.3, 2509.3, 2509.3, 2509.3])
+  })
+
+  test('asks for nothing when less than $1,000 would be owed after withholding', () => {
+    expect(nextYearPayments({ year: 2026, totalTax: 999.99, adjustedGrossIncome: 9_000 })).toEqual({ required: false, payments: [], coversARise: false })
+    expect(nextYearPayments({ year: 2026, totalTax: 6_500, adjustedGrossIncome: 60_000, withheld: 5_500.01 }).required).toBe(false)
+    expect(nextYearPayments({ year: 2026, totalTax: 1_000, adjustedGrossIncome: 9_000 }).required).toBe(true)
+  })
+
+  test('asks for nothing when this year shows no tax', () => {
+    expect(nextYearPayments({ year: 2026, totalTax: 0, adjustedGrossIncome: 0 }).required).toBe(false)
+  })
+
+  test('rounds each part up to the cent', () => {
+    const q = nextYearPayments({ year: 2026, totalTax: 10_000.01, adjustedGrossIncome: 60_000 })
+
+    expect(q.payments.map((p) => p.amount)).toEqual([2500.01, 2500.01, 2500.01, 2500.01])
+  })
+
+  test('refuses figures that are not numbers', () => {
+    expect(() => nextYearPayments({ year: 2026, totalTax: NaN, adjustedGrossIncome: 0 })).toThrow(RangeError)
+    expect(() => nextYearPayments({ year: 2026, totalTax: 5_000, adjustedGrossIncome: NaN })).toThrow(RangeError)
   })
 })
