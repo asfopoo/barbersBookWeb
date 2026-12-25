@@ -1,5 +1,5 @@
-import { useEffect } from 'react'
-import { Routes, Route, Navigate, useLocation, useNavigationType } from 'react-router-dom'
+import { lazy, Suspense, useEffect } from 'react'
+import { Routes, Route, useLocation, useNavigationType } from 'react-router-dom'
 import { useRouteMeta } from './seo'
 import { GUIDE_PAGES } from './i18n'
 import HomePage from './pages/Home'
@@ -13,22 +13,10 @@ import HolidayOffer, { HOLIDAY_OFFER_PATH } from './pages/HolidayOffer'
 import IdCheckReturn, { ID_CHECK_RETURN_PATH } from './pages/IdCheckReturn'
 import Referral from './pages/Referral'
 import AffiliateStats from './pages/AffiliateStats'
-import AdminLogin from './pages/admin/AdminLogin'
-import AdminUsers from './pages/admin/AdminUsers'
-import AdminUserDetail from './pages/admin/AdminUserDetail'
-import AdminShops from './pages/admin/AdminShops'
-import AdminInvitations from './pages/admin/AdminInvitations'
-import AdminAnalytics from './pages/admin/AdminAnalytics'
-import AdminNotifications from './pages/admin/AdminNotifications'
-import AdminTransactions from './pages/admin/AdminTransactions'
-import AdminPayouts from './pages/admin/AdminPayouts'
-import AdminFeedback from './pages/admin/AdminFeedback'
-import AdminReferrals from './pages/admin/AdminReferrals'
-import AdminAffiliates from './pages/admin/AdminAffiliates'
-import AdminAffiliateDetail from './pages/admin/AdminAffiliateDetail'
-import AdminVersions from './pages/admin/AdminVersions'
-import AdminNoShow from './pages/admin/AdminNoShow'
-import ProtectedRoute from './components/admin/ProtectedRoute'
+
+// The admin console is fetched only when an /admin address is opened, so the
+// public pages do not carry it.
+const AdminRoutes = lazy(() => import('./pages/admin/AdminRoutes'))
 
 // A link to another page opens it at the top. Back and forward keep the
 // browser's own scroll position, and so does the first load.
@@ -67,121 +55,13 @@ function App() {
         <Route path={ID_CHECK_RETURN_PATH} element={<IdCheckReturn />} />
         <Route path={HOLIDAY_OFFER_PATH} element={<HolidayOffer />} />
         
-        {/* Admin Routes - No reference from home page */}
-        <Route path="/admin/login" element={<AdminLogin />} />
-        {/* Users is the landing page; old Dashboard links land there too. */}
-        <Route path="/admin" element={<Navigate to="/admin/users" replace />} />
-        <Route path="/admin/dashboard" element={<Navigate to="/admin/users" replace />} />
+        {/* Admin console: not linked from any public page */}
         <Route
-          path="/admin/feedback"
+          path="/admin/*"
           element={
-            <ProtectedRoute>
-              <AdminFeedback />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/admin/referrals"
-          element={
-            <ProtectedRoute>
-              <AdminReferrals />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/admin/affiliates"
-          element={
-            <ProtectedRoute>
-              <AdminAffiliates />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/admin/affiliates/:id"
-          element={
-            <ProtectedRoute>
-              <AdminAffiliateDetail />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/admin/versions"
-          element={
-            <ProtectedRoute>
-              <AdminVersions />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/admin/no-show"
-          element={
-            <ProtectedRoute>
-              <AdminNoShow />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/admin/users"
-          element={
-            <ProtectedRoute>
-              <AdminUsers />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/admin/users/:id"
-          element={
-            <ProtectedRoute>
-              <AdminUserDetail />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/admin/shops"
-          element={
-            <ProtectedRoute>
-              <AdminShops />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/admin/invitations"
-          element={
-            <ProtectedRoute>
-              <AdminInvitations />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/admin/analytics"
-          element={
-            <ProtectedRoute>
-              <AdminAnalytics />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/admin/notifications"
-          element={
-            <ProtectedRoute>
-              <AdminNotifications />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/admin/transactions"
-          element={
-            <ProtectedRoute>
-              <AdminTransactions />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/admin/payouts"
-          element={
-            <ProtectedRoute>
-              <AdminPayouts />
-            </ProtectedRoute>
+            <Suspense fallback={null}>
+              <AdminRoutes />
+            </Suspense>
           }
         />
       </Routes>
