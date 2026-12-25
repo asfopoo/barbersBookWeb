@@ -136,6 +136,18 @@ import {
 //                   "$2,320" more for a head of household. 2026 Form K-40ES:
 //                   "5.2% of line 5", then "$1,196 plus 5.58% of excess over
 //                   $23,000", "$2,392" and "$46,000" joint. Nothing for tips.
+//   Montana         Publication 1 for 2026: "4.7%" to "$47,500", "$95,000"
+//                   for a couple, "$71,250" for a head of household, then
+//                   "5.65%"; its worksheet takes off federal deductions but
+//                   not "the federal qualified business income deduction".
+//                   2025 Form 2 instructions: line 2 is Form 1040 "lines 12e
+//                   and 13b", the standard deduction and Schedule 1-A. The
+//                   2026 Form 2 is not posted yet.
+//   North Dakota    2026 Form ND-1ES: "federal taxable income", then "0.00%"
+//                   to "$49,575" ("$82,800" joint, "$66,400" head of
+//                   household), "1.95% of amount over", and "3,916.09 + 2.50%
+//                   of amount over 250,400". The 2026 Form ND-1 is not posted
+//                   yet.
 //   Nebraska        2026 Form 1040N booklet and Tax Calculation Schedule:
 //                   standard deduction "$8,850", "$17,700" joint, "$12,950"
 //                   head of household; "a $176 credit for each Nebraska
@@ -194,9 +206,9 @@ import {
 // about: the federal deduction for overtime pay and, through 2030, a business's
 // deduction for meals.
 // City, county, school district and other local income taxes are named, never
-// worked out. Iowa and Colorado start from federal taxable income, so the
-// federal business income deduction carries through there. No other state
-// here allows it; Missouri gives one of its own.
+// worked out. Iowa, Colorado and North Dakota start from federal taxable
+// income, so the federal business income deduction carries through there. No
+// other state here allows it; Missouri gives one of its own.
 
 type ByStatus = Record<FilingStatus, number>
 
@@ -960,6 +972,39 @@ function nebraska(f: Figures): Worked {
   return { taxableIncome, incomeTax: Math.min(tax, f.federalIncomeTax) } // line 35
 }
 
+// Montana Form 2: federal adjusted gross income less the federal standard
+// deduction and the federal Schedule 1-A deductions, which here is the one
+// for tips. The federal deduction for business income is never taken off.
+const MONTANA = {
+  brackets: {
+    single: [[0, 0, 0.047], [47_500, 2_232.5, 0.0565]],
+    joint: [[0, 0, 0.047], [95_000, 4_465, 0.0565]],
+    head: [[0, 0, 0.047], [71_250, 3_348.75, 0.0565]],
+  },
+} satisfies { brackets: Record<FilingStatus, readonly Bracket[]> }
+
+function montana(f: Figures): Worked {
+  const taxableIncome = atLeastZero(f.adjustedGrossIncome - f.federalStandardDeduction - f.federalTips) // line 7
+  return { taxableIncome, incomeTax: fromSchedule(taxableIncome, MONTANA.brackets[f.status]) }
+}
+
+// North Dakota Form ND-1 starts from federal taxable income, so every federal
+// deduction counts, and taxes nothing on the first step. Its marriage penalty
+// credit, for a couple where both earn, is left out with every other credit;
+// the 2026 amounts are not published yet.
+const NORTH_DAKOTA = {
+  brackets: {
+    single: [[0, 0, 0], [49_575, 0, 0.0195], [250_400, 3_916.09, 0.025]],
+    joint: [[0, 0, 0], [82_800, 0, 0.0195], [304_850, 4_329.98, 0.025]],
+    head: [[0, 0, 0], [66_400, 0, 0.0195], [277_600, 4_118.4, 0.025]],
+  },
+} satisfies { brackets: Record<FilingStatus, readonly Bracket[]> }
+
+function northDakota(f: Figures): Worked {
+  const taxableIncome = f.federalTaxableIncome // line 18
+  return { taxableIncome, incomeTax: fromSchedule(taxableIncome, NORTH_DAKOTA.brackets[f.status]) }
+}
+
 // New Mexico Form PIT-1: federal adjusted gross income less the federal
 // standard deduction and, at lower incomes, an exemption for each person that
 // shrinks as income rises and is gone past `upTo`. A head of household uses
@@ -1119,10 +1164,12 @@ const STATE_RULES = {
     MN: { ownWay: minnesota },
     // Kansas City and St. Louis charge an earnings tax.
     MO: { ownWay: missouri, notInThisEstimate: ['mo-city-earnings-tax'] },
+    MT: { ownWay: montana },
     NC: {
       rate: 0.0399,
       standardDeduction: { single: 12_750, joint: 25_500, head: 19_125 },
     },
+    ND: { ownWay: northDakota },
     NE: { ownWay: nebraska },
     // Business Profits Tax, once receipts pass the filing threshold.
     NH: { rate: 0, notInThisEstimate: ['nh-business-profits-tax'] },

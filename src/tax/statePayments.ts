@@ -49,6 +49,14 @@
 //                   over $150,000.
 //   Kansas          2026 Form K-40ES: "$500 or more"; 90% of this year or
 //                   100% of last year.
+//   Montana         Publication 1 for 2026: "If the result is less than
+//                   $500, stop here"; 90% of this year or 100% of last year.
+//                   Publication 1 for 2027 keeps the rules and the days.
+//   North Dakota    2026 Form ND-1ES: only when last year's net tax was
+//                   "equal to or more than $1,000" and this year's balance is
+//                   too; 90% of this year or 100% of last year. It also
+//                   asks that federal estimated tax be due, which it is for
+//                   anyone self-employed who owes this much.
 //   Nebraska        2026 Form 1040N-ES: "by $500 or more"; 90% of this year;
 //                   110% of last year over $150,000. The 2027 form is posted
 //                   and says the same, with "April 15, 2027, June 15, 2027,
@@ -90,6 +98,8 @@ type PaymentRules = {
   thisYearOnlyFrom?: number
   // No payments when the year's tax is under this.
   onlyWithTaxFrom?: number
+  // No payments when the tax of the year before was under this.
+  onlyWithLastYearTaxFrom?: number
   // No payments unless income is over this, this year and last.
   onlyWithIncomeOver?: Record<FilingStatus, number>
   parts?: readonly Part[]
@@ -172,7 +182,9 @@ const PAYMENT_RULES: Record<2026, Record<StateCode, PaymentRules | null>> = {
     MI: { owed: { over: 500 }, shareOfThisYear: 0.9, higherIncome: OVER_150_000 },
     MN: { owed: { from: 500 }, shareOfThisYear: 0.9, higherIncome: OVER_150_000 },
     MO: { owed: { from: 100 }, shareOfThisYear: 0.9, lastYearMustHaveOwed: true },
+    MT: { owed: { from: 500 }, shareOfThisYear: 0.9 },
     NC: { owed: { from: 1_000 }, shareOfThisYear: 0.9 },
+    ND: { owed: { from: 1_000 }, shareOfThisYear: 0.9, onlyWithLastYearTaxFrom: 1_000 },
     NE: { owed: { from: 500 }, shareOfThisYear: 0.9, higherIncome: OVER_150_000 },
     NH: null,
     NJ: { owed: { over: 400 }, shareOfThisYear: 0.8 },
@@ -227,6 +239,9 @@ export function stateEstimatedPayments(input: StatePaymentsInput): QuarterlyPlan
 
   if (!enoughOwed(rules, input.filingStatus, stateTax - withheld)) return none
   if (rules.onlyWithTaxFrom !== undefined && inCents(stateTax) < inCents(rules.onlyWithTaxFrom)) return none
+  if (rules.onlyWithLastYearTaxFrom !== undefined && lastYear && inCents(lastYear.stateTax) < inCents(rules.onlyWithLastYearTaxFrom)) {
+    return none
+  }
 
   if (rules.onlyWithIncomeOver) {
     const line = rules.onlyWithIncomeOver[input.filingStatus]
@@ -293,6 +308,8 @@ export function stateNextYearPayments(input: StateNextYearInput): NextYearPlan {
   if (rules === null) return none
   if (!enoughOwed(rules, input.filingStatus, stateTax - withheld)) return none
   if (rules.onlyWithTaxFrom !== undefined && inCents(stateTax) < inCents(rules.onlyWithTaxFrom)) return none
+  // For next year, the year before is this one.
+  if (rules.onlyWithLastYearTaxFrom !== undefined && inCents(stateTax) < inCents(rules.onlyWithLastYearTaxFrom)) return none
   if (rules.onlyWithIncomeOver && income <= rules.onlyWithIncomeOver[input.filingStatus]) return none
 
   const coversARise = !(rules.thisYearOnlyFrom !== undefined && income >= rules.thisYearOnlyFrom)

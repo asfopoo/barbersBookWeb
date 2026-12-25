@@ -32,6 +32,8 @@ import { stateEstimatedPayments, stateNextYearPayments } from './statePayments'
 //   Nebraska        2026 and 2027 Form 1040N-ES
 //   New Mexico      Form PIT-ES instructions (the 2025 edition, with 2026 dates)
 //   Hawaii          2026 Form N-11 instructions
+//   Montana         Publication 1 for 2026, and for 2027
+//   North Dakota    2026 Form ND-1ES
 
 const USUAL_DATES = ['2026-04-15', '2026-06-15', '2026-09-15', '2027-01-15']
 
@@ -81,6 +83,8 @@ describe('state estimated payments for 2026', () => {
     ['KS', '$500 or more', 499.99, 500, 112.5],
     ['NE', '$500 or more', 499.99, 500, 112.5],
     ['NM', '$1,000 or more', 999.99, 1_000, 225],
+    ['MT', '$500 or more', 499.99, 500, 112.5],
+    ['ND', '$1,000 or more', 999.99, 1_000, 225],
   ] as const)('%s asks for them when the tax still owed is %s', (state, _words, notYet, enough, first) => {
     expect(plan(state, { tax: notYet })).toEqual({ required: false, payments: [] })
     expect(plan(state, { tax: enough }).required).toBe(true)
@@ -109,6 +113,11 @@ describe('state estimated payments for 2026', () => {
     expect(amounts('HI', { tax: 9_000, lastYear: { tax: 4_000, agi: 200_000 } })).toEqual([1000, 1000, 1000, 1000])
   })
 
+  test("asks for nothing in North Dakota when last year's tax was under $1,000", () => {
+    expect(plan('ND', { tax: 3_000, lastYear: { tax: 999.99, agi: 60_000 } }).required).toBe(false)
+    expect(amounts('ND', { tax: 3_000, lastYear: { tax: 1_000, agi: 60_000 } })).toEqual([250, 250, 250, 250])
+  })
+
   test('are 80% of the year in New Jersey', () => {
     expect(amounts('NJ', { tax: 2_000 })).toEqual([400, 400, 400, 400])
   })
@@ -130,6 +139,8 @@ describe('state estimated payments for 2026', () => {
     expect(amounts('NE', { tax: 9_000, lastYear })).toEqual([1100, 1100, 1100, 1100])
     expect(amounts('KS', { tax: 9_000, lastYear })).toEqual([1000, 1000, 1000, 1000])
     expect(amounts('NM', { tax: 9_000, lastYear })).toEqual([1000, 1000, 1000, 1000])
+    expect(amounts('MT', { tax: 9_000, lastYear })).toEqual([1000, 1000, 1000, 1000])
+    expect(amounts('ND', { tax: 9_000, lastYear })).toEqual([1000, 1000, 1000, 1000])
   })
 
   test('are 70% of the year in Oklahoma, asked for from $500 owed and $1,000 of tax', () => {
@@ -335,6 +346,15 @@ describe('the state payment plan for 2027, from 2026 figures', () => {
       { due: '2027-09-20', amount: 600 },
       { due: '2028-01-20', amount: 600 },
     ])
+  })
+
+  test('asks for nothing in North Dakota when this year stays under $1,000 of tax', () => {
+    expect(next('ND', { tax: 999.99 }).required).toBe(false)
+    expect(nextAmounts('ND', { tax: 1_000 })).toEqual([250, 250, 250, 250])
+  })
+
+  test('is four equal parts in Montana, on the four dates its 2027 publication gives', () => {
+    expect(next('MT', { tax: 2_400 }).payments).toEqual(DATES_2027.map((due) => ({ due, amount: 600 })))
   })
 
   test('asks for nothing in Oklahoma under $1,000 of tax', () => {

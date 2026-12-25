@@ -58,6 +58,19 @@ describe('the whole estimate for a year', () => {
     expect(tipped.state.incomeTax).toBe(0)
   })
 
+  test('leaves the business income deduction out in Montana and keeps it in North Dakota', () => {
+    // Montana: 4.7% x (55,761.14 - 16,100) = 1,864.07
+    const mt = estimateTaxes({ year: 2026, state: 'MT', filingStatus: 'single', netProfit: 60_000 })
+    expect(cents(mt.state.incomeTax)).toBe(1864.07)
+    expect(cents(mt.totalTax)).toBe(13_901.27)
+    // North Dakota: federal taxable income 31,728.91 is under 49,575
+    const nd = estimateTaxes({ year: 2026, state: 'ND', filingStatus: 'single', netProfit: 60_000 })
+    expect(nd.state.incomeTax).toBe(0)
+    expect(cents(nd.totalTax)).toBe(12_037.2)
+    // Wages of 120,000: 103,900 of federal taxable income; 1.95% x 54,325
+    expect(cents(estimateTaxes({ year: 2026, state: 'ND', filingStatus: 'single', netProfit: 0, ownWages: 120_000 }).state.incomeTax)).toBe(1059.34)
+  })
+
   test('hands New Mexico the federal standard deduction it takes off', () => {
     // 55,761.14 - 16,100 = 39,661.14; 1,165.50 + 4.7% x 6,161.14 = 1,455.07
     const e = estimateTaxes({ year: 2026, state: 'NM', filingStatus: 'single', netProfit: 60_000 })
