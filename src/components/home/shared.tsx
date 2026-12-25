@@ -1,11 +1,20 @@
 /* eslint-disable react-refresh/only-export-components -- small shared module for the home page */
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { useT } from '../../i18n'
+import { createContext, useContext, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { useLang, useT } from '../../i18n'
 import type { IconName, Shot } from '../../i18n/en'
 import { track } from '../../lib/analytics'
+import { appStoreLink, playLink } from '../../lib/storeLinks'
 
-export const APP_STORE_URL = 'https://apps.apple.com/us/app/barbers-book/id6740193881'
-export const PLAY_URL = 'https://play.google.com/store/apps/details?id=com.thebarbersbook.app'
+// The kind of page being shown, for the tag on its store links (see
+// lib/storeLinks.ts). A page that is not the home page sets its own.
+export const PageContext = createContext('home')
+
+// The two store links for one spot on the page, tagged with the page, the
+// language and the spot.
+export function useStoreLinks(placement: string) {
+  const campaign = { page: useContext(PageContext), lang: useLang(), placement }
+  return { appStore: appStoreLink(campaign), play: playLink(campaign) }
+}
 
 const SHOT_FILES: Record<Shot, string> = {
   today: '01_today',
@@ -24,11 +33,12 @@ export function useShot() {
 // Store link that points Android visitors at Google Play and everyone else at
 // the App Store. Starts as the App Store link so prerendered HTML matches.
 const noSubscribe = () => () => {}
-export function useStoreUrl() {
+export function useStoreUrl(placement: string) {
+  const links = useStoreLinks(placement)
   return useSyncExternalStore(
     noSubscribe,
-    () => (/android/i.test(navigator.userAgent) ? PLAY_URL : APP_STORE_URL),
-    () => APP_STORE_URL,
+    () => (/android/i.test(navigator.userAgent) ? links.play : links.appStore),
+    () => links.appStore,
   )
 }
 
@@ -38,17 +48,18 @@ export function trackStore(placement: string, store: 'ios' | 'android' | 'auto')
 
 export function StoreBadges({ placement, dark = false, className = '' }: { placement: string; dark?: boolean; className?: string }) {
   const t = useT().badges
+  const links = useStoreLinks(placement)
   return (
     <div className={`flex flex-wrap items-center gap-3 ${className}`}>
       <a
-        href={APP_STORE_URL}
+        href={links.appStore}
         onClick={() => trackStore(placement, 'ios')}
         className="inline-block rounded-[10px] transition hover:-translate-y-0.5 hover:brightness-110"
       >
         <img src={dark ? t.appStoreImg : t.appStoreImgWhite} alt={t.appStoreAlt} className="h-[48px] w-auto" width={144} height={48} />
       </a>
       <a
-        href={PLAY_URL}
+        href={links.play}
         onClick={() => trackStore(placement, 'android')}
         className="inline-block transition hover:-translate-y-0.5 hover:brightness-110"
       >

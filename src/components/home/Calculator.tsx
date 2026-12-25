@@ -55,7 +55,7 @@ function Slider({
 // page; `placement` says which one in analytics.
 export function CalculatorCard({ placement, className = '' }: { placement: string; className?: string }) {
   const t = useT().calc
-  const storeUrl = useStoreUrl()
+  const storeUrl = useStoreUrl(placement)
   const [services, setServices] = useState(1200)
   // Starting values match the worked example on the calculator page.
   const [tips, setTips] = useState(160)

@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import Nav from '../components/home/Nav'
 import Footer from '../components/home/Footer'
 import { CalculatorCard } from '../components/home/Calculator'
-import { Eyebrow, Icon, StoreBadges } from '../components/home/shared'
+import { Eyebrow, Icon, PageContext, StoreBadges } from '../components/home/shared'
 import { GUIDES, LangContext, type Lang } from '../i18n'
 import { track } from '../lib/analytics'
 import { GUIDE_IDS, type Block, type GuideId } from '../i18n/guides'
@@ -108,84 +108,89 @@ export default function GuidePage({ id, lang = 'en' }: { id: GuideId; lang?: Lan
   const otherLang: Lang = lang === 'es' ? 'en' : 'es'
   const others = GUIDE_IDS.filter((other) => other !== id)
 
+  // Store links name the guide by its English address in both languages.
+  const page = GUIDES.en.guides[id].path.slice(1)
+
   return (
     <LangContext.Provider value={lang}>
-      <div className="relative overflow-x-clip bg-ink font-sans text-zinc-100 selection:bg-[#0a84ff]/40">
-        <Nav subpage altPath={GUIDES[otherLang].guides[id].path} />
-        <main className="pb-10 pt-32 md:pt-40">
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-[520px] bg-[radial-gradient(ellipse_60%_60%_at_50%_0%,rgba(10,132,255,0.13),transparent)]" aria-hidden />
+      <PageContext.Provider value={page}>
+        <div className="relative overflow-x-clip bg-ink font-sans text-zinc-100 selection:bg-[#0a84ff]/40">
+          <Nav subpage altPath={GUIDES[otherLang].guides[id].path} />
+          <main className="pb-10 pt-32 md:pt-40">
+            <div className="pointer-events-none absolute inset-x-0 top-0 h-[520px] bg-[radial-gradient(ellipse_60%_60%_at_50%_0%,rgba(10,132,255,0.13),transparent)]" aria-hidden />
 
-          <article className="relative">
-            <header className="mx-auto max-w-3xl px-5">
-              <Eyebrow>{guide.eyebrow}</Eyebrow>
-              <h1 className="mt-5 font-display text-[clamp(2.1rem,5vw,3.4rem)] font-bold leading-[1.05] tracking-[-0.03em] text-white">
-                {guide.title}
-              </h1>
-              <p className="mt-6 text-lg leading-relaxed text-zinc-200 md:text-xl">{guide.lede}</p>
-              <p className="mt-4 text-sm text-zinc-500">
-                <time dateTime={dict.updatedIso}>{dict.updated}</time>
-              </p>
-            </header>
+            <article className="relative">
+              <header className="mx-auto max-w-3xl px-5">
+                <Eyebrow>{guide.eyebrow}</Eyebrow>
+                <h1 className="mt-5 font-display text-[clamp(2.1rem,5vw,3.4rem)] font-bold leading-[1.05] tracking-[-0.03em] text-white">
+                  {guide.title}
+                </h1>
+                <p className="mt-6 text-lg leading-relaxed text-zinc-200 md:text-xl">{guide.lede}</p>
+                <p className="mt-4 text-sm text-zinc-500">
+                  <time dateTime={dict.updatedIso}>{dict.updated}</time>
+                </p>
+              </header>
 
-            {guide.calculator && (
-              <div className="mx-auto mt-12 max-w-6xl px-5">
-                <CalculatorCard placement="calculator_page" />
-              </div>
-            )}
-
-            <div className="mx-auto max-w-3xl px-5">
-              {guide.sections.map((section) => (
-                <section key={section.heading}>
-                  <h2 className={H2}>{section.heading}</h2>
-                  {section.blocks.map((block, i) => (
-                    <BlockView key={i} block={block} lang={lang} guide={id} />
-                  ))}
-                </section>
-              ))}
-
-              {guide.faq && (
-                <section>
-                  {guide.sections.length > 0 && <h2 className={H2}>{dict.faqHeading}</h2>}
-                  <div className={guide.sections.length > 0 ? 'mt-2' : 'mt-4'}>
-                    {guide.faq.map((item) => (
-                      <div key={item.q} className="border-b border-white/[0.07] py-7 last:border-b-0">
-                        <h3 className="font-display text-xl font-semibold tracking-[-0.01em] text-white">{item.q}</h3>
-                        <p className="mt-3 text-[17px] leading-relaxed text-zinc-300">{item.a}</p>
-                      </div>
-                    ))}
-                  </div>
-                </section>
+              {guide.calculator && (
+                <div className="mx-auto mt-12 max-w-6xl px-5">
+                  <CalculatorCard placement="calculator_page" />
+                </div>
               )}
-            </div>
-          </article>
 
-          <div className="mx-auto mt-16 max-w-3xl px-5">
-            <div className="card-surface rounded-[28px] p-8 md:p-10">
-              <h2 className="font-display text-2xl font-bold tracking-[-0.02em] text-white md:text-3xl">{dict.ctaTitle}</h2>
-              <p className="mt-3 text-[17px] leading-relaxed text-zinc-400">{dict.ctaBody}</p>
-              <StoreBadges placement={`guide_${id}`} className="mt-7" />
-            </div>
-
-            <nav aria-label={dict.moreHeading} className="mt-14">
-              <h2 className="text-sm font-semibold uppercase tracking-[0.16em] text-zinc-500">{dict.moreHeading}</h2>
-              <ul className="mt-5 grid gap-3 sm:grid-cols-2">
-                {others.map((other) => (
-                  <li key={other}>
-                    <Link
-                      to={dict.guides[other].path}
-                      className="card-surface group flex items-center justify-between gap-3 rounded-2xl px-5 py-4 font-medium text-zinc-200 transition hover:text-white"
-                    >
-                      {dict.guides[other].navLabel}
-                      <Icon name="arrow" className="h-4 w-4 shrink-0 text-zinc-500 transition group-hover:translate-x-0.5 group-hover:text-white" />
-                    </Link>
-                  </li>
+              <div className="mx-auto max-w-3xl px-5">
+                {guide.sections.map((section) => (
+                  <section key={section.heading}>
+                    <h2 className={H2}>{section.heading}</h2>
+                    {section.blocks.map((block, i) => (
+                      <BlockView key={i} block={block} lang={lang} guide={id} />
+                    ))}
+                  </section>
                 ))}
-              </ul>
-            </nav>
-          </div>
-        </main>
-        <Footer subpage />
-      </div>
+
+                {guide.faq && (
+                  <section>
+                    {guide.sections.length > 0 && <h2 className={H2}>{dict.faqHeading}</h2>}
+                    <div className={guide.sections.length > 0 ? 'mt-2' : 'mt-4'}>
+                      {guide.faq.map((item) => (
+                        <div key={item.q} className="border-b border-white/[0.07] py-7 last:border-b-0">
+                          <h3 className="font-display text-xl font-semibold tracking-[-0.01em] text-white">{item.q}</h3>
+                          <p className="mt-3 text-[17px] leading-relaxed text-zinc-300">{item.a}</p>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                )}
+              </div>
+            </article>
+
+            <div className="mx-auto mt-16 max-w-3xl px-5">
+              <div className="card-surface rounded-[28px] p-8 md:p-10">
+                <h2 className="font-display text-2xl font-bold tracking-[-0.02em] text-white md:text-3xl">{dict.ctaTitle}</h2>
+                <p className="mt-3 text-[17px] leading-relaxed text-zinc-400">{dict.ctaBody}</p>
+                <StoreBadges placement={`guide_${id}`} className="mt-7" />
+              </div>
+
+              <nav aria-label={dict.moreHeading} className="mt-14">
+                <h2 className="text-sm font-semibold uppercase tracking-[0.16em] text-zinc-500">{dict.moreHeading}</h2>
+                <ul className="mt-5 grid gap-3 sm:grid-cols-2">
+                  {others.map((other) => (
+                    <li key={other}>
+                      <Link
+                        to={dict.guides[other].path}
+                        className="card-surface group flex items-center justify-between gap-3 rounded-2xl px-5 py-4 font-medium text-zinc-200 transition hover:text-white"
+                      >
+                        {dict.guides[other].navLabel}
+                        <Icon name="arrow" className="h-4 w-4 shrink-0 text-zinc-500 transition group-hover:translate-x-0.5 group-hover:text-white" />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+            </div>
+          </main>
+          <Footer subpage />
+        </div>
+      </PageContext.Provider>
     </LangContext.Provider>
   )
 }

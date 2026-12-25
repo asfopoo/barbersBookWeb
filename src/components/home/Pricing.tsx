@@ -7,7 +7,8 @@ export default function Pricing() {
   const t = useT().pricing
   const lang = useLang()
   const faqPath = useGuides().guides.faq.path
-  const storeUrl = useStoreUrl()
+  const freeUrl = useStoreUrl('pricing_free')
+  const premiumUrl = useStoreUrl('pricing_premium')
   const root = useReveal<HTMLElement>()
 
   return (
@@ -35,7 +36,7 @@ export default function Pricing() {
               ))}
             </ul>
             <a
-              href={storeUrl}
+              href={freeUrl}
               onClick={() => trackStore('pricing_free', 'auto')}
               className="mt-10 rounded-xl border border-white/15 py-3.5 text-center font-semibold text-white transition hover:bg-white/5"
             >
@@ -67,7 +68,7 @@ export default function Pricing() {
                 ))}
               </ul>
               <a
-                href={storeUrl}
+                href={premiumUrl}
                 onClick={() => trackStore('pricing_premium', 'auto')}
                 className="mt-10 rounded-xl bg-gradient-to-r from-[#0a84ff] to-[#7d5cff] py-3.5 text-center font-semibold text-white shadow-[0_10px_40px_-10px_rgba(10,132,255,0.7)] transition hover:brightness-110"
               >

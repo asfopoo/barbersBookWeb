@@ -11,7 +11,7 @@ export default function Nav({ subpage = false, altPath }: { subpage?: boolean; a
   const lang = useLang()
   const home = lang === 'es' ? '/es' : '/'
   const base = subpage ? home : ''
-  const storeUrl = useStoreUrl()
+  const storeUrl = useStoreUrl('nav')
   const [scrolled, setScrolled] = useState(false)
 
   useEffect(() => {

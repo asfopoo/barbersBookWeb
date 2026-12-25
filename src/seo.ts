@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { useLocation } from 'react-router-dom'
 import { DICTS, GUIDE_PAGES, GUIDES } from './i18n'
 import type { GuideId } from './i18n/guides'
+import { APP_STORE_URL, PLAY_URL } from './lib/storeLinks'
 
 export const SITE_URL = 'https://www.thebarbersbook.com'
 export const OG_IMAGE = `${SITE_URL}/og.png`
@@ -159,10 +160,8 @@ const homeJsonLd = (route: RouteMeta) => {
         ...pricing.premiumFeatures.map((f) => `${pricing.premiumName}: ${f}`),
         ...pricing.protectFeatures.map((f) => `${pricing.protectName}: ${f}`),
       ],
-      downloadUrl: [
-        'https://apps.apple.com/us/app/barbers-book/id6740193881',
-        'https://play.google.com/store/apps/details?id=com.thebarbersbook.app',
-      ],
+      // The plain store addresses: this describes the app, it is not a link someone taps.
+      downloadUrl: [APP_STORE_URL, PLAY_URL],
       publisher: ORGANIZATION,
     },
     { '@context': 'https://schema.org', ...ORGANIZATION },
