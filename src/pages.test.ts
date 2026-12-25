@@ -41,3 +41,14 @@ describe('store links say which page sent the visitor', () => {
     expect(llmsTxt()).toContain(playTag('en', 'llms'))
   })
 })
+
+describe('the Safari banner on iPhone', () => {
+  test('names the app and tags its installs as coming from the site banner', async () => {
+    const { default: template } = await import('../index.html?raw')
+    const { APPLE_PROVIDER_TOKEN } = await import('./lib/storeLinks')
+
+    expect(template).toContain(
+      `<meta name="apple-itunes-app" content="app-id=6740193881, affiliate-data=pt=${APPLE_PROVIDER_TOKEN}&amp;ct=web-banner&amp;mt=8" />`,
+    )
+  })
+})
