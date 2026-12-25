@@ -24,6 +24,9 @@ import { stateEstimatedPayments, stateNextYearPayments } from './statePayments'
 //   Wisconsin       Form 1-ES instructions
 //   South Carolina  Form SC1040ES; S.C. Code 12-6-3910
 //   Massachusetts   Draft 2026 Form 1 instructions; M.G.L. c. 62B, s. 14
+//   Iowa            2026 IA 1040ES instructions and Form IA 2210
+//   Oklahoma        Form OW-8-ES
+//   Connecticut     2026 Form CT-1040ES
 
 const USUAL_DATES = ['2026-04-15', '2026-06-15', '2026-09-15', '2027-01-15']
 
@@ -67,6 +70,8 @@ describe('state estimated payments for 2026', () => {
     ['NJ', 'more than $400', 400, 400.01, 80.01],
     ['NY', 'at least $300', 299.99, 300, 67.5],
     ['MO', '$100 or more', 99.99, 100, 22.5],
+    ['CT', '$1,000 or more', 999.99, 1_000, 225],
+    ['IA', '$1,000 or more', 999.99, 1_000, 225],
   ] as const)('%s asks for them when the tax still owed is %s', (state, _words, notYet, enough, first) => {
     expect(plan(state, { tax: notYet })).toEqual({ required: false, payments: [] })
     expect(plan(state, { tax: enough }).required).toBe(true)
@@ -80,6 +85,32 @@ describe('state estimated payments for 2026', () => {
 
   test('are 80% of the year in New Jersey', () => {
     expect(amounts('NJ', { tax: 2_000 })).toEqual([400, 400, 400, 400])
+  })
+
+  test('are due at the end of the month in Iowa', () => {
+    expect(plan('IA', { tax: 2_400 }).payments).toEqual([
+      { due: '2026-04-30', amount: 540 },
+      { due: '2026-06-30', amount: 540 },
+      { due: '2026-09-30', amount: 540 },
+      { due: '2027-01-31', amount: 540 },
+    ])
+  })
+
+  test("take 110% of last year's tax in Iowa over $150,000 of income, and 100% in Connecticut and Oklahoma", () => {
+    const lastYear = { tax: 4_000, agi: 150_000.01 }
+    expect(amounts('IA', { tax: 9_000, lastYear })).toEqual([1100, 1100, 1100, 1100])
+    expect(amounts('CT', { tax: 9_000, lastYear })).toEqual([1000, 1000, 1000, 1000])
+    expect(amounts('OK', { tax: 9_000, lastYear })).toEqual([1000, 1000, 1000, 1000])
+  })
+
+  test('are 70% of the year in Oklahoma, asked for from $500 owed and $1,000 of tax', () => {
+    expect(amounts('OK', { tax: 3_000 })).toEqual([525, 525, 525, 525])
+    // 70% of 3,000 is 2,100; 1,000 is withheld
+    expect(amounts('OK', { tax: 3_000, withheld: 1_000 })).toEqual([275, 275, 275, 275])
+    expect(plan('OK', { tax: 3_000, withheld: 2_500.01 }).required).toBe(false)
+    // No interest is charged when the return shows less than $1,000 of tax
+    expect(plan('OK', { tax: 999.99 }).required).toBe(false)
+    expect(amounts('OK', { tax: 1_000 })).toEqual([175, 175, 175, 175])
   })
 
   test('are 80% of the year in Massachusetts, asked for over $400 owed', () => {
@@ -257,6 +288,15 @@ describe('the state payment plan for 2027, from 2026 figures', () => {
   test('takes off tax an employer will withhold from wages', () => {
     expect(nextAmounts('IL', { tax: 2_500, withheld: 500 })).toEqual([500, 500, 500, 500])
     expect(next('IL', { tax: 2_500, withheld: 1_500 }).required).toBe(false)
+  })
+
+  test('falls on the last day of the month in Iowa', () => {
+    expect(next('IA', { tax: 2_400 }).payments.map((p) => p.due)).toEqual(['2027-04-30', '2027-06-30', '2027-09-30', '2028-01-31'])
+  })
+
+  test('asks for nothing in Oklahoma under $1,000 of tax', () => {
+    expect(next('OK', { tax: 999.99 }).required).toBe(false)
+    expect(nextAmounts('OK', { tax: 1_000 })).toEqual([250, 250, 250, 250])
   })
 
   test('starts on May 3 in Virginia, because May 1 is a Saturday', () => {

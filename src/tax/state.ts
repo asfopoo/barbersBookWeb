@@ -105,6 +105,19 @@ import {
 //                   Schedule 4% Surtax: "Enter $1,107,750". Half of
 //                   self-employment tax is not deductible (M.G.L. c. 62,
 //                   s. 2(d)).
+//   Iowa            2026 IA 1040: "Multiply line 4 by 3.8%", line 4 being
+//                   federal taxable income; a $40 credit for each person
+//                   ("enter 2 if filing status 2 or 4"). The Department: "Iowa
+//                   will conform with the federal tax provisions related to
+//                   no tax on tips".
+//   Oklahoma        2026 Form 511 packet: standard deduction $6,350, $12,700
+//                   joint, $9,350 head of household; $1,000 an exemption.
+//                   HB 2764 of 2025: "0% tax on first $3,750.00", 2.5%, 3.5%,
+//                   "4.5% tax on the remainder", every step doubled for a
+//                   couple or a head of household. Nothing for tips.
+//   Connecticut     2026 Form CT-1040 TCS (Rev. 12/26), Tables A to E, all
+//                   keyed on Connecticut adjusted gross income. Nothing for
+//                   tips.
 //   South Carolina  Information Letter 26-20 on Act 110 of 2026: the return
 //                   starts from federal adjusted gross income; the South
 //                   Carolina Income Adjusted Deduction ($15,000, $30,000
@@ -121,20 +134,25 @@ import {
 // or credit for each, depending on the state), itemized deductions, age and
 // blindness amounts, anything that needs to know about the home (New
 // Jersey's property tax deduction, Indiana's renter's deduction,
-// Massachusetts's rent deduction), credits
+// Massachusetts's rent deduction, Connecticut's property tax credit), credits
 // (among them Pennsylvania's tax forgiveness, Ohio's joint filing credit, New
 // York's household credit, California's renter's credit, Virginia's credit
 // for low-income individuals and Kentucky's family size credit), and the
 // whole-dollar rounding of a return, tax tables included: California, New
-// York, New Jersey, Minnesota and Wisconsin read the tax from a table at lower
-// incomes, which can differ from the schedule by a few dollars. Two tables
+// York, New Jersey, Minnesota, Wisconsin, Oklahoma and Connecticut read the
+// tax from a table at lower incomes, which can differ from the schedule by a
+// few dollars. Two tables
 // are followed, because the state leaves no other way to the figure:
 // Wisconsin's standard deduction and Minnesota's marriage credit. Also left
 // out: South Carolina's flat 3% on active trade or business income, which a
-// filer may choose each year in place of the ordinary rates.
+// filer may choose each year in place of the ordinary rates; and Iowa's
+// alternate tax and its reduction for a single filer, which add the federal
+// standard deduction back and so cannot come out lower for anyone under 65
+// who takes it.
 // City, county, school district and other local income taxes are named, never
-// worked out. None of these states allows the federal business income
-// deduction; Missouri gives one of its own.
+// worked out. Iowa starts from federal taxable income, so the federal
+// business income deduction carries through there. No other state here
+// allows it; Missouri gives one of its own.
 
 type ByStatus = Record<FilingStatus, number>
 
@@ -149,6 +167,7 @@ type Figures = {
   reportedTips: number
   halfOfSelfEmploymentTax: number
   federalIncomeTax: number
+  federalTaxableIncome: number
 }
 
 type Worked = { taxableIncome: number; incomeTax: number }
@@ -196,6 +215,8 @@ export type OtherStateTax =
   | 'in-county-income-tax'
   | 'mo-city-earnings-tax'
   | 'ky-local-occupational-tax'
+  | 'ia-school-district-surtax'
+  | 'ia-emergency-medical-services-surtax'
 
 const people = (status: FilingStatus) => (status === 'joint' ? 2 : 1)
 
@@ -744,6 +765,109 @@ function massachusetts(f: Figures): Worked {
   return { taxableIncome, incomeTax }
 }
 
+// Connecticut Form CT-1040 TCS for 2026, the Tax Calculation Schedule. Each
+// table is keyed on Connecticut adjusted gross income, which for a barber is
+// the federal figure: nothing comes off for tips or for business income.
+type Steps = readonly [over: number, width: number, each: number, most: number]
+
+const CONNECTICUT = {
+  // Table A: the exemption, whole up to an income, then $1,000 less for each
+  // $1,000 of income, or part of it, above that.
+  exemption: { single: [15_000, 30_000], joint: [24_000, 48_000], head: [19_000, 38_000] },
+  exemptionStep: 1_000,
+  // Table B.
+  brackets: {
+    single: [[0, 0, 0.02], [10_000, 200, 0.045], [50_000, 2_000, 0.055], [100_000, 4_750, 0.06], [200_000, 10_750, 0.065], [250_000, 14_000, 0.069], [500_000, 31_250, 0.0699]],
+    joint: [[0, 0, 0.02], [20_000, 400, 0.045], [100_000, 4_000, 0.055], [200_000, 9_500, 0.06], [400_000, 21_500, 0.065], [500_000, 28_000, 0.069], [1_000_000, 62_500, 0.0699]],
+    head: [[0, 0, 0.02], [16_000, 320, 0.045], [80_000, 3_200, 0.055], [160_000, 7_600, 0.06], [320_000, 17_200, 0.065], [400_000, 22_400, 0.069], [800_000, 50_000, 0.0699]],
+  },
+  // Table C, the 2% rate taken back, and Table D, the recapture, in steps:
+  // income over, width of a step, amount a step, most steps. A part of a step
+  // counts as a whole one.
+  addBack: { single: [56_500, 5_000, 25, 10], joint: [100_500, 5_000, 50, 10], head: [78_500, 4_000, 40, 10] },
+  recapture: {
+    single: [[105_000, 5_000, 25, 10], [200_000, 5_000, 90, 30], [500_000, 5_000, 50, 9]],
+    joint: [[210_000, 10_000, 50, 10], [400_000, 10_000, 180, 30], [1_000_000, 10_000, 100, 9]],
+    head: [[168_000, 8_000, 40, 10], [320_000, 8_000, 140, 30], [800_000, 8_000, 80, 9]],
+  },
+  // Table E, the personal credit: income over, share of the tax taken off.
+  credit: {
+    single: [
+      [15_000, 0.75], [18_800, 0.7], [19_300, 0.65], [19_800, 0.6], [20_300, 0.55], [20_800, 0.5], [21_300, 0.45],
+      [21_800, 0.4], [22_300, 0.35], [25_000, 0.3], [25_500, 0.25], [26_000, 0.2], [26_500, 0.15], [31_300, 0.14],
+      [31_800, 0.13], [32_300, 0.12], [32_800, 0.11], [33_300, 0.1], [60_000, 0.09], [60_500, 0.08], [61_000, 0.07],
+      [61_500, 0.06], [62_000, 0.05], [62_500, 0.04], [63_000, 0.03], [63_500, 0.02], [64_000, 0.01], [64_500, 0],
+    ],
+    joint: [
+      [24_000, 0.75], [30_000, 0.7], [30_500, 0.65], [31_000, 0.6], [31_500, 0.55], [32_000, 0.5], [32_500, 0.45],
+      [33_000, 0.4], [33_500, 0.35], [40_000, 0.3], [40_500, 0.25], [41_000, 0.2], [41_500, 0.15], [50_000, 0.14],
+      [50_500, 0.13], [51_000, 0.12], [51_500, 0.11], [52_000, 0.1], [96_000, 0.09], [96_500, 0.08], [97_000, 0.07],
+      [97_500, 0.06], [98_000, 0.05], [98_500, 0.04], [99_000, 0.03], [99_500, 0.02], [100_000, 0.01], [100_500, 0],
+    ],
+    head: [
+      [19_000, 0.75], [24_000, 0.7], [24_500, 0.65], [25_000, 0.6], [25_500, 0.55], [26_000, 0.5], [26_500, 0.45],
+      [27_000, 0.4], [27_500, 0.35], [34_000, 0.3], [34_500, 0.25], [35_000, 0.2], [35_500, 0.15], [44_000, 0.14],
+      [44_500, 0.13], [45_000, 0.12], [45_500, 0.11], [46_000, 0.1], [74_000, 0.09], [74_500, 0.08], [75_000, 0.07],
+      [75_500, 0.06], [76_000, 0.05], [76_500, 0.04], [77_000, 0.03], [77_500, 0.02], [78_000, 0.01], [78_500, 0],
+    ],
+  },
+} satisfies {
+  exemption: Record<FilingStatus, readonly [whole: number, upTo: number]>
+  exemptionStep: number
+  brackets: Record<FilingStatus, readonly Bracket[]>
+  addBack: Record<FilingStatus, Steps>
+  recapture: Record<FilingStatus, readonly Steps[]>
+  credit: Record<FilingStatus, readonly (readonly [over: number, share: number])[]>
+}
+
+// How many steps an income is into a run: a part of a step counts whole.
+// Worked in cents, so an income exactly on a line stays on its side of it.
+const stepsOver = (income: number, over: number, width: number) => Math.max(0, Math.ceil((inCents(income) - over * 100) / (width * 100)))
+
+const inSteps = (income: number, [over, width, each, most]: Steps) => each * Math.min(most, stepsOver(income, over, width))
+
+function connecticut(f: Figures): Worked {
+  const rules = CONNECTICUT
+  const income = f.adjustedGrossIncome // line 1
+  const [whole, upTo] = rules.exemption[f.status]
+  const exemption = atLeastZero(whole - rules.exemptionStep * stepsOver(income, upTo, rules.exemptionStep)) // line 2
+  const taxableIncome = atLeastZero(income - exemption) // line 3
+  const tax =
+    fromSchedule(taxableIncome, rules.brackets[f.status]) + // line 4
+    inSteps(income, rules.addBack[f.status]) + // line 5
+    rules.recapture[f.status].reduce((sum, run) => sum + inSteps(income, run), 0) // line 6
+  let share = 0 // line 8
+  for (const [over, part] of rules.credit[f.status]) if (inCents(income) > inCents(over)) share = part
+  return { taxableIncome, incomeTax: tax * (1 - share) } // line 10
+}
+
+// Iowa Form IA 1040 for 2026: federal taxable income at one rate, less a
+// credit for each person, two of them on a joint return and for a head of
+// household. What the federal return took off for tips and for business
+// income stays off.
+const IOWA = { rate: 0.038, credit: { single: 40, joint: 80, head: 80 } }
+
+function iowa(f: Figures): Worked {
+  const taxableIncome = f.federalTaxableIncome // line 4
+  return { taxableIncome, incomeTax: atLeastZero(taxableIncome * IOWA.rate - IOWA.credit[f.status]) }
+}
+
+// Oklahoma Form 511 for 2026. A head of household uses the couple's steps.
+const OKLAHOMA = {
+  standardDeduction: { single: 6_350, joint: 12_700, head: 9_350 },
+  exemption: 1_000,
+  brackets: {
+    single: [[0, 0, 0], [3_750, 0, 0.025], [4_900, 28.75, 0.035], [7_200, 109.25, 0.045]],
+    joint: [[0, 0, 0], [7_500, 0, 0.025], [9_800, 57.5, 0.035], [14_400, 218.5, 0.045]],
+  },
+} satisfies { standardDeduction: ByStatus; exemption: number; brackets: Record<'single' | 'joint', readonly Bracket[]> }
+
+function oklahoma(f: Figures): Worked {
+  const rules = OKLAHOMA
+  const taxableIncome = atLeastZero(f.adjustedGrossIncome - rules.standardDeduction[f.status] - rules.exemption * people(f.status)) // line 13
+  return { taxableIncome, incomeTax: fromSchedule(taxableIncome, rules.brackets[f.status === 'single' ? 'single' : 'joint']) }
+}
+
 // South Carolina Form SC1040 for 2026, the first year under Act 110.
 const SOUTH_CAROLINA = {
   // The South Carolina Income Adjusted Deduction: the whole amount up to this
@@ -794,12 +918,16 @@ const STATE_RULES = {
       subtractsFederalTips: true,
     },
     CA: { ownWay: california },
+    CT: { ownWay: connecticut },
     FL: NO_INCOME_TAX,
     GA: {
       rate: 0.0499,
       standardDeduction: { single: 15_000, joint: 30_000, head: 15_000 },
       subtractsTipsUpTo: 1_750,
     },
+    // Many school districts add a surtax, and six counties one for emergency
+    // medical services, each a share of the state tax.
+    IA: { ownWay: iowa, notInThisEstimate: ['ia-school-district-surtax', 'ia-emergency-medical-services-surtax'] },
     IL: {
       rate: 0.0495,
       exemption: { each: 2_925, notAbove: { single: 250_000, joint: 500_000, head: 250_000 } },
@@ -852,6 +980,7 @@ const STATE_RULES = {
     // Most cities tax the profit, and about a third of school districts do.
     OH: { ownWay: ohio, notInThisEstimate: ['oh-city-income-tax', 'oh-school-district-income-tax'] },
     // A local earned income tax nearly everywhere; Philadelphia has its own.
+    OK: { ownWay: oklahoma },
     PA: { ownWay: pennsylvania, notInThisEstimate: ['pa-local-income-tax'] },
     SC: { ownWay: southCarolina },
     SD: NO_INCOME_TAX,
@@ -881,6 +1010,9 @@ export type StateInput = {
   halfOfSelfEmploymentTax: number
   // Federal income tax, without self-employment tax.
   federalIncomeTax: number
+  // Federal taxable income, after the standard deduction and the deductions
+  // for tips and for business income.
+  federalTaxableIncome: number
   // What the federal estimate started from: the profit, the wages on the
   // return (both spouses' when joint), the part of those wages that is the
   // spouse's, and the tips shown on a Form 1099.
@@ -902,6 +1034,7 @@ export function stateInputFrom(state: StateCode, input: FederalInput, federal: F
     federalTipsDeduction: federal.tipsDeduction,
     halfOfSelfEmploymentTax: federal.selfEmploymentTax / 2,
     federalIncomeTax: federal.incomeTax,
+    federalTaxableIncome: federal.taxableIncome,
     netProfit: input.netProfit,
     wages: atLeastZero(input.ownWages ?? 0) + spouseWages,
     spouseWages,
@@ -927,6 +1060,7 @@ export function estimateState(input: StateInput): StateEstimate {
     wages: atLeastZero(amount('wages', input.wages)),
     spouseWages: atLeastZero(amount('spouseWages', input.spouseWages)),
     federalIncomeTax: atLeastZero(amount('federalIncomeTax', input.federalIncomeTax)),
+    federalTaxableIncome: atLeastZero(amount('federalTaxableIncome', input.federalTaxableIncome)),
     reportedTips: atLeastZero(amount('reportedTips', input.reportedTips)),
     halfOfSelfEmploymentTax: atLeastZero(amount('halfOfSelfEmploymentTax', input.halfOfSelfEmploymentTax)),
   }

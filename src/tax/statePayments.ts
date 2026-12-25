@@ -36,6 +36,14 @@
 //   Wisconsin       Form 1-ES: "at least $500"; no 110% rule.
 //   Massachusetts   Draft 2026 Form 1 instructions: "more than $400".
 //                   M.G.L. c. 62B, s. 14: 80% of this year's tax.
+//   Iowa            2026 IA 1040ES: "$1,000 or more"; due at the end of the
+//                   month ("Installment 4 01/31/2027"); 110% of last year
+//                   over $150,000. Form IA 2210: 90% of this year.
+//   Oklahoma        Form OW-8-ES: "$500 or more"; "70% of your current year's
+//                   tax liability"; no interest "if the tax shown on the
+//                   return is less than $1,000".
+//   Connecticut     2026 Form CT-1040ES: $1,000 or more; 90% of this year or
+//                   100% of last year.
 //   South Carolina  Form SC1040ES: "$100 or more"; 110% of last year over
 //                   $150,000. S.C. Code 12-6-3910 follows the federal rules
 //                   with a small amount of one hundred dollars.
@@ -65,6 +73,8 @@ type PaymentRules = {
   lastYearMustHaveOwed?: boolean
   // Last year's tax does not count from this much income this year.
   thisYearOnlyFrom?: number
+  // No payments when the year's tax is under this.
+  onlyWithTaxFrom?: number
   // No payments unless income is over this, this year and last.
   onlyWithIncomeOver?: Record<FilingStatus, number>
   parts?: readonly Part[]
@@ -86,7 +96,18 @@ const A_YEAR_ON: Record<string, string> = {
   '2026-06-15': '2027-06-15',
   '2026-09-15': '2027-09-15',
   '2027-01-15': '2028-01-18',
+  '2026-04-30': '2027-04-30',
+  '2026-06-30': '2027-06-30',
+  '2026-09-30': '2027-09-30',
+  '2027-01-31': '2028-01-31',
 }
+
+const MONTH_ENDS: readonly Part[] = [
+  ['2026-04-30', 0.25],
+  ['2026-06-30', 0.25],
+  ['2026-09-30', 0.25],
+  ['2027-01-31', 0.25],
+]
 
 const OVER_150_000 = { over: 150_000, shareOfLastYear: 1.1 }
 
@@ -110,8 +131,10 @@ const PAYMENT_RULES: Record<2026, Record<StateCode, PaymentRules | null>> = {
         ['2027-01-15', 0.3],
       ],
     },
+    CT: { owed: { from: 1_000 }, shareOfThisYear: 0.9 },
     FL: null,
     GA: { owed: { over: 0 }, shareOfThisYear: 0.7 },
+    IA: { owed: { from: 1_000 }, shareOfThisYear: 0.9, higherIncome: OVER_150_000, parts: MONTH_ENDS },
     IL: { owed: { over: 1_000 }, shareOfThisYear: 0.9 },
     IN: { owed: { over: 1_000 }, shareOfThisYear: 0.9, higherIncome: OVER_150_000 },
     KY: { owed: { over: 500 }, shareOfThisYear: 0.9, higherIncome: OVER_150_000 },
@@ -126,6 +149,7 @@ const PAYMENT_RULES: Record<2026, Record<StateCode, PaymentRules | null>> = {
     NV: null,
     NY: { owed: { from: 300 }, shareOfThisYear: 0.9, higherIncome: OVER_150_000 },
     OH: { owed: { over: 500 }, shareOfThisYear: 0.9 },
+    OK: { owed: { from: 500 }, shareOfThisYear: 0.7, onlyWithTaxFrom: 1_000 },
     PA: { owed: { from: 430 }, shareOfThisYear: 0.9 },
     SC: { owed: { from: 100 }, shareOfThisYear: 0.9, higherIncome: OVER_150_000 },
     SD: null,
@@ -171,6 +195,7 @@ export function stateEstimatedPayments(input: StatePaymentsInput): QuarterlyPlan
   if (rules === null) return none
 
   if (!enoughOwed(rules, input.filingStatus, stateTax - withheld)) return none
+  if (rules.onlyWithTaxFrom !== undefined && inCents(stateTax) < inCents(rules.onlyWithTaxFrom)) return none
 
   if (rules.onlyWithIncomeOver) {
     const line = rules.onlyWithIncomeOver[input.filingStatus]
@@ -236,6 +261,7 @@ export function stateNextYearPayments(input: StateNextYearInput): NextYearPlan {
   const none: NextYearPlan = { required: false, payments: [], coversARise: false }
   if (rules === null) return none
   if (!enoughOwed(rules, input.filingStatus, stateTax - withheld)) return none
+  if (rules.onlyWithTaxFrom !== undefined && inCents(stateTax) < inCents(rules.onlyWithTaxFrom)) return none
   if (rules.onlyWithIncomeOver && income <= rules.onlyWithIncomeOver[input.filingStatus]) return none
 
   const coversARise = !(rules.thisYearOnlyFrom !== undefined && income >= rules.thisYearOnlyFrom)

@@ -36,6 +36,11 @@ import { COVERED_STATES, estimateState, stateInputFrom, type StateCode } from '.
 //   Massachusetts   Draft 2026 Form 1 instructions, as of December 3, 2026
 //                   (exemptions, the $2,000 deduction, No Tax Status, the
 //                   Limited Income Credit); draft 2026 Schedule 4% Surtax
+//   Iowa            2026 IA 1040 and its expanded instructions (3.8% of
+//                   federal taxable income, a $40 credit for each person)
+//   Oklahoma        2026 Form 511 packet (standard deduction, $1,000
+//                   exemptions); HB 2764 of 2025 (the 2026 rates)
+//   Connecticut     2026 Form CT-1040 TCS, Tables A to E
 //   South Carolina  Information Letter 26-20 (the deduction that shrinks with
 //                   income, the two rates); S.C. Code 12-6-3330 (two wage
 //                   earner credit)
@@ -61,6 +66,7 @@ const state = (code: StateCode, filingStatus: 'single' | 'joint' | 'head', agi: 
     reportedTips: tips,
     halfOfSelfEmploymentTax: 0,
     federalIncomeTax: 0,
+    federalTaxableIncome: 0,
   })
 
 // For the states that look behind federal adjusted gross income. spouseWages
@@ -74,6 +80,8 @@ type Person = {
   tips?: number
   tipsDeduction?: number
   federalTax?: number
+  // Federal taxable income, for the states that start from it.
+  taxable?: number
 }
 const person = (code: StateCode, filingStatus: 'single' | 'joint' | 'head', p: Person) =>
   estimateState({
@@ -88,6 +96,7 @@ const person = (code: StateCode, filingStatus: 'single' | 'joint' | 'head', p: P
     reportedTips: p.tips ?? 0,
     halfOfSelfEmploymentTax: p.halfSe ?? 0,
     federalIncomeTax: p.federalTax ?? 0,
+    federalTaxableIncome: p.taxable ?? 0,
   })
 
 // $60,000 of profit, single: half of self-employment tax is 4,238.86.
@@ -1019,6 +1028,123 @@ describe('Massachusetts, 2026', () => {
   })
 })
 
+describe('Iowa, 2026', () => {
+  test('is 3.8% of federal taxable income, less a $40 credit', () => {
+    // 55,761.14 - 16,100 - 7,932.23 of business income deduction = 31,728.91
+    const r = person('IA', 'single', { ...PROFIT_60K, taxable: 31_728.91 })
+
+    expect(cents(r.taxableIncome)).toBe(31_728.91)
+    // 1,205.70 - 40
+    expect(cents(r.incomeTax)).toBe(1165.7)
+  })
+
+  test('gives a couple and a head of household two credits', () => {
+    // 111,522.27 - 32,200 - 15,864.45 = 63,457.82; 2,411.40 - 80
+    expect(cents(person('IA', 'joint', { agi: 111_522.27, profit: 120_000, halfSe: 8_477.73, taxable: 63_457.82 }).incomeTax)).toBe(2331.4)
+    // 55,761.14 - 24,150 - 6,322.23 = 25,288.91; 960.98 - 80
+    expect(cents(person('IA', 'head', { ...PROFIT_60K, taxable: 25_288.91 }).incomeTax)).toBe(880.98)
+  })
+
+  test('follows the federal return on tips: what it took off stays off', () => {
+    // Nothing is added back, so a smaller federal taxable income is a smaller Iowa one
+    expect(cents(person('IA', 'single', { ...PROFIT_60K, tips: 12_000, tipsDeduction: 12_000, taxable: 20_000 }).incomeTax)).toBe(720)
+  })
+
+  test('never goes below zero', () => {
+    // 3.8% of 500 is 19, less than the credit
+    expect(person('IA', 'single', { agi: 16_600, profit: 18_000, halfSe: 1_271.66, taxable: 500 }).incomeTax).toBe(0)
+  })
+})
+
+describe('Oklahoma, 2026', () => {
+  test('takes off a $6,350 deduction and a $1,000 exemption, then nothing, 2.5%, 3.5% and 4.5%', () => {
+    // 55,761.14 - 7,350 = 48,411.14; 109.25 + 4.5% x 41,211.14
+    const r = person('OK', 'single', PROFIT_60K)
+
+    expect(cents(r.taxableIncome)).toBe(48_411.14)
+    expect(cents(r.incomeTax)).toBe(1963.75)
+  })
+
+  test('doubles every step for a couple, with $12,700 and two exemptions', () => {
+    // 111,522.27 - 14,700 = 96,822.27; 218.50 + 4.5% x 82,422.27
+    expect(cents(person('OK', 'joint', { agi: 111_522.27, profit: 120_000, halfSe: 8_477.73 }).incomeTax)).toBe(3927.5)
+  })
+
+  test("gives a head of household the couple's steps with $9,350 and one exemption", () => {
+    // 55,761.14 - 10,350 = 45,411.14; 218.50 + 4.5% x 31,011.14
+    expect(cents(person('OK', 'head', PROFIT_60K).incomeTax)).toBe(1614)
+  })
+
+  test('charges nothing on the first $3,750 of taxable income, $7,500 for a couple', () => {
+    expect(person('OK', 'single', { agi: 11_100 }).incomeTax).toBe(0)
+    expect(person('OK', 'joint', { agi: 22_200 }).incomeTax).toBe(0)
+  })
+
+  test('works the lower steps', () => {
+    // Taxable 4,000: 2.5% of 250
+    expect(cents(person('OK', 'single', { agi: 11_350 }).incomeTax)).toBe(6.25)
+    // Taxable 6,000: 28.75 + 3.5% of 1,100
+    expect(cents(person('OK', 'single', { agi: 13_350 }).incomeTax)).toBe(67.25)
+    // A couple, taxable 9,000: 2.5% of 1,500
+    expect(cents(person('OK', 'joint', { agi: 23_700 }).incomeTax)).toBe(37.5)
+  })
+
+  test('taxes tips in full', () => {
+    expect(cents(person('OK', 'single', { ...PROFIT_60K, tips: 12_000, tipsDeduction: 12_000 }).incomeTax)).toBe(1963.75)
+  })
+})
+
+describe('Connecticut, 2026', () => {
+  test('works the schedule and takes a tenth off as the personal credit', () => {
+    // No exemption above 44,000. 2,000 + 5.5% x 5,761.14 = 2,316.86, less 10%
+    const r = person('CT', 'single', PROFIT_60K)
+
+    expect(cents(r.taxableIncome)).toBe(55_761.14)
+    expect(cents(r.incomeTax)).toBe(2085.18)
+  })
+
+  test('adds back part of the 2% rate as income rises', () => {
+    // A couple at 111,522.27: 4,000 + 5.5% x 11,522.27 = 4,633.72, plus the third step of 50
+    expect(cents(person('CT', 'joint', { agi: 111_522.27, profit: 120_000, halfSe: 8_477.73 }).incomeTax)).toBe(4783.72)
+    // Single: nothing at 56,500, the first 25 just above it. 2,357.50 less 10%; 2,382.50 less 10%
+    expect(cents(person('CT', 'single', { agi: 56_500 }).incomeTax)).toBe(2121.75)
+    expect(cents(person('CT', 'single', { agi: 56_500.01 }).incomeTax)).toBe(2144.25)
+  })
+
+  test('shrinks the exemption by $1,000 for each $1,000 of income, or part of it, over the line', () => {
+    // Head of household at 55,761.14: 18 steps over 38,000 leave 1,000 of 19,000.
+    // 320 + 4.5% x 38,761.14 = 2,064.25, less 10%
+    const head = person('CT', 'head', PROFIT_60K)
+    expect(cents(head.taxableIncome)).toBe(54_761.14)
+    expect(cents(head.incomeTax)).toBe(1857.83)
+    // Single at 30,001: 14,000 left. 200 + 4.5% x 6,001 = 470.05, less 15%
+    expect(cents(person('CT', 'single', { agi: 30_001 }).incomeTax)).toBe(399.54)
+    // Single at 31,000: still 14,000. 200 + 4.5% x 7,000 = 515, less 15%
+    expect(cents(person('CT', 'single', { agi: 31_000 }).incomeTax)).toBe(437.75)
+  })
+
+  test('charges nothing up to $15,000 of income, and little just above it', () => {
+    expect(person('CT', 'single', { agi: 15_000 }).incomeTax).toBe(0)
+    expect(person('CT', 'joint', { agi: 24_000 }).incomeTax).toBe(0)
+    expect(person('CT', 'head', { agi: 19_000 }).incomeTax).toBe(0)
+    // Single at 20,000: 2% of 5,000 is 100, less 60%
+    expect(cents(person('CT', 'single', { agi: 20_000 }).incomeTax)).toBe(40)
+  })
+
+  test('takes back the lower rates from higher incomes', () => {
+    // Single at 150,000: 4,750 + 6% x 50,000 = 7,750; add-back 250; nine steps of 25 over 105,000
+    expect(cents(person('CT', 'single', { agi: 150_000 }).incomeTax)).toBe(8225)
+    // Single at 600,000: 31,250 + 6.99% x 100,000 = 38,240; 250; 250 + 2,700 + 450
+    expect(cents(person('CT', 'single', { agi: 600_000 }).incomeTax)).toBe(41_890)
+    // A couple at 250,000: 9,500 + 6% x 50,000 = 12,500; 500; four steps of 50 over 210,000
+    expect(cents(person('CT', 'joint', { agi: 250_000 }).incomeTax)).toBe(13_200)
+  })
+
+  test('taxes tips in full', () => {
+    expect(cents(person('CT', 'single', { ...PROFIT_60K, tips: 12_000, tipsDeduction: 12_000 }).incomeTax)).toBe(2085.18)
+  })
+})
+
 describe('local income taxes', () => {
   test('are named where a city, school district or municipality charges one, and never worked out', () => {
     expect(person('MI', 'single', PROFIT_60K).notInThisEstimate).toEqual(['mi-city-income-tax'])
@@ -1033,7 +1159,8 @@ describe('local income taxes', () => {
     expect(person('IN', 'single', PROFIT_60K).notInThisEstimate).toEqual(['in-county-income-tax'])
     expect(person('MO', 'single', PROFIT_60K).notInThisEstimate).toEqual(['mo-city-earnings-tax'])
     expect(person('KY', 'single', PROFIT_60K).notInThisEstimate).toEqual(['ky-local-occupational-tax'])
-    for (const code of ['CA', 'GA', 'LA', 'MA', 'MN', 'NJ', 'SC', 'VA', 'WI'] as const) {
+    expect(person('IA', 'single', PROFIT_60K).notInThisEstimate).toEqual(['ia-school-district-surtax', 'ia-emergency-medical-services-surtax'])
+    for (const code of ['CA', 'CT', 'GA', 'LA', 'MA', 'MN', 'NJ', 'OK', 'SC', 'VA', 'WI'] as const) {
       expect(person(code, 'single', PROFIT_60K).notInThisEstimate, code).toEqual([])
     }
   })
@@ -1134,7 +1261,7 @@ describe('a state whose rules are not checked yet', () => {
 
   test('is not in the list of covered states until it has been', () => {
     expect([...COVERED_STATES].sort()).toEqual(
-      ['AK', 'AZ', 'CA', 'FL', 'GA', 'IL', 'IN', 'KY', 'LA', 'MA', 'MI', 'MN', 'MO', 'NC', 'NH', 'NJ', 'NV', 'NY', 'OH', 'PA', 'SC', 'SD', 'TN', 'TX', 'VA', 'WA', 'WI', 'WY'],
+      ['AK', 'AZ', 'CA', 'CT', 'FL', 'GA', 'IA', 'IL', 'IN', 'KY', 'LA', 'MA', 'MI', 'MN', 'MO', 'NC', 'NH', 'NJ', 'NV', 'NY', 'OH', 'OK', 'PA', 'SC', 'SD', 'TN', 'TX', 'VA', 'WA', 'WI', 'WY'],
     )
   })
 })
