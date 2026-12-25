@@ -15,6 +15,7 @@ import Referral from './pages/Referral'
 import AffiliateStats from './pages/AffiliateStats'
 import NotFound from './pages/NotFound'
 import { CLIENT_ROUTE_PATHS as PATHS } from './routes'
+import { pageSeen } from './lib/analytics'
 
 // The admin console is fetched only when an /admin address is opened, so the
 // public pages do not carry it.
@@ -31,9 +32,20 @@ function useScrollTopOnNavigate() {
   }, [pathname, type])
 }
 
+// The analytics library counts pages itself once it has arrived. Until then
+// this notes each page, so one the visitor leaves early is still counted.
+function usePageSeen() {
+  const { pathname } = useLocation()
+
+  useEffect(() => {
+    pageSeen()
+  }, [pathname])
+}
+
 function App() {
   useRouteMeta()
   useScrollTopOnNavigate()
+  usePageSeen()
 
   return (
     <div className="min-h-screen bg-gray-950">

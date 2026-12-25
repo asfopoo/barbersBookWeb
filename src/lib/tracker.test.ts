@@ -87,3 +87,83 @@ test('when the library cannot be loaded, waiting events are dropped and later on
   expect(lib.captured).toEqual([])
   expect(lib.loads()).toBe(1)
 })
+
+// The library can arrive after the visitor has moved on to another page.
+function browserAt(path: string) {
+  const browser = { path }
+  const where = () => ({ $current_url: `https://site.test${browser.path}`, $pathname: browser.path })
+  return { browser, where }
+}
+
+test('an event tracked before the library arrives keeps the page it happened on', async () => {
+  const lib = fakeLibrary()
+  const { browser, where } = browserAt('/')
+  const tracker = createTracker(lib.load, () => 1000, where)
+
+  tracker.track('marketing_store_clicked', { store: 'android' })
+  browser.path = '/premium-protect'
+  lib.arrive()
+  await tracker.start()
+
+  expect(lib.captured).toEqual([
+    {
+      event: 'marketing_store_clicked',
+      props: { $current_url: 'https://site.test/', $pathname: '/', store: 'android' },
+      at: new Date(1000),
+    },
+  ])
+})
+
+test('a page left before the library arrives is still counted, and the page it arrives on is left to the library', async () => {
+  const lib = fakeLibrary()
+  const { browser, where } = browserAt('/')
+  let now = 1000
+  const tracker = createTracker(lib.load, () => now, where)
+
+  tracker.page()
+  now = 2000
+  browser.path = '/premium-protect'
+  tracker.page()
+  const started = tracker.start()
+  lib.arrive()
+  await started
+
+  expect(lib.captured).toEqual([
+    { event: '$pageview', props: { $current_url: 'https://site.test/', $pathname: '/' }, at: new Date(1000) },
+  ])
+})
+
+test('a visitor who stays on the page they landed on is counted once, by the library', async () => {
+  const lib = fakeLibrary()
+  const tracker = createTracker(lib.load, () => 1000, browserAt('/').where)
+
+  tracker.page()
+  const started = tracker.start()
+  lib.arrive()
+  await started
+
+  expect(lib.captured).toEqual([])
+})
+
+test('once the library has arrived, page views are its own job', async () => {
+  const lib = fakeLibrary()
+  const { browser, where } = browserAt('/')
+  const tracker = createTracker(lib.load, () => 1000, where)
+  const started = tracker.start()
+  lib.arrive()
+  await started
+
+  browser.path = '/faq'
+  tracker.page()
+
+  expect(lib.captured).toEqual([])
+})
+
+test('noting a page does not fetch the library by itself', () => {
+  const lib = fakeLibrary()
+  const tracker = createTracker(lib.load, () => 1000, browserAt('/').where)
+
+  tracker.page()
+
+  expect(lib.loads()).toBe(0)
+})

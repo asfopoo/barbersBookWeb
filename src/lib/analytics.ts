@@ -18,7 +18,12 @@ const isPrivateRoute = (): boolean => {
 // The library is about a fifth of the page's script, and nothing on the page
 // needs it to draw. It is fetched on its own once the page is on screen;
 // events from before it arrives wait in the tracker.
-const tracker = createTracker(async () => {
+const tracker = createTracker(load, Date.now, () => ({
+  $current_url: window.location.href,
+  $pathname: window.location.pathname,
+}));
+
+async function load() {
   const { default: posthog } = await import("posthog-js");
   posthog.init(KEY!, {
     api_host: HOST,
@@ -27,7 +32,7 @@ const tracker = createTracker(async () => {
     persistence: "localStorage+cookie",
   });
   return posthog;
-});
+}
 
 let enabled = false;
 
@@ -45,4 +50,11 @@ export function initAnalytics(): void {
 export function track(event: string, props?: Record<string, unknown>): void {
   if (!enabled) return;
   tracker.track(event, props);
+}
+
+// Called on every page the visitor opens, so a page they leave before the
+// library has arrived is still counted.
+export function pageSeen(): void {
+  if (!enabled) return;
+  tracker.page();
 }
