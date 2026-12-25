@@ -39,6 +39,7 @@ import { stateEstimatedPayments, stateNextYearPayments } from './statePayments'
 //   Vermont         2026 Form IN-114 and its instructions
 //   West Virginia   Form IT-140ES instructions; 2025 Form IT-210
 //   North Dakota    2026 Form ND-1ES
+//   Mississippi     2025 Form 80-100 instructions and Form 80-320
 
 const USUAL_DATES = ['2026-04-15', '2026-06-15', '2026-09-15', '2027-01-15']
 
@@ -146,6 +147,21 @@ describe('state estimated payments for 2026', () => {
   test("asks for nothing in North Dakota when last year's tax was under $1,000", () => {
     expect(plan('ND', { tax: 3_000, lastYear: { tax: 999.99, agi: 60_000 } }).required).toBe(false)
     expect(amounts('ND', { tax: 3_000, lastYear: { tax: 1_000, agi: 60_000 } })).toEqual([250, 250, 250, 250])
+  })
+
+  test("are 80% of the year in Mississippi, asked for when the year's tax is over $200", () => {
+    expect(plan('MS', { tax: 200 }).required).toBe(false)
+    expect(amounts('MS', { tax: 200.01 })).toEqual([40.01, 40.01, 40.01, 40.01])
+    expect(plan('MS', { tax: 2_000 }).payments).toEqual(USUAL_DATES.map((due) => ({ due, amount: 400 })))
+    // The line is on the year's tax, not on what is left after withholding
+    expect(amounts('MS', { tax: 250, withheld: 100 })).toEqual([25, 25, 25, 25])
+    // Nothing once 80% is withheld
+    expect(plan('MS', { tax: 2_000, withheld: 1_600 }).required).toBe(false)
+  })
+
+  test("take last year's tax in Mississippi when it is less, unless last year had none", () => {
+    expect(amounts('MS', { tax: 2_000, lastYear: { tax: 1_200, agi: 200_000 } })).toEqual([300, 300, 300, 300])
+    expect(amounts('MS', { tax: 2_000, lastYear: { tax: 0, agi: 20_000 } })).toEqual([400, 400, 400, 400])
   })
 
   test('are 80% of the year in New Jersey', () => {
@@ -398,6 +414,12 @@ describe('the state payment plan for 2027, from 2026 figures', () => {
 
   test('is four equal parts in Montana, on the four dates its 2027 publication gives', () => {
     expect(next('MT', { tax: 2_400 }).payments).toEqual(DATES_2027.map((due) => ({ due, amount: 600 })))
+  })
+
+  test("asks for nothing in Mississippi when this year's tax is $200 or less", () => {
+    expect(next('MS', { tax: 200 }).required).toBe(false)
+    expect(next('MS', { tax: 200.01 }).payments).toEqual(DATES_2027.map((due) => ({ due, amount: 50.01 })))
+    expect(nextAmounts('MS', { tax: 2_400 })).toEqual([600, 600, 600, 600])
   })
 
   test('asks for nothing in Oklahoma under $1,000 of tax', () => {

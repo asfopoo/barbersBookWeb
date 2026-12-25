@@ -212,6 +212,18 @@ import {
 //                   whole number", for "0.8000" down to "0.2000". Regulation
 //                   280-RICR-20-55-17: decoupled from the federal tips
 //                   deduction. The 2026 return is posted as a draft.
+//   Mississippi     Pub. 89-700, Withholding Income Tax Tables (Rev. 07/25),
+//                   "Taxable Income (Tax Year 2026)": "First $10,000 0%",
+//                   "Remaining balance (excess of $10,000) 4.0%"; standard
+//                   deduction "$2,300", "$4,600" married, "$3,400" head of
+//                   family; exemption "$6,000", "$12,000" and, for a head of
+//                   family, "($8,000 + $1,500)". The 2025 Form 80-100
+//                   instructions: line 61, "fifty percent (50%) of the
+//                   federal self-employment taxes"; a couple who both have
+//                   income use two columns, and "the exemptions and
+//                   deductions may be divided in any manner you choose". The
+//                   Department: tips "are considered taxable income". The
+//                   2026 return is not posted yet.
 //   South Carolina  Information Letter 26-20 on Act 110 of 2026: the return
 //                   starts from federal adjusted gross income; the South
 //                   Carolina Income Adjusted Deduction ($15,000, $30,000
@@ -1142,6 +1154,37 @@ function westVirginia(f: Figures): Worked {
   return { taxableIncome, incomeTax: fromSchedule(taxableIncome, rules.brackets) }
 }
 
+// Mississippi Form 80-105. The state builds income its own way, and for a
+// barber it comes to the federal figure: profit and wages less half of
+// self-employment tax (line 61). Tips are taxed in full and nothing comes off
+// for business income. The first $10,000 of taxable income is untaxed. A
+// couple who both have income file a combined return: a column each, with an
+// untaxed $10,000 each, and the deduction and the exemption divided between
+// the columns any way they choose. With one income, or a loss in one column,
+// there is one column. A head of family's exemption is $8,000 here: the
+// $1,500 for the dependent the status needs is left out with the other
+// amounts for dependents.
+const MISSISSIPPI = {
+  standardDeduction: { single: 2_300, joint: 4_600, head: 3_400 },
+  exemption: { single: 6_000, joint: 12_000, head: 8_000 },
+  untaxed: 10_000,
+  rate: 0.04,
+} satisfies { standardDeduction: ByStatus; exemption: ByStatus; untaxed: number; rate: number }
+
+function mississippi(f: Figures): Worked {
+  const { standardDeduction, exemption, untaxed, rate } = MISSISSIPPI
+  const allowed = standardDeduction[f.status] + exemption[f.status]
+  const taxableIncome = atLeastZero(f.adjustedGrossIncome - allowed) // line 16
+  let taxed = atLeastZero(taxableIncome - untaxed)
+  const yours = f.adjustedGrossIncome - f.spouseWages
+  if (f.status === 'joint' && f.spouseWages > 0 && yours > 0) {
+    // The best division: what is over both untaxed amounts, or over one of
+    // them when the other spouse's income does not fill theirs.
+    taxed = Math.max(0, taxableIncome - 2 * untaxed, yours - allowed - untaxed, f.spouseWages - allowed - untaxed)
+  }
+  return { taxableIncome, incomeTax: taxed * rate }
+}
+
 // Montana Form 2: federal adjusted gross income less the federal standard
 // deduction and the federal Schedule 1-A deductions, which here is the one
 // for tips. The federal deduction for business income is never taken off.
@@ -1325,8 +1368,8 @@ const STATE_RULES = {
       standardDeduction: { single: 12_875, joint: 25_750, head: 25_750 },
     },
     MA: { ownWay: massachusetts },
-    // 24 cities charge an income tax of their own, Detroit the highest.
     ME: { ownWay: maine },
+    // 24 cities charge an income tax of their own, Detroit the highest.
     MI: {
       rate: 0.0425,
       exemption: { each: 5_900 },
@@ -1337,6 +1380,7 @@ const STATE_RULES = {
     MN: { ownWay: minnesota },
     // Kansas City and St. Louis charge an earnings tax.
     MO: { ownWay: missouri, notInThisEstimate: ['mo-city-earnings-tax'] },
+    MS: { ownWay: mississippi },
     MT: { ownWay: montana },
     NC: {
       rate: 0.0399,
@@ -1373,8 +1417,8 @@ const STATE_RULES = {
     TN: { rate: 0, notInThisEstimate: ['tn-business-tax'] },
     TX: NO_INCOME_TAX,
     VA: { ownWay: virginia },
-    // Business and occupation tax on gross receipts.
     VT: { ownWay: vermont },
+    // Business and occupation tax on gross receipts.
     WA: { rate: 0, notInThisEstimate: ['wa-business-and-occupation-tax'] },
     WI: { ownWay: wisconsin },
     // Charleston, Huntington and some other cities charge a weekly fee on people who work there.

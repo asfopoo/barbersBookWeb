@@ -41,6 +41,9 @@ import { COVERED_STATES, estimateState, stateInputFrom, type StateCode } from '.
 //   Oklahoma        2026 Form 511 packet (standard deduction, $1,000
 //                   exemptions); HB 2764 of 2025 (the 2026 rates)
 //   Connecticut     2026 Form CT-1040 TCS, Tables A to E
+//   Mississippi     Pub. 89-700 (the 2026 rate, deductions and exemptions);
+//                   the 2025 Form 80-100 instructions (line 61, the two
+//                   columns of a couple who both have income)
 //   South Carolina  Information Letter 26-20 (the deduction that shrinks with
 //                   income, the two rates); S.C. Code 12-6-3330 (two wage
 //                   earner credit)
@@ -1511,6 +1514,63 @@ describe('West Virginia, 2026', () => {
   })
 })
 
+describe('Mississippi, 2026', () => {
+  test('takes off a $2,300 deduction and a $6,000 exemption, then is 4% of what is over $10,000', () => {
+    // 55,761.14 - 2,300 - 6,000 = 47,461.14; 4% x 37,461.14
+    const r = person('MS', 'single', PROFIT_60K)
+
+    expect(cents(r.taxableIncome)).toBe(47_461.14)
+    expect(cents(r.incomeTax)).toBe(1498.45)
+  })
+
+  test('gives a couple $4,600 and $12,000, a head of family $3,400 and $8,000', () => {
+    // 111,522.27 - 4,600 - 12,000 = 94,922.27; 4% x 84,922.27
+    expect(cents(person('MS', 'joint', { agi: 111_522.27, profit: 120_000, halfSe: 8_477.73 }).incomeTax)).toBe(3396.89)
+    // 55,761.14 - 3,400 - 8,000 = 44,361.14; 4% x 34,361.14
+    expect(cents(person('MS', 'head', PROFIT_60K).incomeTax)).toBe(1374.45)
+  })
+
+  test('taxes nothing on the first $10,000 of taxable income', () => {
+    expect(state('MS', 'single', 18_300).incomeTax).toBe(0)
+    // 10,100 of taxable income
+    expect(cents(state('MS', 'single', 18_400).incomeTax)).toBe(4)
+    expect(state('MS', 'joint', 26_600).incomeTax).toBe(0)
+    expect(cents(state('MS', 'joint', 27_600).incomeTax)).toBe(40)
+  })
+
+  describe('when both spouses have income (a combined return)', () => {
+    test('leaves the first $10,000 of each untaxed', () => {
+      // 55,761.14 and 40,000, less 16,600 between them and 10,000 each: 4% x 59,161.14
+      const r = person('MS', 'joint', { agi: 95_761.14, profit: 60_000, halfSe: 4_238.86, wages: 40_000, spouseWages: 40_000 })
+
+      expect(cents(r.taxableIncome)).toBe(79_161.14)
+      expect(cents(r.incomeTax)).toBe(2366.45)
+    })
+
+    test('puts the deduction and the exemption where they do the most', () => {
+      // The spouse's 6,000 sits inside their own untaxed 10,000, so all 16,600
+      // goes to the other: 55,761.14 - 16,600 - 10,000 = 29,161.14
+      expect(cents(person('MS', 'joint', { agi: 61_761.14, profit: 60_000, halfSe: 4_238.86, wages: 6_000, spouseWages: 6_000 }).incomeTax)).toBe(1166.45)
+      // The same the other way round: 8,000 of wages here, 60,000 of the spouse's
+      expect(cents(person('MS', 'joint', { agi: 68_000, wages: 68_000, spouseWages: 60_000 }).incomeTax)).toBe(1336)
+    })
+
+    test('is one column when only one spouse has income, or when one has a loss', () => {
+      // 50,000 - 16,600 - 10,000 = 23,400
+      expect(cents(person('MS', 'joint', { agi: 50_000, wages: 50_000, spouseWages: 50_000 }).incomeTax)).toBe(936)
+      // A loss of 5,000 against 50,000 of the spouse's wages: 45,000 - 16,600 - 10,000 = 18,400
+      expect(cents(person('MS', 'joint', { agi: 45_000, profit: -5_000, wages: 50_000, spouseWages: 50_000 }).incomeTax)).toBe(736)
+    })
+  })
+
+  test('taxes tips in full and names no local tax', () => {
+    const r = person('MS', 'single', { ...PROFIT_60K, tips: 12_000, tipsDeduction: 12_000 })
+
+    expect(cents(r.incomeTax)).toBe(1498.45)
+    expect(r.notInThisEstimate).toEqual([])
+  })
+})
+
 describe('Montana, 2026', () => {
   test('is 4.7% of federal adjusted gross income less the federal standard deduction', () => {
     // 55,761.14 - 16,100 = 39,661.14
@@ -1779,7 +1839,7 @@ describe('a state whose rules are not checked yet', () => {
 
   test('is not in the list of covered states until it has been', () => {
     expect([...COVERED_STATES].sort()).toEqual(
-      ['AK', 'AZ', 'CA', 'CO', 'CT', 'DE', 'FL', 'GA', 'HI', 'IA', 'IL', 'IN', 'KS', 'KY', 'LA', 'MA', 'ME', 'MI', 'MN', 'MO', 'MT', 'NC', 'ND', 'NE', 'NH', 'NJ', 'NM', 'NV', 'NY', 'OH', 'OK', 'PA', 'RI', 'SC', 'SD', 'TN', 'TX', 'VA', 'VT', 'WA', 'WI', 'WV', 'WY'],
+      ['AK', 'AZ', 'CA', 'CO', 'CT', 'DE', 'FL', 'GA', 'HI', 'IA', 'IL', 'IN', 'KS', 'KY', 'LA', 'MA', 'ME', 'MI', 'MN', 'MO', 'MS', 'MT', 'NC', 'ND', 'NE', 'NH', 'NJ', 'NM', 'NV', 'NY', 'OH', 'OK', 'PA', 'RI', 'SC', 'SD', 'TN', 'TX', 'VA', 'VT', 'WA', 'WI', 'WV', 'WY'],
     )
   })
 })

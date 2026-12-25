@@ -83,6 +83,11 @@
 //   Rhode Island    2026 Form RI-1040ES: "$250 or more"; an installment is
 //                   short when under "80%" of it is paid. 2025 Form RI-2210:
 //                   or last year's tax, if less.
+//   Mississippi     2025 Form 80-100 instructions (the newest): payments
+//                   when under "80 percent (80%)" of the tax is withheld
+//                   "and if your annual tax liability exceeds $200.00". 2025
+//                   Form 80-320: "the lesser of" 80% of this year and last
+//                   year's tax; "If line 3 is zero", 80% of this year.
 //   South Carolina  Form SC1040ES: "$100 or more"; 110% of last year over
 //                   $150,000. S.C. Code 12-6-3910 follows the federal rules
 //                   with a small amount of one hundred dollars.
@@ -114,6 +119,8 @@ type PaymentRules = {
   thisYearOnlyFrom?: number
   // No payments when the year's tax is under this.
   onlyWithTaxFrom?: number
+  // No payments unless the year's tax is over this.
+  onlyWithTaxOver?: number
   // No payments when the tax of the year before was under this.
   onlyWithLastYearTaxFrom?: number
   // No payments unless income is over this, this year and last.
@@ -207,6 +214,7 @@ const PAYMENT_RULES: Record<2026, Record<StateCode, PaymentRules | null>> = {
     MI: { owed: { over: 500 }, shareOfThisYear: 0.9, higherIncome: OVER_150_000 },
     MN: { owed: { from: 500 }, shareOfThisYear: 0.9, higherIncome: OVER_150_000 },
     MO: { owed: { from: 100 }, shareOfThisYear: 0.9, lastYearMustHaveOwed: true },
+    MS: { owed: { over: 0 }, shareOfThisYear: 0.8, onlyWithTaxOver: 200, lastYearMustHaveOwed: true },
     MT: { owed: { from: 500 }, shareOfThisYear: 0.9 },
     NC: { owed: { from: 1_000 }, shareOfThisYear: 0.9 },
     ND: { owed: { from: 1_000 }, shareOfThisYear: 0.9, onlyWithLastYearTaxFrom: 1_000 },
@@ -267,6 +275,7 @@ export function stateEstimatedPayments(input: StatePaymentsInput): QuarterlyPlan
 
   if (!enoughOwed(rules, input.filingStatus, stateTax - withheld)) return none
   if (rules.onlyWithTaxFrom !== undefined && inCents(stateTax) < inCents(rules.onlyWithTaxFrom)) return none
+  if (rules.onlyWithTaxOver !== undefined && inCents(stateTax) <= inCents(rules.onlyWithTaxOver)) return none
   if (rules.onlyWithLastYearTaxFrom !== undefined && lastYear && inCents(lastYear.stateTax) < inCents(rules.onlyWithLastYearTaxFrom)) {
     return none
   }
@@ -336,6 +345,7 @@ export function stateNextYearPayments(input: StateNextYearInput): NextYearPlan {
   if (rules === null) return none
   if (!enoughOwed(rules, input.filingStatus, stateTax - withheld)) return none
   if (rules.onlyWithTaxFrom !== undefined && inCents(stateTax) < inCents(rules.onlyWithTaxFrom)) return none
+  if (rules.onlyWithTaxOver !== undefined && inCents(stateTax) <= inCents(rules.onlyWithTaxOver)) return none
   // For next year, the year before is this one.
   if (rules.onlyWithLastYearTaxFrom !== undefined && inCents(stateTax) < inCents(rules.onlyWithLastYearTaxFrom)) return none
   if (rules.onlyWithIncomeOver && income <= rules.onlyWithIncomeOver[input.filingStatus]) return none

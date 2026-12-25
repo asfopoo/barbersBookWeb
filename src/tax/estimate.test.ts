@@ -70,6 +70,16 @@ describe('the whole estimate for a year', () => {
     expect(cents(of('WV').totalTax)).toBe(13_724.42)
   })
 
+  test('works Mississippi from profit less half of self-employment tax', () => {
+    // 4% x (55,761.14 - 2,300 - 6,000 - 10,000) = 1,498.45
+    const e = estimateTaxes({ year: 2026, state: 'MS', filingStatus: 'single', netProfit: 60_000 })
+    expect(cents(e.state.incomeTax)).toBe(1498.45)
+    expect(cents(e.totalTax)).toBe(13_535.64)
+    // A couple with 40,000 of the spouse's wages: each has an untaxed 10,000
+    const couple = estimateTaxes({ year: 2026, state: 'MS', filingStatus: 'joint', netProfit: 60_000, spouseWages: 40_000 })
+    expect(cents(couple.state.incomeTax)).toBe(2366.45)
+  })
+
   test('works Delaware and Maine from federal adjusted gross income', () => {
     const de = estimateTaxes({ year: 2026, state: 'DE', filingStatus: 'single', netProfit: 60_000 })
     expect(cents(de.state.incomeTax)).toBe(2417.87)
