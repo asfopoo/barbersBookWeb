@@ -143,6 +143,15 @@ import {
 //                   Worksheet: "enter the smaller of the amounts from line 2
 //                   or line 3", the Nebraska tax or the federal tax before
 //                   credits. Nothing for tips.
+//   New Mexico      Laws 2024, House Bill 252: the rates "for any taxable
+//                   year beginning on or after January 1, 2025", "$1,165.50
+//                   plus 4.7% of excess over $33,500" among them. 2025 Form
+//                   PIT-1 instructions: line 12, "the allowable federal
+//                   standard deduction"; the Low- and Middle-Income Tax
+//                   Exemption Worksheet ("Subtract line 5 from $2,500").
+//                   The Department on the federal tips deduction: "New
+//                   Mexico does not conform". The 2026 return is not posted
+//                   yet.
 //   South Carolina  Information Letter 26-20 on Act 110 of 2026: the return
 //                   starts from federal adjusted gross income; the South
 //                   Carolina Income Adjusted Deduction ($15,000, $30,000
@@ -942,6 +951,32 @@ function nebraska(f: Figures): Worked {
   return { taxableIncome, incomeTax: Math.min(tax, f.federalIncomeTax) } // line 35
 }
 
+// New Mexico Form PIT-1: federal adjusted gross income less the federal
+// standard deduction and, at lower incomes, an exemption for each person that
+// shrinks as income rises and is gone past `upTo`. A head of household uses
+// the couple's steps and the couple's exemption lines.
+const NEW_MEXICO = {
+  exemption: {
+    each: 2_500,
+    single: { upTo: 36_667, over: 20_000, rate: 0.15 },
+    joint: { upTo: 55_000, over: 30_000, rate: 0.1 },
+    head: { upTo: 55_000, over: 30_000, rate: 0.1 },
+  },
+  brackets: {
+    single: [[0, 0, 0.015], [5_500, 82.5, 0.032], [16_500, 434.5, 0.043], [33_500, 1_165.5, 0.047], [66_500, 2_716.5, 0.049], [210_000, 9_748, 0.059]],
+    joint: [[0, 0, 0.015], [8_000, 120, 0.032], [25_000, 664, 0.043], [50_000, 1_739, 0.047], [100_000, 4_089, 0.049], [315_000, 14_624, 0.059]],
+  },
+} satisfies Record<string, unknown> & { brackets: Record<'single' | 'joint', readonly Bracket[]> }
+
+function newMexico(f: Figures): Worked {
+  const rules = NEW_MEXICO
+  const income = f.adjustedGrossIncome // line 9
+  const { upTo, over, rate } = rules.exemption[f.status]
+  const each = inCents(income) <= inCents(upTo) ? atLeastZero(rules.exemption.each - rate * atLeastZero(income - over)) : 0
+  const taxableIncome = atLeastZero(income - f.federalStandardDeduction - each * people(f.status)) // line 17
+  return { taxableIncome, incomeTax: fromSchedule(taxableIncome, rules.brackets[f.status === 'single' ? 'single' : 'joint']) }
+}
+
 // Oklahoma Form 511 for 2026. A head of household uses the couple's steps.
 const OKLAHOMA = {
   standardDeduction: { single: 6_350, joint: 12_700, head: 9_350 },
@@ -1058,6 +1093,7 @@ const STATE_RULES = {
     // Business Profits Tax, once receipts pass the filing threshold.
     NH: { rate: 0, notInThisEstimate: ['nh-business-profits-tax'] },
     NJ: { ownWay: newJersey },
+    NM: { ownWay: newMexico },
     NV: NO_INCOME_TAX,
     // New York City and Yonkers tax their residents' income; the transit
     // district taxes self-employment earnings over $150,000; New York City

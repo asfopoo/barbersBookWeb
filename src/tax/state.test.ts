@@ -1213,6 +1213,57 @@ describe('Nebraska, 2026', () => {
   })
 })
 
+describe('New Mexico, 2026', () => {
+  test('takes off the federal standard deduction, then follows its six steps', () => {
+    // 55,761.14 - 16,100 = 39,661.14; 1,165.50 + 4.7% x 6,161.14
+    const r = person('NM', 'single', { ...PROFIT_60K, standard: 16_100 })
+
+    expect(cents(r.taxableIncome)).toBe(39_661.14)
+    expect(cents(r.incomeTax)).toBe(1455.07)
+  })
+
+  test("has wider steps for a couple, and a head of household uses the couple's", () => {
+    // 111,522.27 - 32,200 = 79,322.27; 1,739 + 4.7% x 29,322.27
+    expect(cents(person('NM', 'joint', { agi: 111_522.27, profit: 120_000, halfSe: 8_477.73, standard: 32_200 }).incomeTax)).toBe(3117.15)
+    // 55,761.14 - 24,150 = 31,611.14; 664 + 4.3% x 6,611.14
+    expect(cents(person('NM', 'head', { ...PROFIT_60K, standard: 24_150 }).incomeTax)).toBe(948.28)
+  })
+
+  test('takes off $2,500 more at lower incomes, less as income rises', () => {
+    // At 20,000 the whole 2,500: 20,000 - 16,100 - 2,500 = 1,400 at 1.5%
+    expect(cents(person('NM', 'single', { agi: 20_000, wages: 20_000, standard: 16_100 }).incomeTax)).toBe(21)
+    // At 30,000: 2,500 - 15% x 10,000 = 1,000; 12,900 taxable; 82.50 + 3.2% x 7,400
+    expect(cents(person('NM', 'single', { agi: 30_000, wages: 30_000, standard: 16_100 }).incomeTax)).toBe(319.3)
+    // At 36,000: 2,500 - 15% x 16,000 = 100; 19,800 taxable; 434.50 + 4.3% x 3,300
+    expect(cents(person('NM', 'single', { agi: 36_000, wages: 36_000, standard: 16_100 }).incomeTax)).toBe(576.4)
+    // Past 36,667 there is none: 40,000 - 16,100 = 23,900; 434.50 + 4.3% x 7,400
+    expect(cents(person('NM', 'single', { agi: 40_000, wages: 40_000, standard: 16_100 }).incomeTax)).toBe(752.7)
+  })
+
+  test('gives a couple two of them, shrinking by 10% over $30,000 and gone past $55,000', () => {
+    // Each 2,500 - 10% x 10,000 = 1,500; 40,000 - 32,200 - 3,000 = 4,800 at 1.5%
+    expect(cents(person('NM', 'joint', { agi: 40_000, wages: 40_000, standard: 32_200 }).incomeTax)).toBe(72)
+    // A head of household has one: 40,000 - 24,150 - 1,500 = 14,350; 120 + 3.2% x 6,350
+    expect(cents(person('NM', 'head', { agi: 40_000, wages: 40_000, standard: 24_150 }).incomeTax)).toBe(323.2)
+    // 60,000 - 32,200 = 27,800; 664 + 4.3% x 2,800
+    expect(cents(person('NM', 'joint', { agi: 60_000, wages: 60_000, standard: 32_200 }).incomeTax)).toBe(784.4)
+  })
+
+  test('reaches 4.9% and 5.9% at higher incomes', () => {
+    // 100,000 taxable: 2,716.50 + 4.9% x 33,500
+    expect(cents(person('NM', 'single', { agi: 116_100, wages: 116_100, standard: 16_100 }).incomeTax)).toBe(4358)
+    // 300,000 taxable: 9,748 + 5.9% x 90,000
+    expect(cents(person('NM', 'single', { agi: 316_100, wages: 316_100, standard: 16_100 }).incomeTax)).toBe(15_058)
+    // 400,000 taxable: 14,624 + 5.9% x 85,000
+    expect(cents(person('NM', 'joint', { agi: 432_200, wages: 432_200, standard: 32_200 }).incomeTax)).toBe(19_639)
+  })
+
+  test('taxes tips in full, and is nothing up to the standard deduction', () => {
+    expect(cents(person('NM', 'single', { ...PROFIT_60K, standard: 16_100, tips: 12_000, tipsDeduction: 12_000 }).incomeTax)).toBe(1455.07)
+    expect(person('NM', 'single', { agi: 16_100, wages: 16_100, standard: 16_100 }).incomeTax).toBe(0)
+  })
+})
+
 describe('Oklahoma, 2026', () => {
   test('takes off a $6,350 deduction and a $1,000 exemption, then nothing, 2.5%, 3.5% and 4.5%', () => {
     // 55,761.14 - 7,350 = 48,411.14; 109.25 + 4.5% x 41,211.14
@@ -1418,7 +1469,7 @@ describe('a state whose rules are not checked yet', () => {
 
   test('is not in the list of covered states until it has been', () => {
     expect([...COVERED_STATES].sort()).toEqual(
-      ['AK', 'AZ', 'CA', 'CO', 'CT', 'FL', 'GA', 'IA', 'IL', 'IN', 'KS', 'KY', 'LA', 'MA', 'MI', 'MN', 'MO', 'NC', 'NE', 'NH', 'NJ', 'NV', 'NY', 'OH', 'OK', 'PA', 'SC', 'SD', 'TN', 'TX', 'VA', 'WA', 'WI', 'WY'],
+      ['AK', 'AZ', 'CA', 'CO', 'CT', 'FL', 'GA', 'IA', 'IL', 'IN', 'KS', 'KY', 'LA', 'MA', 'MI', 'MN', 'MO', 'NC', 'NE', 'NH', 'NJ', 'NM', 'NV', 'NY', 'OH', 'OK', 'PA', 'SC', 'SD', 'TN', 'TX', 'VA', 'WA', 'WI', 'WY'],
     )
   })
 })

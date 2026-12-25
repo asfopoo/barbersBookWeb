@@ -58,6 +58,13 @@ describe('the whole estimate for a year', () => {
     expect(tipped.state.incomeTax).toBe(0)
   })
 
+  test('hands New Mexico the federal standard deduction it takes off', () => {
+    // 55,761.14 - 16,100 = 39,661.14; 1,165.50 + 4.7% x 6,161.14 = 1,455.07
+    const e = estimateTaxes({ year: 2026, state: 'NM', filingStatus: 'single', netProfit: 60_000 })
+    expect(cents(e.state.incomeTax)).toBe(1455.07)
+    expect(cents(e.totalTax)).toBe(13_492.27)
+  })
+
   test('names the local taxes that are not in the figure', () => {
     expect(estimateTaxes({ year: 2026, state: 'KY', filingStatus: 'single', netProfit: 60_000 }).state.notInThisEstimate).toEqual(['ky-local-occupational-tax'])
   })

@@ -53,6 +53,9 @@
 //                   110% of last year over $150,000. The 2027 form is posted
 //                   and says the same, with "April 15, 2027, June 15, 2027,
 //                   September 15, 2027, and January 15, 2028".
+//   New Mexico      Form PIT-ES instructions (the 2025 edition, which gives
+//                   the 2026 dates): no penalty "under $1,000"; 90% of this
+//                   year or 100% of last year.
 //   South Carolina  Form SC1040ES: "$100 or more"; 110% of last year over
 //                   $150,000. S.C. Code 12-6-3910 follows the federal rules
 //                   with a small amount of one hundred dollars.
@@ -158,6 +161,7 @@ const PAYMENT_RULES: Record<2026, Record<StateCode, PaymentRules | null>> = {
     NE: { owed: { from: 500 }, shareOfThisYear: 0.9, higherIncome: OVER_150_000 },
     NH: null,
     NJ: { owed: { over: 400 }, shareOfThisYear: 0.8 },
+    NM: { owed: { from: 1_000 }, shareOfThisYear: 0.9 },
     NV: null,
     NY: { owed: { from: 300 }, shareOfThisYear: 0.9, higherIncome: OVER_150_000 },
     OH: { owed: { over: 500 }, shareOfThisYear: 0.9 },
