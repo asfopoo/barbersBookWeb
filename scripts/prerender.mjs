@@ -11,7 +11,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const dist = path.join(root, 'dist')
 const serverEntry = path.join(root, 'dist-ssr', 'entry-server.js')
 
-const { render, ROUTES, SHELLS, NOT_FOUND, jsonLd, llmsTxt, llmsFullTxt, SITE_URL, OG_IMAGE } = await import(pathToFileURL(serverEntry).href)
+const { render, notFoundSpanish, ROUTES, SHELLS, NOT_FOUND, jsonLd, llmsTxt, llmsFullTxt, SITE_URL, OG_IMAGE } = await import(pathToFileURL(serverEntry).href)
 
 const template = fs.readFileSync(path.join(dist, 'index.html'), 'utf8')
 
@@ -85,7 +85,11 @@ for (const shell of SHELLS) {
 
 // The host serves this, with a 404 status, for any address that matches no
 // file and no rule in vercel.json.
-fs.writeFileSync(path.join(dist, '404.html'), html(NOT_FOUND, NOINDEX, render('/404')))
+// It is one file for every wrong address, so it carries the Spanish page as
+// well and shows it, before anything is drawn, to whoever should get it.
+const notFound = html(NOT_FOUND, NOINDEX, render('/404'))
+const bodyEnd = notFound.lastIndexOf('</body>')
+fs.writeFileSync(path.join(dist, '404.html'), `${notFound.slice(0, bodyEnd)}  ${notFoundSpanish()}\n  ${notFound.slice(bodyEnd)}`)
 console.log('wrote 404.html')
 
 for (const route of ROUTES) {

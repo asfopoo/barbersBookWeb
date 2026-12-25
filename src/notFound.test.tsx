@@ -4,7 +4,10 @@ import { StaticRouter } from 'react-router-dom'
 import App from './App'
 import { DICTS } from './i18n'
 import { notFoundLang } from './lib/lang'
-import { render } from './entry-server'
+import { NOT_FOUND_ES_ID, showSpanishNotFound } from './lib/notFoundSwap'
+import { notFoundSpanish, render } from './entry-server'
+import { pageInAnotherCase } from './seo'
+import notFoundSource from './pages/NotFound.tsx?raw'
 
 const appAt = (path: string) =>
   renderToString(
@@ -62,5 +65,143 @@ describe('the language of the not-found page', () => {
 
   test('is not fooled by an address that only starts with the letters es', () => {
     expect(notFoundLang('/essay', 'en-US')).toBe('en')
+  })
+})
+
+// 404.html is one file for every wrong address, and the page's script can take
+// seconds to arrive on a phone. So the file carries the Spanish page too, and
+// a few lines in it switch before anything is drawn.
+describe('the not-found file the host serves', () => {
+  type FakeDoc = {
+    documentElement: { lang: string }
+    title: string
+    root: { innerHTML: string }
+    spanish: { innerHTML: string; getAttribute: (name: string) => string | null } | null
+    description: { content: string }
+    getElementById: (id: string) => unknown
+    querySelector: (selector: string) => unknown
+  }
+
+  const fakeDoc = (): FakeDoc => {
+    const doc: FakeDoc = {
+      documentElement: { lang: 'en' },
+      title: 'Page not found',
+      root: { innerHTML: '<h1>English</h1>' },
+      spanish: {
+        innerHTML: '<h1>Español</h1>',
+        getAttribute: (name) => ({ 'data-title': 'Página no encontrada', 'data-description': 'Descripción' })[name] ?? null,
+      },
+      description: { content: 'Description' },
+      getElementById: (id) => (id === 'root' ? doc.root : id === NOT_FOUND_ES_ID ? doc.spanish : null),
+      querySelector: (selector) => (selector === 'meta[name="description"]' ? doc.description : null),
+    }
+    return doc
+  }
+
+  test('carries the Spanish page next to the English one', () => {
+    const extra = notFoundSpanish()
+
+    expect(render('/es/404')).toContain(DICTS.es.notFound.title)
+    expect(render('/es/404')).not.toContain(DICTS.en.notFound.title)
+    expect(extra).toContain(`<template id="${NOT_FOUND_ES_ID}"`)
+    expect(extra).toContain(DICTS.es.notFound.title)
+    expect(extra).toContain(`data-title="${DICTS.es.notFound.metaTitle}"`)
+    expect(extra).toMatch(/<script>[^<]*showSpanishNotFound[^<]*<\/script>/)
+  })
+
+  test('switches to Spanish under /es, before the script of the page arrives', () => {
+    const doc = fakeDoc()
+
+    showSpanishNotFound(doc as unknown as Document, '/es/no-existe', 'en-US')
+
+    expect(doc.root.innerHTML).toBe('<h1>Español</h1>')
+    expect(doc.documentElement.lang).toBe('es')
+    expect(doc.title).toBe('Página no encontrada')
+    expect(doc.description.content).toBe('Descripción')
+  })
+
+  test('stays English for an English browser on any other address', () => {
+    const doc = fakeDoc()
+
+    showSpanishNotFound(doc as unknown as Document, '/no-such-page', 'en-US')
+
+    expect(doc.root.innerHTML).toBe('<h1>English</h1>')
+    expect(doc.documentElement.lang).toBe('en')
+    expect(doc.title).toBe('Page not found')
+  })
+
+  test('picks the language by the same rule as the page itself', () => {
+    const cases: [string, string | undefined][] = [
+      ['/es/no-existe', 'en-US'], ['/es', 'en-US'], ['/no-such-page', 'es-MX'], ['/no-such-page', 'ES'],
+      ['/no-such-page', 'en-US'], ['/no-such-page', undefined], ['/essay', 'en-US'], ['/esto', 'pt-BR'],
+    ]
+
+    for (const [path, language] of cases) {
+      const doc = fakeDoc()
+      showSpanishNotFound(doc as unknown as Document, path, language)
+      expect(doc.documentElement.lang, `${path} ${language}`).toBe(notFoundLang(path, language))
+    }
+  })
+
+  test('leaves the page alone if the Spanish copy is missing', () => {
+    const doc = fakeDoc()
+    doc.spanish = null
+
+    showSpanishNotFound(doc as unknown as Document, '/es/no-existe', 'es-MX')
+
+    expect(doc.root.innerHTML).toBe('<h1>English</h1>')
+    expect(doc.documentElement.lang).toBe('en')
+  })
+
+  test('the lines written into the file stand alone', () => {
+    // The source is pasted into the page, so it may use nothing from outside itself.
+    const standalone = new Function('doc', 'pathname', 'language', `return (${showSpanishNotFound.toString()})(doc, pathname, language)`)
+    const doc = fakeDoc()
+
+    standalone(doc, '/es/no-existe', 'en-US')
+
+    expect(doc.documentElement.lang).toBe('es')
+  })
+
+  test('a page already switched to Spanish is taken over in Spanish', () => {
+    const before = globalThis.document
+    // What the browser holds after the switch above, at an address outside /es.
+    globalThis.document = { documentElement: { lang: 'es' } } as unknown as Document
+    try {
+      expect(appAt('/no-such-page')).toContain(DICTS.es.notFound.title)
+    } finally {
+      globalThis.document = before
+    }
+  })
+})
+
+// The host tells upper case from lower, so /FAQ is a wrong address there. The
+// app has to agree, or it draws the page into a document that says not found.
+describe('an address typed in the wrong case', () => {
+  const isNotFound = (html: string) => html.includes(DICTS.en.notFound.title) || html.includes(DICTS.es.notFound.title)
+
+  test('is a wrong address for the app, as it is for the host', () => {
+    for (const path of ['/FAQ', '/Compare', '/es/PREGUNTAS', '/ES', '/R/MARCUS7K4', '/Admin/users', '/Stripe-Return']) {
+      expect(isNotFound(appAt(path)), path).toBe(true)
+    }
+  })
+
+  test('still reaches the page when only the case is wrong', () => {
+    expect(pageInAnotherCase('/FAQ')).toBe('/faq')
+    expect(pageInAnotherCase('/es/PREGUNTAS')).toBe('/es/preguntas')
+    expect(pageInAnotherCase('/Premium-Protect')).toBe('/premium-protect')
+  })
+
+  test('sends nobody anywhere from a right address or an unknown one', () => {
+    expect(pageInAnotherCase('/faq')).toBeNull()
+    expect(pageInAnotherCase('/no-such-page')).toBeNull()
+    expect(pageInAnotherCase('/NO-SUCH-PAGE')).toBeNull()
+    // an invite code keeps its own case, so the address is not guessed
+    expect(pageInAnotherCase('/R/MARCUS7K4')).toBeNull()
+  })
+
+  test('the not-found page sends a wrong-case visitor on', () => {
+    expect(notFoundSource).toMatch(/pageInAnotherCase\(pathname\)/)
+    expect(notFoundSource).toMatch(/window\.location\.replace\(/)
   })
 })

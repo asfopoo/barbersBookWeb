@@ -8,7 +8,8 @@ import PrivacyPolicy from './pages/PrivacyPolicy'
 import TermsOfService from './pages/TermsOfService'
 import CookiePolicy from './pages/CookiePolicy'
 import NotFound from './pages/NotFound'
-import { GUIDE_PAGES } from './i18n'
+import { DICTS, GUIDE_PAGES } from './i18n'
+import { NOT_FOUND_ES_ID, showSpanishNotFound } from './lib/notFoundSwap'
 
 // Build-time renderer for the public pages (see scripts/prerender.mjs). It
 // mirrors the markup App renders for these routes so the client can hydrate it.
@@ -20,6 +21,8 @@ const PAGES: Record<string, () => React.JSX.Element> = {
   '/cookies': CookiePolicy,
   // written to 404.html, which the host serves for any address that does not exist
   '/404': NotFound,
+  // the same page in Spanish, carried inside 404.html (see notFoundSpanish)
+  '/es/404': NotFound,
   ...Object.fromEntries(GUIDE_PAGES.map(({ path, id, lang }) => [path, () => <GuidePage id={id} lang={lang} />])),
 }
 
@@ -34,6 +37,19 @@ export function render(path: string): string {
       </StaticRouter>
     </StrictMode>,
   )
+}
+
+const attr = (text: string) => text.replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+
+// What 404.html carries besides the English page: the Spanish page, held in a
+// <template>, and the few lines that show it before anything is drawn when
+// the address or the browser asks for Spanish.
+export function notFoundSpanish(): string {
+  const t = DICTS.es.notFound
+  return [
+    `<template id="${NOT_FOUND_ES_ID}" data-title="${attr(t.metaTitle)}" data-description="${attr(t.body)}">${render('/es/404')}</template>`,
+    `<script>(${showSpanishNotFound.toString()})(document, location.pathname, navigator.language)</script>`,
+  ].join('\n    ')
 }
 
 export { ROUTES, SHELLS, NOT_FOUND, jsonLd, SITE_URL, OG_IMAGE } from './seo'

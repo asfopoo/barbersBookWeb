@@ -82,6 +82,14 @@ export const ROUTES: RouteMeta[] = [
   },
 ]
 
+// A real page's address typed in another case (/FAQ), or null. Addresses tell
+// upper case from lower, so such a visitor lands on the not-found page; it
+// uses this to send them on.
+export function pageInAnotherCase(pathname: string): string | null {
+  const lower = pathname.toLowerCase()
+  return lower !== pathname && ROUTES.some((route) => route.path === lower) ? lower : null
+}
+
 // The not-found page (pages/NotFound.tsx), written to 404.html. Not in ROUTES:
 // it has no address of its own and stays out of the sitemap.
 export const NOT_FOUND = {

@@ -14,6 +14,7 @@ import IdCheckReturn from './pages/IdCheckReturn'
 import Referral from './pages/Referral'
 import AffiliateStats from './pages/AffiliateStats'
 import NotFound from './pages/NotFound'
+import { AdminLoadBoundary } from './pages/AdminLoadBoundary'
 import { CLIENT_ROUTE_PATHS as PATHS } from './routes'
 import { pageSeen } from './lib/analytics'
 
@@ -49,40 +50,45 @@ function App() {
 
   return (
     <div className="min-h-screen bg-gray-950">
+      {/* Each route tells upper case from lower, as the host does: /FAQ is a
+          wrong address there, so it has to be one here. */}
       <Routes>
-        <Route path="/" element={<HomePage />} />
-        <Route path="/es" element={<HomePage lang="es" />} />
-        <Route path="/privacy" element={<PrivacyPolicy />} />
-        <Route path="/terms" element={<TermsOfService />} />
-        <Route path="/cookies" element={<CookiePolicy />} />
+        <Route caseSensitive path="/" element={<HomePage />} />
+        <Route caseSensitive path="/es" element={<HomePage lang="es" />} />
+        <Route caseSensitive path="/privacy" element={<PrivacyPolicy />} />
+        <Route caseSensitive path="/terms" element={<TermsOfService />} />
+        <Route caseSensitive path="/cookies" element={<CookiePolicy />} />
         {GUIDE_PAGES.map(({ path, id, lang }) => (
-          <Route key={path} path={path} element={<GuidePage id={id} lang={lang} />} />
+          <Route key={path} caseSensitive path={path} element={<GuidePage id={id} lang={lang} />} />
         ))}
         {/* Browser-only pages. Each also needs its line in vercel.json (see routes.ts). */}
-        <Route path={PATHS.invite} element={<Referral />} />
-        <Route path={PATHS.inviteEs} element={<Referral lang="es" />} />
-        <Route path={PATHS.affiliate} element={<AffiliateStats />} />
+        <Route caseSensitive path={PATHS.invite} element={<Referral />} />
+        <Route caseSensitive path={PATHS.inviteEs} element={<Referral lang="es" />} />
+        <Route caseSensitive path={PATHS.affiliate} element={<AffiliateStats />} />
 
         {/* Stripe Connect redirect pages */}
-        <Route path={PATHS.stripeReturn} element={<StripeReturn />} />
-        <Route path={PATHS.stripeRefresh} element={<StripeRefresh />} />
+        <Route caseSensitive path={PATHS.stripeReturn} element={<StripeReturn />} />
+        <Route caseSensitive path={PATHS.stripeRefresh} element={<StripeRefresh />} />
 
         {/* Where Stripe sends a barber after the photo ID check */}
-        <Route path={PATHS.idCheckReturn} element={<IdCheckReturn />} />
-        <Route path={PATHS.holidayOffer} element={<HolidayOffer />} />
+        <Route caseSensitive path={PATHS.idCheckReturn} element={<IdCheckReturn />} />
+        <Route caseSensitive path={PATHS.holidayOffer} element={<HolidayOffer />} />
 
         {/* Admin console: not linked from any public page */}
         <Route
+          caseSensitive
           path={PATHS.admin}
           element={
-            <Suspense fallback={null}>
-              <AdminRoutes />
-            </Suspense>
+            <AdminLoadBoundary>
+              <Suspense fallback={null}>
+                <AdminRoutes />
+              </Suspense>
+            </AdminLoadBoundary>
           }
         />
 
         {/* Any other address does not exist. */}
-        <Route path="*" element={<NotFound />} />
+        <Route caseSensitive path="*" element={<NotFound />} />
       </Routes>
     </div>
   )

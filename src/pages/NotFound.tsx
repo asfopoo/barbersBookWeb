@@ -6,11 +6,13 @@ import { Eyebrow, Icon, PageContext, StoreBadges } from '../components/home/shar
 import { DICTS, GUIDES, LangContext, type Lang } from '../i18n'
 import { GUIDE_IDS } from '../i18n/guides'
 import { notFoundLang } from '../lib/lang'
+import { pageInAnotherCase } from '../seo'
 
 // Shown for any address that does not exist. The build also writes it to
-// 404.html, which the host serves with a real 404 status, so it is drawn in
-// English first and switches to Spanish in the browser when the address or
-// the browser asks for it.
+// 404.html, which the host serves with a real 404 status. That one file holds
+// the page in both languages, and a few lines in it show the Spanish one
+// before this script arrives (lib/notFoundSwap.ts), so this takes the page
+// over in whichever language it finds.
 const noSubscribe = () => () => {}
 
 function useNotFoundLang(): Lang {
@@ -18,12 +20,21 @@ function useNotFoundLang(): Lang {
   return useSyncExternalStore<Lang>(
     noSubscribe,
     () => notFoundLang(pathname, navigator.language),
-    () => 'en',
+    // At build time the address decides. In the browser, taking over the
+    // served page, the language it was switched to decides.
+    () => (typeof document === 'undefined' ? notFoundLang(pathname, undefined) : document.documentElement.lang === 'es' ? 'es' : 'en'),
   )
 }
 
 export default function NotFound() {
   const lang = useNotFoundLang()
+  const { pathname } = useLocation()
+
+  // /FAQ is a wrong address, but it is plain which page was meant.
+  useEffect(() => {
+    const meant = pageInAnotherCase(pathname)
+    if (meant) window.location.replace(meant + window.location.search + window.location.hash)
+  }, [pathname])
   const t = DICTS[lang].notFound
   const guides = GUIDES[lang]
 

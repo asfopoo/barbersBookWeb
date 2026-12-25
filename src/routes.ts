@@ -18,7 +18,8 @@ export const CLIENT_ROUTE_PATHS = {
 
 export const CLIENT_ROUTES: string[] = Object.values(CLIENT_ROUTE_PATHS)
 
-const matches = (patterns: string[], pathname: string) => patterns.some((pattern) => matchPath(pattern, pathname) !== null)
+const matches = (patterns: string[], pathname: string) =>
+  patterns.some((path) => matchPath({ path, caseSensitive: true }, pathname) !== null)
 
 export const isClientRoute = (pathname: string) => matches(CLIENT_ROUTES, pathname)
 
