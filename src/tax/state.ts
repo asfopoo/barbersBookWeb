@@ -95,6 +95,16 @@ import {
 //                   $700 exemption each, the rate schedules as printed on
 //                   Form 1-ES. Form 1, Schedule 2: the married couple credit,
 //                   3% of the smaller earned income up to $16,000.
+//   Massachusetts   Draft 2026 Form 1 instructions (draft of December 3,
+//                   2026), read on screen: exemptions $4,400, $8,800 joint,
+//                   $6,800 head of household; line 11, up to $2,000 a person
+//                   of Social Security, Medicare and "any amount of
+//                   self-employment tax"; "Massachusetts does not adopt the
+//                   federal deduction for tip income"; No Tax Status and the
+//                   Limited Income Credit (lines 27 and 29). Draft 2026
+//                   Schedule 4% Surtax: "Enter $1,107,750". Half of
+//                   self-employment tax is not deductible (M.G.L. c. 62,
+//                   s. 2(d)).
 //   South Carolina  Information Letter 26-20 on Act 110 of 2026: the return
 //                   starts from federal adjusted gross income; the South
 //                   Carolina Income Adjusted Deduction ($15,000, $30,000
@@ -110,7 +120,8 @@ import {
 // Left out on purpose, for every state: dependents (an exemption, deduction
 // or credit for each, depending on the state), itemized deductions, age and
 // blindness amounts, anything that needs to know about the home (New
-// Jersey's property tax deduction, Indiana's renter's deduction), credits
+// Jersey's property tax deduction, Indiana's renter's deduction,
+// Massachusetts's rent deduction), credits
 // (among them Pennsylvania's tax forgiveness, Ohio's joint filing credit, New
 // York's household credit, California's renter's credit, Virginia's credit
 // for low-income individuals and Kentucky's family size credit), and the
@@ -697,6 +708,42 @@ function wisconsin(f: Figures): Worked {
   return { taxableIncome, incomeTax: atLeastZero(tax - credit) }
 }
 
+// Massachusetts Form 1 for 2026. Its own income, not a federal figure: the
+// whole profit and wages.
+const MASSACHUSETTS = {
+  rate: 0.05,
+  exemption: { single: 4_400, joint: 8_800, head: 6_800 },
+  // Line 11: what each person paid in Social Security, Medicare and
+  // self-employment tax, up to this much, never moved between spouses. On
+  // wages that is 7.65% (the cap is reached long before Social Security's
+  // wage ceiling).
+  paidInUpTo: 2_000,
+  paidOnWages: 0.0765,
+  // No Tax Status up to this much income. Above it, while income is at or
+  // under `easesUpTo`, the Limited Income Credit holds the tax to a tenth of
+  // the income over the line.
+  noTaxUpTo: { single: 8_000, joint: 16_400, head: 14_400 },
+  easesUpTo: { single: 14_000, joint: 28_700, head: 25_200 },
+  easedShare: 0.1,
+  surtax: { over: 1_107_750, rate: 0.04 },
+}
+
+function massachusetts(f: Figures): Worked {
+  const rules = MASSACHUSETTS
+  const spouseWages = f.status === 'joint' ? f.spouseWages : 0
+  const income = atLeastZero(f.netProfit + f.wages)
+  const paidIn = (amount: number) => Math.min(atLeastZero(amount), rules.paidInUpTo)
+  const deductions =
+    paidIn(2 * f.halfOfSelfEmploymentTax + rules.paidOnWages * (f.wages - spouseWages)) + paidIn(rules.paidOnWages * spouseWages)
+  const taxableIncome = atLeastZero(income - deductions - rules.exemption[f.status])
+
+  const line = rules.noTaxUpTo[f.status]
+  if (inCents(income) <= inCents(line)) return { taxableIncome, incomeTax: 0 }
+  let incomeTax = taxableIncome * rules.rate + atLeastZero(taxableIncome - rules.surtax.over) * rules.surtax.rate
+  if (inCents(income) <= inCents(rules.easesUpTo[f.status])) incomeTax = Math.min(incomeTax, rules.easedShare * (income - line))
+  return { taxableIncome, incomeTax }
+}
+
 // South Carolina Form SC1040 for 2026, the first year under Act 110.
 const SOUTH_CAROLINA = {
   // The South Carolina Income Adjusted Deduction: the whole amount up to this
@@ -770,6 +817,7 @@ const STATE_RULES = {
       rate: 0.03,
       standardDeduction: { single: 12_875, joint: 25_750, head: 25_750 },
     },
+    MA: { ownWay: massachusetts },
     // 24 cities charge an income tax of their own, Detroit the highest.
     MI: {
       rate: 0.0425,

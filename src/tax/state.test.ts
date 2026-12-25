@@ -33,6 +33,9 @@ import { COVERED_STATES, estimateState, stateInputFrom, type StateCode } from '.
 //                   table
 //   Wisconsin       2026 Form 1 and its instructions (standard deduction
 //                   table, tax computation worksheet, Schedule 2)
+//   Massachusetts   Draft 2026 Form 1 instructions, as of December 3, 2026
+//                   (exemptions, the $2,000 deduction, No Tax Status, the
+//                   Limited Income Credit); draft 2026 Schedule 4% Surtax
 //   South Carolina  Information Letter 26-20 (the deduction that shrinks with
 //                   income, the two rates); S.C. Code 12-6-3330 (two wage
 //                   earner credit)
@@ -958,6 +961,64 @@ describe('South Carolina, 2026', () => {
   })
 })
 
+describe('Massachusetts, 2026', () => {
+  test('is 5% of the whole profit less $2,000 of self-employment tax and a $4,400 exemption', () => {
+    // Half of the self-employment tax is not deductible here: 60,000 - 2,000 - 4,400
+    const r = person('MA', 'single', PROFIT_60K)
+
+    expect(cents(r.taxableIncome)).toBe(53_600)
+    expect(cents(r.incomeTax)).toBe(2680)
+  })
+
+  test('gives a couple $8,800 and a head of household $6,800', () => {
+    // 120,000 - 2,000 - 8,800 = 109,200
+    expect(cents(person('MA', 'joint', { agi: 111_522.27, profit: 120_000, halfSe: 8_477.73 }).incomeTax)).toBe(5460)
+    // 60,000 - 2,000 - 6,800 = 51,200
+    expect(cents(person('MA', 'head', PROFIT_60K).incomeTax)).toBe(2560)
+  })
+
+  test('lets each spouse take off up to $2,000 of what they paid, never the other one\'s', () => {
+    // The spouse paid 7.65% of 40,000 = 3,060: 2,000 each. 100,000 - 4,000 - 8,800
+    expect(cents(person('MA', 'joint', { agi: 95_761.14, profit: 60_000, halfSe: 4_238.86, wages: 40_000, spouseWages: 40_000 }).incomeTax)).toBe(4360)
+    // The spouse paid 765 on 10,000. 70,000 - 2,765 - 8,800 = 58,435
+    expect(cents(person('MA', 'joint', { agi: 65_761.14, profit: 60_000, halfSe: 4_238.86, wages: 10_000, spouseWages: 10_000 }).incomeTax)).toBe(2921.75)
+  })
+
+  test('counts what was paid on wages when the business lost money', () => {
+    // 50,000 - 5,000 = 45,000, less 2,000 (3,825 was paid) and 4,400
+    expect(cents(person('MA', 'single', { agi: 45_000, profit: -5_000, halfSe: 0, wages: 50_000 }).incomeTax)).toBe(1930)
+  })
+
+  test('taxes tips in full', () => {
+    expect(cents(person('MA', 'single', { ...PROFIT_60K, tips: 12_000, tipsDeduction: 12_000 }).incomeTax)).toBe(2680)
+  })
+
+  test('charges nothing up to $8,000 of income, $16,400 for a couple, $14,400 for a head of household', () => {
+    expect(person('MA', 'single', { agi: 7_434.83, profit: 8_000, halfSe: 565.17 }).incomeTax).toBe(0)
+    expect(person('MA', 'joint', { agi: 15_241.39, profit: 16_400, halfSe: 1_158.61 }).incomeTax).toBe(0)
+    expect(person('MA', 'head', { agi: 13_382.69, profit: 14_400, halfSe: 1_017.31 }).incomeTax).toBe(0)
+  })
+
+  test('just above that, never charges more than 10% of the income over the line', () => {
+    // Profit 9,000: self-employment tax 1,271.66. 3,328.34 at 5% is 166.42; 10% of 1,000 is less
+    expect(cents(person('MA', 'single', { agi: 8_364.17, profit: 9_000, halfSe: 635.83 }).incomeTax)).toBe(100)
+    // Profit 20,000, a couple: 9,200 at 5% is 460; 10% of 3,600 is less
+    expect(cents(person('MA', 'joint', { agi: 18_587.04, profit: 20_000, halfSe: 1_412.96 }).incomeTax)).toBe(360)
+  })
+
+  test('charges the ordinary tax when that is the smaller figure', () => {
+    // Profit 12,000: 12,000 - 1,695.54 - 4,400 = 5,904.46 at 5%; 10% of 4,000 is more
+    expect(cents(person('MA', 'single', { agi: 11_152.23, profit: 12_000, halfSe: 847.77 }).incomeTax)).toBe(295.22)
+  })
+
+  test('adds 4% on taxable income over $1,107,750', () => {
+    // 1,500,000 - 2,000 - 4,400 = 1,493,600: 74,680 + 4% x 385,850
+    expect(cents(person('MA', 'single', { agi: 1_500_000, wages: 1_500_000 }).incomeTax)).toBe(90_114)
+    // 1,107,750 exactly: 5% and no more
+    expect(cents(person('MA', 'single', { agi: 1_114_150, wages: 1_114_150 }).incomeTax)).toBe(55_387.5)
+  })
+})
+
 describe('local income taxes', () => {
   test('are named where a city, school district or municipality charges one, and never worked out', () => {
     expect(person('MI', 'single', PROFIT_60K).notInThisEstimate).toEqual(['mi-city-income-tax'])
@@ -972,7 +1033,7 @@ describe('local income taxes', () => {
     expect(person('IN', 'single', PROFIT_60K).notInThisEstimate).toEqual(['in-county-income-tax'])
     expect(person('MO', 'single', PROFIT_60K).notInThisEstimate).toEqual(['mo-city-earnings-tax'])
     expect(person('KY', 'single', PROFIT_60K).notInThisEstimate).toEqual(['ky-local-occupational-tax'])
-    for (const code of ['CA', 'GA', 'LA', 'MN', 'NJ', 'SC', 'VA', 'WI'] as const) {
+    for (const code of ['CA', 'GA', 'LA', 'MA', 'MN', 'NJ', 'SC', 'VA', 'WI'] as const) {
       expect(person(code, 'single', PROFIT_60K).notInThisEstimate, code).toEqual([])
     }
   })
@@ -1073,7 +1134,7 @@ describe('a state whose rules are not checked yet', () => {
 
   test('is not in the list of covered states until it has been', () => {
     expect([...COVERED_STATES].sort()).toEqual(
-      ['AK', 'AZ', 'CA', 'FL', 'GA', 'IL', 'IN', 'KY', 'LA', 'MI', 'MN', 'MO', 'NC', 'NH', 'NJ', 'NV', 'NY', 'OH', 'PA', 'SC', 'SD', 'TN', 'TX', 'VA', 'WA', 'WI', 'WY'],
+      ['AK', 'AZ', 'CA', 'FL', 'GA', 'IL', 'IN', 'KY', 'LA', 'MA', 'MI', 'MN', 'MO', 'NC', 'NH', 'NJ', 'NV', 'NY', 'OH', 'PA', 'SC', 'SD', 'TN', 'TX', 'VA', 'WA', 'WI', 'WY'],
     )
   })
 })

@@ -34,6 +34,8 @@
 //   Minnesota       The Department's estimated tax page: "$500 or more"; Minn.
 //                   Stat. 289A.25: 110% over $150,000.
 //   Wisconsin       Form 1-ES: "at least $500"; no 110% rule.
+//   Massachusetts   Draft 2026 Form 1 instructions: "more than $400".
+//                   M.G.L. c. 62B, s. 14: 80% of this year's tax.
 //   South Carolina  Form SC1040ES: "$100 or more"; 110% of last year over
 //                   $150,000. S.C. Code 12-6-3910 follows the federal rules
 //                   with a small amount of one hundred dollars.
@@ -103,6 +105,7 @@ const PAYMENT_RULES: Record<2026, Record<StateCode, PaymentRules | null>> = {
     IN: { owed: { over: 1_000 }, shareOfThisYear: 0.9, higherIncome: OVER_150_000 },
     KY: { owed: { over: 500 }, shareOfThisYear: 0.9, higherIncome: OVER_150_000 },
     LA: { owed: { over: { single: 1_000, joint: 2_000, head: 1_000 } }, shareOfThisYear: 0.7 },
+    MA: { owed: { over: 400 }, shareOfThisYear: 0.8 },
     MI: { owed: { over: 500 }, shareOfThisYear: 0.9, higherIncome: OVER_150_000 },
     MN: { owed: { from: 500 }, shareOfThisYear: 0.9, higherIncome: OVER_150_000 },
     MO: { owed: { from: 100 }, shareOfThisYear: 0.9, lastYearMustHaveOwed: true },

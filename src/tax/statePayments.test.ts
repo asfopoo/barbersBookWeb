@@ -23,6 +23,7 @@ import { stateEstimatedPayments } from './statePayments'
 //   Minnesota       the Department's estimated tax page; Minn. Stat. 289A.25
 //   Wisconsin       Form 1-ES instructions
 //   South Carolina  Form SC1040ES; S.C. Code 12-6-3910
+//   Massachusetts   Draft 2026 Form 1 instructions; M.G.L. c. 62B, s. 14
 
 const USUAL_DATES = ['2026-04-15', '2026-06-15', '2026-09-15', '2027-01-15']
 
@@ -79,6 +80,11 @@ describe('state estimated payments for 2026', () => {
 
   test('are 80% of the year in New Jersey', () => {
     expect(amounts('NJ', { tax: 2_000 })).toEqual([400, 400, 400, 400])
+  })
+
+  test('are 80% of the year in Massachusetts, asked for over $400 owed', () => {
+    expect(plan('MA', { tax: 400 }).required).toBe(false)
+    expect(amounts('MA', { tax: 2_000 })).toEqual([400, 400, 400, 400])
   })
 
   test('are 70% of the year in Louisiana, asked for over $1,000 owed, or $2,000 for a couple', () => {
