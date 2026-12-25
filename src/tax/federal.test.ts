@@ -53,6 +53,13 @@ describe('self-employment tax, 2026', () => {
     expect(cents(r.totalTax)).toBe(42777.53)
   })
 
+  test("leaves a spouse's wages out of a return that is not joint", () => {
+    const alone = estimateFederal({ year: 2026, filingStatus: 'single', netProfit: 60_000 })
+    const withSpouse = estimateFederal({ year: 2026, filingStatus: 'single', netProfit: 60_000, spouseWages: 50_000 })
+
+    expect(withSpouse).toEqual(alone)
+  })
+
   test("counts both spouses' pay toward the extra 0.9% Medicare on a joint return", () => {
     const r = estimateFederal({ year: 2026, filingStatus: 'joint', netProfit: 100_000, spouseWages: 200_000 })
 
@@ -223,6 +230,21 @@ describe('quarterly estimated payments for 2026', () => {
     const q = quarterlyPayments({ year: 2026, totalTax: 6_500, withheld: 6_000 })
 
     expect(q.required).toBe(false)
+  })
+
+  // Worksheet line 14b stops only when the result is "less than $1,000".
+  test('are required when exactly $1,000 is left after withholding', () => {
+    const q = quarterlyPayments({ year: 2026, totalTax: 1_028.87, withheld: 28.87 })
+
+    expect(q.required).toBe(true)
+    expect(q.payments.map((p) => p.amount)).toEqual([224.28, 224.28, 224.28, 224.28])
+  })
+
+  // Worksheet line 14a: nothing left to pay, stop.
+  test('are not required when withholding already covers the whole amount', () => {
+    const q = quarterlyPayments({ year: 2026, totalTax: 10_000.7, withheld: 9_000.63 })
+
+    expect(q).toEqual({ required: false, payments: [] })
   })
 
   test('round each payment up, so four of them never fall short', () => {

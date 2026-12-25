@@ -137,6 +137,10 @@ export type FederalEstimate = {
 
 const atLeastZero = (n: number) => Math.max(0, n)
 
+// Money is compared in whole cents: 1028.87 - 28.87 is not exactly 1000 in
+// the way computers store fractions.
+const inCents = (n: number) => Math.round(n * 100)
+
 // A missing amount is zero. Anything that is not a number is refused: NaN
 // would otherwise pass through the comparisons and come out as a believable,
 // wrong estimate.
@@ -159,7 +163,11 @@ export function estimateFederal(input: FederalInput): FederalEstimate {
   const status = input.filingStatus
   const netProfit = amount('netProfit', input.netProfit)
   const ownWages = atLeastZero(amount('ownWages', input.ownWages))
-  const wages = ownWages + atLeastZero(amount('spouseWages', input.spouseWages))
+  // A spouse's wages belong only on a joint return. The value is still
+  // checked on any return, so a bad one is never passed over in silence.
+  const givenSpouseWages = atLeastZero(amount('spouseWages', input.spouseWages))
+  const spouseWages = status === 'joint' ? givenSpouseWages : 0
+  const wages = ownWages + spouseWages
   const reportedTips = atLeastZero(amount('reportedTips', input.reportedTips))
 
   // Schedule SE. Tips stay in: the deduction for tips comes later and does not
@@ -251,7 +259,7 @@ export function quarterlyPayments(input: QuarterlyInput): QuarterlyPlan {
     adjustedGrossIncome: amount('lastYear.adjustedGrossIncome', input.lastYear.adjustedGrossIncome),
   }
   const none: QuarterlyPlan = { required: false, payments: [] }
-  if (totalTax - withheld < rules.estimateNotNeededUnder) return none
+  if (inCents(totalTax - withheld) < inCents(rules.estimateNotNeededUnder)) return none
   if (lastYear && lastYear.totalTax <= 0) return none
 
   let forTheYear = rules.estimateShareOfThisYear * totalTax
@@ -260,7 +268,7 @@ export function quarterlyPayments(input: QuarterlyInput): QuarterlyPlan {
     forTheYear = Math.min(forTheYear, share * lastYear.totalTax)
   }
   const stillOwed = forTheYear - withheld
-  if (stillOwed <= 0) return none
+  if (inCents(stillOwed) <= 0) return none
   // Each payment is rounded up to the cent, so four of them never fall short.
   // The small subtraction keeps a whole-cent amount from being pushed up by
   // the way computers store fractions.
