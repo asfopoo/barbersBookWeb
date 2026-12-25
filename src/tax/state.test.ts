@@ -25,6 +25,17 @@ import { COVERED_STATES, estimateState, stateInputFrom, type StateCode } from '.
 //                   Form NJ-1040-ES
 //   Missouri        2026 Form MO-1040 booklet (business income deduction,
 //                   federal tax deduction, tax chart and its two examples)
+//   Louisiana       2026 Form IT-540ES instructions (standard deduction, 3%)
+//   Kentucky        KRS 141.020 (3.5%), 2026 Form 740-ES ($3,360), the 2025
+//                   Form 740 packet for the two ways a couple can file
+//   Minnesota       2026 Form M1 instructions (rate schedules, standard
+//                   deduction worksheets A and B) and Schedule M1MA with its
+//                   table
+//   Wisconsin       2026 Form 1 and its instructions (standard deduction
+//                   table, tax computation worksheet, Schedule 2)
+//   South Carolina  Information Letter 26-20 (the deduction that shrinks with
+//                   income, the two rates); S.C. Code 12-6-3330 (two wage
+//                   earner credit)
 // Sources and quotes: big-bets-research/job1-tax/state-facts.
 const cents = (n: number) => Math.round(n * 100) / 100
 
@@ -697,6 +708,256 @@ describe('Missouri, 2026', () => {
   })
 })
 
+describe('Louisiana, 2026', () => {
+  test('is 3% of federal adjusted gross income less a $12,875 standard deduction', () => {
+    // (55,761.14 - 12,875) x 3%
+    const r = person('LA', 'single', PROFIT_60K)
+
+    expect(cents(r.taxableIncome)).toBe(42_886.14)
+    expect(cents(r.incomeTax)).toBe(1286.58)
+  })
+
+  test('gives a couple and a head of household $25,750', () => {
+    // (111,522.27 - 25,750) x 3%
+    expect(cents(person('LA', 'joint', { agi: 111_522.27 }).incomeTax)).toBe(2573.17)
+    // (55,761.14 - 25,750) x 3%
+    expect(cents(person('LA', 'head', PROFIT_60K).incomeTax)).toBe(900.33)
+  })
+
+  test('taxes tips in full, and nothing under the standard deduction', () => {
+    expect(cents(person('LA', 'single', { ...PROFIT_60K, tips: 12_000, tipsDeduction: 12_000 }).incomeTax)).toBe(1286.58)
+    expect(person('LA', 'single', { agi: 12_000 }).incomeTax).toBe(0)
+  })
+})
+
+describe('Kentucky, 2026', () => {
+  test('is 3.5% of federal adjusted gross income less a $3,360 standard deduction', () => {
+    // (55,761.14 - 3,360) x 3.5%
+    const r = person('KY', 'single', PROFIT_60K)
+
+    expect(cents(r.taxableIncome)).toBe(52_401.14)
+    expect(cents(r.incomeTax)).toBe(1834.04)
+  })
+
+  test('gives a couple with one earner one deduction; a head of household files as single', () => {
+    // (111,522.27 - 3,360) x 3.5%
+    expect(cents(person('KY', 'joint', { agi: 111_522.27 }).incomeTax)).toBe(3785.68)
+    expect(cents(person('KY', 'head', PROFIT_60K).incomeTax)).toBe(1834.04)
+  })
+
+  test('lets each spouse take a deduction when both have income', () => {
+    // 52,401.14 and 40,000 - 3,360 = 36,640: 89,041.14 x 3.5%
+    const r = person('KY', 'joint', { agi: 95_761.14, profit: 60_000, halfSe: 4_238.86, wages: 40_000, spouseWages: 40_000 })
+
+    expect(cents(r.taxableIncome)).toBe(89_041.14)
+    expect(cents(r.incomeTax)).toBe(3116.44)
+  })
+
+  test('does not carry a deduction one spouse cannot use over to the other', () => {
+    // The spouse's 2,000 is under 3,360: 52,401.14 x 3.5%
+    expect(cents(person('KY', 'joint', { agi: 57_761.14, profit: 60_000, halfSe: 4_238.86, wages: 2_000, spouseWages: 2_000 }).incomeTax)).toBe(1834.04)
+  })
+
+  test('taxes tips in full', () => {
+    expect(cents(person('KY', 'single', { ...PROFIT_60K, tips: 12_000, tipsDeduction: 12_000 }).incomeTax)).toBe(1834.04)
+  })
+})
+
+describe('Minnesota, 2026', () => {
+  test('runs federal adjusted gross income less $15,300 through its schedule', () => {
+    // 40,461.14: 1,782.09 + 6.8% x 7,151.14
+    const r = person('MN', 'single', PROFIT_60K)
+
+    expect(cents(r.taxableIncome)).toBe(40_461.14)
+    expect(cents(r.incomeTax)).toBe(2268.37)
+  })
+
+  test('uses $30,600 and its own schedule for a couple, $23,000 for a head of household', () => {
+    // 80,922.27: 2,605.45 + 6.8% x 32,222.27
+    expect(cents(person('MN', 'joint', { agi: 111_522.27 }).incomeTax)).toBe(4796.56)
+    // 32,761.14 x 5.35%
+    expect(cents(person('MN', 'head', PROFIT_60K).incomeTax)).toBe(1752.72)
+  })
+
+  test('cuts the standard deduction above $244,400 of income, by 80% at most (worksheets A and B)', () => {
+    // 3% x 55,600 = 1,668 comes off: 13,632. Taxable 286,368.
+    expect(cents(person('MN', 'single', { agi: 300_000, wages: 300_000 }).incomeTax)).toBe(22_512.24)
+    // 3% x 93,400 + 10% x 62,200 = 9,022 comes off: 6,278. Taxable 393,722.
+    expect(cents(person('MN', 'single', { agi: 400_000, wages: 400_000 }).incomeTax)).toBe(33_086.61)
+    // 19,023 would come off, more than 80%: 3,060 is left. Taxable 496,950.
+    expect(cents(person('MN', 'single', { agi: 500_010, wages: 500_010 }).incomeTax)).toBe(43_254.57)
+    // Over 1,107,750: 20% of 15,300. Taxable 1,196,950.
+    expect(cents(person('MN', 'single', { agi: 1_200_010, wages: 1_200_010 }).incomeTax)).toBe(112_204.57)
+  })
+
+  test('taxes tips in full', () => {
+    expect(cents(person('MN', 'single', { ...PROFIT_60K, tips: 12_000, tipsDeduction: 12_000 }).incomeTax)).toBe(2268.37)
+  })
+
+  describe('when both spouses earn, gives the marriage credit (Schedule M1MA)', () => {
+    test('from the table the state prints: 142 for a lesser income of 40,500 and taxable income of 65,661', () => {
+      // The barber's earned income is 60,000 less 4,238.86.
+      // Tax 2,605.45 + 6.8% x 16,961.14 = 3,758.81, less 142
+      const r = person('MN', 'joint', { agi: 96_261.14, profit: 60_000, halfSe: 4_238.86, wages: 40_500, spouseWages: 40_500 })
+
+      expect(cents(r.incomeTax)).toBe(3616.81)
+    })
+
+    test('and 77 where the table says so', () => {
+      // Taxable 49,400: 2,605.45 + 6.8% x 700 = 2,653.05, less 77
+      expect(cents(person('MN', 'joint', { agi: 80_000, wages: 80_000, spouseWages: 39_000 }).incomeTax)).toBe(2576.05)
+    })
+
+    test('not when the lesser income is under $31,000', () => {
+      // Taxable 56,160.14: 2,605.45 + 6.8% x 7,460.14
+      expect(cents(person('MN', 'joint', { agi: 86_760.14, profit: 60_000, halfSe: 4_238.86, wages: 30_999, spouseWages: 30_999 }).incomeTax)).toBe(3112.74)
+    })
+
+    test('not when their taxable income is under $49,000', () => {
+      // 48,400 x 5.35%
+      expect(cents(person('MN', 'joint', { agi: 79_000, wages: 79_000, spouseWages: 39_000 }).incomeTax)).toBe(2589.4)
+    })
+
+    test('by the worksheet, not the table, from $125,000 of lesser income', () => {
+      // Standard deduction 30,600 - 19,022 = 11,578; taxable 488,422.
+      // Single schedule on 184,700 and on 303,722: 12,866.945 + 24,221.612
+      expect(cents(person('MN', 'joint', { agi: 500_000, wages: 500_000, spouseWages: 200_000 }).incomeTax)).toBe(37_088.56)
+    })
+  })
+})
+
+describe('Wisconsin, 2026', () => {
+  test('takes the standard deduction from its table, then a $700 exemption', () => {
+    // Table row 55,500 to 56,000, single: 9,684. Taxable 45,377.14:
+    // 528.85 + 4.4% x 30,267.14
+    const r = person('WI', 'single', PROFIT_60K)
+
+    expect(cents(r.taxableIncome)).toBe(45_377.14)
+    expect(cents(r.incomeTax)).toBe(1860.6)
+  })
+
+  test('uses the joint column, two exemptions and the joint schedule for a couple', () => {
+    // Table row 111,500 to 112,000, joint: 9,482. Taxable 100,640.27:
+    // 2,866.09 + 5.3% x 31,380.27 (the worksheet: x 5.3% less 804.69)
+    expect(cents(person('WI', 'joint', { agi: 111_522.27 }).incomeTax)).toBe(4529.24)
+  })
+
+  test('uses the head of household column with the single schedule', () => {
+    // Table: 10,008. Taxable 45,053.14: 528.85 + 4.4% x 29,943.14
+    expect(cents(person('WI', 'head', PROFIT_60K).incomeTax)).toBe(1846.35)
+  })
+
+  test('gives the whole deduction up to the row where it starts to shrink', () => {
+    // 19,900 - 13,960 - 700 = 5,240 at 3.5%
+    expect(cents(person('WI', 'single', { agi: 19_900 }).incomeTax)).toBe(183.4)
+    // Row 20,000 to 20,500: 13,944. 5,356 at 3.5%
+    expect(cents(person('WI', 'single', { agi: 20_000 }).incomeTax)).toBe(187.46)
+  })
+
+  test('gives none of it at high income', () => {
+    // 199,300: 2,149.81 + 5.3% x 147,350
+    expect(cents(person('WI', 'single', { agi: 200_000 }).incomeTax)).toBe(9959.36)
+    // 399,300: 17,030.62 + 7.65% x 66,580
+    expect(cents(person('WI', 'single', { agi: 400_000 }).incomeTax)).toBe(22_123.99)
+  })
+
+  test('ends the joint column the way the table does: 19 in its last row, then nothing', () => {
+    // 159,600 - 19 - 1,400 = 158,181: 2,866.09 + 5.3% x 88,921
+    expect(cents(person('WI', 'joint', { agi: 159_600 }).incomeTax)).toBe(7578.9)
+    // 158,290: 2,866.09 + 5.3% x 89,030
+    expect(cents(person('WI', 'joint', { agi: 159_690 }).incomeTax)).toBe(7584.68)
+  })
+
+  test('taxes tips in full', () => {
+    expect(cents(person('WI', 'single', { ...PROFIT_60K, tips: 12_000, tipsDeduction: 12_000 }).incomeTax)).toBe(1860.6)
+  })
+
+  describe('when both spouses earn, gives the married couple credit (Schedule 2)', () => {
+    test('3% of the smaller earned income', () => {
+      // Table row 65,500 to 66,000, joint: 18,579. Taxable 45,782.14:
+      // 705.25 + 4.4% x 25,632.14 = 1,833.06, less 3% x 10,000
+      const r = person('WI', 'joint', { agi: 65_761.14, profit: 60_000, halfSe: 4_238.86, wages: 10_000, spouseWages: 10_000 })
+
+      expect(cents(r.incomeTax)).toBe(1533.06)
+    })
+
+    test('counting no more than $16,000 of it: $480 at most', () => {
+      // Table row 95,500 to 96,000, joint: 12,646. Taxable 81,715.14:
+      // 2,866.09 + 5.3% x 12,455.14 = 3,526.21, less 480
+      const r = person('WI', 'joint', { agi: 95_761.14, profit: 60_000, halfSe: 4_238.86, wages: 40_000, spouseWages: 40_000 })
+
+      expect(cents(r.incomeTax)).toBe(3046.21)
+    })
+
+    test('never more than the tax', () => {
+      // Table: 25,700. Taxable 2,650 at 3.5% is 92.75; the credit would be 420
+      expect(person('WI', 'joint', { agi: 29_750, wages: 29_750, spouseWages: 14_000 }).incomeTax).toBe(0)
+    })
+  })
+})
+
+describe('South Carolina, 2026', () => {
+  test('shrinks its $15,000 deduction above $40,000 of income, in steps of $10', () => {
+    // 15,000 x 15,761.14 / 55,000 = 4,298.49 comes off as 4,290: 10,710.
+    // Taxable 45,051.14 x 5.21% less 966
+    const r = person('SC', 'single', PROFIT_60K)
+
+    expect(cents(r.taxableIncome)).toBe(45_051.14)
+    expect(cents(r.incomeTax)).toBe(1381.16)
+  })
+
+  test('uses $30,000 above $80,000 for a couple, $22,500 above $60,000 for a head of household', () => {
+    // 30,000 x 31,522.27 / 110,000 = 8,596.98 comes off as 8,590. Taxable 90,112.27
+    expect(cents(person('SC', 'joint', { agi: 111_522.27 }).incomeTax)).toBe(3728.85)
+    // The whole 22,500. Taxable 33,261.14
+    expect(cents(person('SC', 'head', PROFIT_60K).incomeTax)).toBe(766.91)
+  })
+
+  test('is 1.99% under $30,000 of taxable income', () => {
+    // 27,880.57 - 15,000 = 12,880.57
+    expect(cents(person('SC', 'single', { agi: 27_880.57 }).incomeTax)).toBe(256.32)
+    // Both lines of the schedule give 597 at 30,000
+    expect(cents(person('SC', 'single', { agi: 39_999.99 }).incomeTax)).toBe(497.5)
+  })
+
+  test('keeps the whole deduction until $10 would come off, and gives none from $95,000', () => {
+    expect(cents(person('SC', 'single', { agi: 40_000 }).incomeTax)).toBe(497.5)
+    // 15,000 x 5 / 55,000 = 1.36 comes off as nothing
+    expect(cents(person('SC', 'single', { agi: 40_005 }).incomeTax)).toBe(497.6)
+    // 14,999.73 comes off as 14,990. Taxable 94,989
+    expect(cents(person('SC', 'single', { agi: 94_999 }).incomeTax)).toBe(3982.93)
+    expect(cents(person('SC', 'single', { agi: 95_000 }).incomeTax)).toBe(3983.5)
+    expect(cents(person('SC', 'single', { agi: 139_402.84 }).incomeTax)).toBe(6296.89)
+  })
+
+  test('taxes tips in full', () => {
+    expect(cents(person('SC', 'single', { ...PROFIT_60K, tips: 12_000, tipsDeduction: 12_000 }).incomeTax)).toBe(1381.16)
+  })
+
+  describe('when both spouses earn, gives the two wage earner credit', () => {
+    test('0.7% of the smaller earned income', () => {
+      // Deduction 30,000 - 4,290. Taxable 70,051.14: 2,683.66, less 0.7% x 40,000
+      const r = person('SC', 'joint', { agi: 95_761.14, profit: 60_000, halfSe: 4_238.86, wages: 40_000, spouseWages: 40_000 })
+
+      expect(cents(r.incomeTax)).toBe(2403.66)
+    })
+
+    test('counting the barber at profit less half of the self-employment tax', () => {
+      // Deduction 30,000 - 14,560. Taxable 117,961.30: 5,179.78, less 0.7% x 45,761.30
+      const r = person('SC', 'joint', { agi: 133_401.3, profit: 49_240, halfSe: 3_478.7, wages: 87_640, spouseWages: 87_640 })
+
+      expect(cents(r.incomeTax)).toBe(4859.45)
+    })
+
+    test('counting no more than $50,000: $350 at most', () => {
+      // No deduction left. 201,522.27 x 5.21% less 966 = 9,533.31
+      const r = person('SC', 'joint', { agi: 201_522.27, profit: 120_000, halfSe: 8_477.73, wages: 90_000, spouseWages: 90_000 })
+
+      expect(cents(r.incomeTax)).toBe(9183.31)
+    })
+  })
+})
+
 describe('local income taxes', () => {
   test('are named where a city, school district or municipality charges one, and never worked out', () => {
     expect(person('MI', 'single', PROFIT_60K).notInThisEstimate).toEqual(['mi-city-income-tax'])
@@ -710,7 +971,8 @@ describe('local income taxes', () => {
     ])
     expect(person('IN', 'single', PROFIT_60K).notInThisEstimate).toEqual(['in-county-income-tax'])
     expect(person('MO', 'single', PROFIT_60K).notInThisEstimate).toEqual(['mo-city-earnings-tax'])
-    for (const code of ['CA', 'GA', 'NJ', 'VA'] as const) {
+    expect(person('KY', 'single', PROFIT_60K).notInThisEstimate).toEqual(['ky-local-occupational-tax'])
+    for (const code of ['CA', 'GA', 'LA', 'MN', 'NJ', 'SC', 'VA', 'WI'] as const) {
       expect(person(code, 'single', PROFIT_60K).notInThisEstimate, code).toEqual([])
     }
   })
@@ -811,7 +1073,7 @@ describe('a state whose rules are not checked yet', () => {
 
   test('is not in the list of covered states until it has been', () => {
     expect([...COVERED_STATES].sort()).toEqual(
-      ['AK', 'AZ', 'CA', 'FL', 'GA', 'IL', 'IN', 'MI', 'MO', 'NC', 'NH', 'NJ', 'NV', 'NY', 'OH', 'PA', 'SD', 'TN', 'TX', 'VA', 'WA', 'WY'],
+      ['AK', 'AZ', 'CA', 'FL', 'GA', 'IL', 'IN', 'KY', 'LA', 'MI', 'MN', 'MO', 'NC', 'NH', 'NJ', 'NV', 'NY', 'OH', 'PA', 'SC', 'SD', 'TN', 'TX', 'VA', 'WA', 'WI', 'WY'],
     )
   })
 })

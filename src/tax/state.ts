@@ -78,6 +78,31 @@ import {
 //                   deduction; $1,400 more for a head of household; a
 //                   couple's income split between them by whole percentages
 //                   and each share taxed on the chart by itself.
+//   Louisiana       2026 Form IT-540ES worksheet: standard deduction $12,875,
+//                   $25,750 joint or head of household; "Multiply Line 4 by
+//                   .03". The 2026 return itself is not posted yet.
+//   Kentucky        KRS 141.020: "three and one-half percent (3.5%) of net
+//                   income"; 2026 Form 740-ES: "the standard deduction of
+//                   $3,360.00"; KRS 141.019 leaves out the federal tips
+//                   deduction by name. The 2026 return is not posted yet: the
+//                   two ways a couple can file are from the 2025 packet.
+//   Minnesota       2026 Form M1 instructions: standard deduction $15,300,
+//                   $30,600 joint, $23,000 head of household, cut above
+//                   $244,400 of income (worksheets A and B); four rate
+//                   schedules. Schedule M1MA: the marriage credit and the
+//                   table it prints.
+//   Wisconsin       2026 Form 1 instructions: the Standard Deduction Table, a
+//                   $700 exemption each, the rate schedules as printed on
+//                   Form 1-ES. Form 1, Schedule 2: the married couple credit,
+//                   3% of the smaller earned income up to $16,000.
+//   South Carolina  Information Letter 26-20 on Act 110 of 2026: the return
+//                   starts from federal adjusted gross income; the South
+//                   Carolina Income Adjusted Deduction ($15,000, $30,000
+//                   joint, $22,500 head of household) shrinks with income,
+//                   "rounded down to the next lowest $10"; "1.99% times
+//                   taxable income" under $30,000, then "(5.21% times taxable
+//                   income) minus $966". S.C. Code 12-6-3330: the two wage
+//                   earner credit. The public 2026 return is not posted yet.
 //   No income tax   Alaska, Florida, Nevada, New Hampshire, South Dakota,
 //                   Tennessee, Texas, Washington, Wyoming.
 // Sources and quotes: big-bets-research/job1-tax/state-facts.
@@ -87,10 +112,15 @@ import {
 // blindness amounts, anything that needs to know about the home (New
 // Jersey's property tax deduction, Indiana's renter's deduction), credits
 // (among them Pennsylvania's tax forgiveness, Ohio's joint filing credit, New
-// York's household credit, California's renter's credit and Virginia's credit
-// for low-income individuals), and the whole-dollar rounding of a return, tax
-// tables included: California, New York and New Jersey read the tax from a
-// table at lower incomes, which can differ from the schedule by a few dollars.
+// York's household credit, California's renter's credit, Virginia's credit
+// for low-income individuals and Kentucky's family size credit), and the
+// whole-dollar rounding of a return, tax tables included: California, New
+// York, New Jersey, Minnesota and Wisconsin read the tax from a table at lower
+// incomes, which can differ from the schedule by a few dollars. Two tables
+// are followed, because the state leaves no other way to the figure:
+// Wisconsin's standard deduction and Minnesota's marriage credit. Also left
+// out: South Carolina's flat 3% on active trade or business income, which a
+// filer may choose each year in place of the ordinary rates.
 // City, county, school district and other local income taxes are named, never
 // worked out. None of these states allows the federal business income
 // deduction; Missouri gives one of its own.
@@ -154,6 +184,7 @@ export type OtherStateTax =
   | 'ny-new-york-city-business-tax'
   | 'in-county-income-tax'
   | 'mo-city-earnings-tax'
+  | 'ky-local-occupational-tax'
 
 const people = (status: FilingStatus) => (status === 'joint' ? 2 : 1)
 
@@ -497,6 +528,214 @@ function missouri(f: Figures): Worked {
   return { taxableIncome, incomeTax }
 }
 
+// Kentucky Form 740. One standard deduction a taxpayer, not doubled on a joint
+// return; a head of household files as single.
+const KENTUCKY = { rate: 0.035, standardDeduction: 3_360 }
+
+function kentucky(f: Figures): Worked {
+  const { rate, standardDeduction } = KENTUCKY
+  let taxableIncome = atLeastZero(f.adjustedGrossIncome - standardDeduction)
+  if (f.status === 'joint' && f.spouseWages > 0) {
+    // "Married filing separately on this combined return": each spouse's
+    // income in its own column, with a deduction each. A couple takes
+    // whichever way comes to less.
+    const yours = f.adjustedGrossIncome - f.spouseWages
+    const apart = atLeastZero(yours - standardDeduction) + atLeastZero(f.spouseWages - standardDeduction)
+    taxableIncome = Math.min(taxableIncome, apart)
+  }
+  return { taxableIncome, incomeTax: taxableIncome * rate }
+}
+
+// Minnesota Form M1 for 2026.
+const MINNESOTA = {
+  standardDeduction: { single: 15_300, joint: 30_600, head: 23_000 },
+  // Worksheets A and B for line 4: above this much income the deduction
+  // loses 3% of the next 93,400 and 10% of the rest, 80% of itself at most,
+  // and exactly that over 1,107,750.
+  deductionShrinksOver: 244_400,
+  firstStep: 93_400,
+  firstRate: 0.03,
+  thenRate: 0.1,
+  mostCut: 0.8,
+  allCutOver: 1_107_750,
+  brackets: {
+    single: [
+      [0, 0, 0.0535],
+      [33_310, 1_782.09, 0.068],
+      [109_430, 6_958.25, 0.0785],
+      [203_150, 14_315.27, 0.0985],
+    ],
+    joint: [
+      [0, 0, 0.0535],
+      [48_700, 2_605.45, 0.068],
+      [193_480, 12_450.49, 0.0785],
+      [337_930, 23_789.82, 0.0985],
+    ],
+    head: [
+      [0, 0, 0.0535],
+      [41_010, 2_194.04, 0.068],
+      [164_800, 10_611.76, 0.0785],
+      [270_060, 18_874.67, 0.0985],
+    ],
+  },
+  // Schedule M1MA
+  marriageCredit: {
+    lesserAtLeast: 31_000,
+    taxableAtLeast: 49_000,
+    // Under this much of lesser income the credit comes from a table, with
+    // rows 1,000 wide and columns 10,000 wide, the last one open.
+    tableUnder: 125_000,
+    tableRow: 1_000,
+    tableColumn: 10_000,
+    lastColumnFrom: 339_000,
+    halfOfJointDeduction: 15_300,
+    upTo: 1_894,
+  },
+} satisfies Record<string, unknown> & { brackets: Record<FilingStatus, readonly Bracket[]> }
+
+// What a couple saves when the lesser income is taxed on the single schedule
+// by itself. The table the state prints is this same sum, worked at the
+// middle of each row and column and rounded to a dollar (all 2,160 cells of
+// the 2026 table checked).
+function minnesotaMarriageCredit(f: Figures, taxableIncome: number, tax: number): number {
+  const rules = MINNESOTA.marriageCredit
+  if (f.status !== 'joint') return 0
+  // Line 2: self-employment income less the deduction for half of the tax on it.
+  const yours = f.wages - f.spouseWages + f.netProfit - f.halfOfSelfEmploymentTax
+  let lesser = Math.min(yours, f.spouseWages)
+  if (lesser < rules.lesserAtLeast || taxableIncome < rules.taxableAtLeast) return 0
+
+  const fromTable = lesser < rules.tableUnder
+  let taxable = taxableIncome
+  let jointTax = tax
+  if (fromTable) {
+    lesser = Math.floor(lesser / rules.tableRow) * rules.tableRow + rules.tableRow / 2
+    const column = Math.floor((Math.min(taxable, rules.lastColumnFrom) - rules.taxableAtLeast) / rules.tableColumn)
+    taxable = rules.taxableAtLeast + column * rules.tableColumn + rules.tableColumn / 2
+    jointTax = fromSchedule(taxable, MINNESOTA.brackets.joint)
+  }
+  const first = lesser - rules.halfOfJointDeduction
+  const rest = taxable - first
+  if (rest <= 0) return 0
+  const single = MINNESOTA.brackets.single
+  const credit = Math.min(atLeastZero(jointTax - fromSchedule(first, single) - fromSchedule(rest, single)), rules.upTo)
+  return fromTable ? Math.round(credit) : credit
+}
+
+function minnesota(f: Figures): Worked {
+  const rules = MINNESOTA
+  const income = f.adjustedGrossIncome
+  const full = rules.standardDeduction[f.status]
+  const over = atLeastZero(income - rules.deductionShrinksOver)
+  const cut =
+    income > rules.allCutOver
+      ? rules.mostCut * full
+      : Math.min(rules.firstRate * Math.min(over, rules.firstStep) + rules.thenRate * atLeastZero(over - rules.firstStep), rules.mostCut * full)
+  const taxableIncome = atLeastZero(income - (full - cut))
+  const tax = fromSchedule(taxableIncome, rules.brackets[f.status])
+  return { taxableIncome, incomeTax: atLeastZero(tax - minnesotaMarriageCredit(f, taxableIncome, tax)) }
+}
+
+// Wisconsin Form 1 for 2026.
+const WISCONSIN_SINGLE: readonly Bracket[] = [
+  [0, 0, 0.035],
+  [15_110, 528.85, 0.044],
+  [51_950, 2_149.81, 0.053],
+  [332_720, 17_030.62, 0.0765],
+]
+
+const WISCONSIN = {
+  // The Standard Deduction Table: the whole amount, then less by this share
+  // of income over the line. Rows are 500 wide and hold the figure for the
+  // middle of the row, to the dollar; the joint column's last row ends early.
+  deduction: {
+    single: [13_960, 0.12, 20_120],
+    joint: [25_840, 0.19778, 29_040],
+    head: [18_030, 0.22515, 20_120],
+  },
+  tableRow: 500,
+  tableEnds: 159_690,
+  exemption: 700,
+  brackets: {
+    single: WISCONSIN_SINGLE,
+    joint: [
+      [0, 0, 0.035],
+      [20_150, 705.25, 0.044],
+      [69_260, 2_866.09, 0.053],
+      [443_630, 22_707.7, 0.0765],
+    ],
+    head: WISCONSIN_SINGLE,
+  },
+  // Form 1, Schedule 2
+  coupleCredit: { rate: 0.03, upTo: 16_000 },
+} satisfies Record<string, unknown> & { brackets: Record<FilingStatus, readonly Bracket[]> }
+
+function wisconsinStandardDeduction(status: FilingStatus, income: number): number {
+  const rules = WISCONSIN
+  if (income >= rules.tableEnds) return 0
+  const from = Math.floor(income / rules.tableRow) * rules.tableRow
+  const middle = (from + Math.min(from + rules.tableRow, rules.tableEnds)) / 2
+  const at = ([whole, share, over]: readonly number[]) => whole - share * atLeastZero(middle - over)
+  // A head of household never gets less than a single filer.
+  const deduction = status === 'head' ? Math.max(at(rules.deduction.head), at(rules.deduction.single)) : at(rules.deduction[status])
+  return Math.round(atLeastZero(deduction))
+}
+
+function wisconsin(f: Figures): Worked {
+  const rules = WISCONSIN
+  const income = f.adjustedGrossIncome
+  const taxableIncome = atLeastZero(income - wisconsinStandardDeduction(f.status, income) - rules.exemption * people(f.status))
+  const tax = fromSchedule(taxableIncome, rules.brackets[f.status])
+
+  // Schedule 2: earned income is wages and the net profit, each spouse's own.
+  let credit = 0
+  if (f.status === 'joint') {
+    const yours = f.wages - f.spouseWages + f.netProfit
+    const smaller = Math.min(yours, f.spouseWages, rules.coupleCredit.upTo)
+    credit = rules.coupleCredit.rate * atLeastZero(smaller)
+  }
+  return { taxableIncome, incomeTax: atLeastZero(tax - credit) }
+}
+
+// South Carolina Form SC1040 for 2026, the first year under Act 110.
+const SOUTH_CAROLINA = {
+  // The South Carolina Income Adjusted Deduction: the whole amount up to this
+  // much income, then less by its share of the income above it, the cut
+  // rounded down to 10 dollars. Nothing is left once the income above the
+  // line reaches `across`.
+  deduction: {
+    single: { whole: 15_000, over: 40_000, across: 55_000 },
+    joint: { whole: 30_000, over: 80_000, across: 110_000 },
+    head: { whole: 22_500, over: 60_000, across: 82_500 },
+  },
+  cutStep: 10,
+  // Printed as 5.21% of taxable income less 966 from 30,000.
+  brackets: [
+    [0, 0, 0.0199],
+    [30_000, 597, 0.0521],
+  ],
+  twoEarnerCredit: { rate: 0.007, upTo: 50_000 },
+} satisfies Record<string, unknown> & { brackets: readonly Bracket[] }
+
+function southCarolina(f: Figures): Worked {
+  const rules = SOUTH_CAROLINA
+  const income = f.adjustedGrossIncome
+  const { whole, over, across } = rules.deduction[f.status]
+  const cut = Math.min(whole, Math.floor((whole * atLeastZero(income - over)) / across / rules.cutStep + 1e-9) * rules.cutStep)
+  const taxableIncome = atLeastZero(income - (whole - cut))
+  const tax = fromSchedule(taxableIncome, rules.brackets)
+
+  // Each spouse's earned income, the barber's after the deduction for half
+  // of the self-employment tax. No credit unless both have some.
+  let credit = 0
+  if (f.status === 'joint') {
+    const yours = f.wages - f.spouseWages + f.netProfit - f.halfOfSelfEmploymentTax
+    const smaller = Math.min(yours, f.spouseWages)
+    if (smaller > 0) credit = rules.twoEarnerCredit.rate * Math.min(smaller, rules.twoEarnerCredit.upTo)
+  }
+  return { taxableIncome, incomeTax: atLeastZero(tax - credit) }
+}
+
 const NO_INCOME_TAX: StateRules = { rate: 0 }
 
 const STATE_RULES = {
@@ -525,6 +764,12 @@ const STATE_RULES = {
       subtractsFederalTips: true,
       notInThisEstimate: ['in-county-income-tax'],
     },
+    // Counties and cities charge an occupational license tax on net profits.
+    KY: { ownWay: kentucky, notInThisEstimate: ['ky-local-occupational-tax'] },
+    LA: {
+      rate: 0.03,
+      standardDeduction: { single: 12_875, joint: 25_750, head: 25_750 },
+    },
     // 24 cities charge an income tax of their own, Detroit the highest.
     MI: {
       rate: 0.0425,
@@ -533,6 +778,7 @@ const STATE_RULES = {
       addsBackHalfOfSelfEmploymentTax: true,
       notInThisEstimate: ['mi-city-income-tax'],
     },
+    MN: { ownWay: minnesota },
     // Kansas City and St. Louis charge an earnings tax.
     MO: { ownWay: missouri, notInThisEstimate: ['mo-city-earnings-tax'] },
     NC: {
@@ -559,6 +805,7 @@ const STATE_RULES = {
     OH: { ownWay: ohio, notInThisEstimate: ['oh-city-income-tax', 'oh-school-district-income-tax'] },
     // A local earned income tax nearly everywhere; Philadelphia has its own.
     PA: { ownWay: pennsylvania, notInThisEstimate: ['pa-local-income-tax'] },
+    SC: { ownWay: southCarolina },
     SD: NO_INCOME_TAX,
     // Business tax, from $100,000 of receipts in a county or city.
     TN: { rate: 0, notInThisEstimate: ['tn-business-tax'] },
@@ -566,6 +813,7 @@ const STATE_RULES = {
     VA: { ownWay: virginia },
     // Business and occupation tax on gross receipts.
     WA: { rate: 0, notInThisEstimate: ['wa-business-and-occupation-tax'] },
+    WI: { ownWay: wisconsin },
     WY: NO_INCOME_TAX,
   },
 } as const satisfies Record<number, Record<string, StateRules>>

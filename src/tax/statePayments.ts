@@ -26,6 +26,17 @@
 //   Indiana         Form ES-40: "more than $1,000"; 110% over $150,000.
 //   Missouri        Form MO-1040ES: "$100.00 or more"; last year's tax counts
 //                   only if that return "showed a tax liability".
+//   Louisiana       Form IT-540ES: "exceed $1,000 for a single filer or
+//                   $2,000 for joint filers". Act 307 of 2026 put 70% in
+//                   place of 90% for this year's tax, from 2026.
+//   Kentucky        Form 740-ES: "$500 or less, no payment is required"; 110%
+//                   of last year over $150,000.
+//   Minnesota       The Department's estimated tax page: "$500 or more"; Minn.
+//                   Stat. 289A.25: 110% over $150,000.
+//   Wisconsin       Form 1-ES: "at least $500"; no 110% rule.
+//   South Carolina  Form SC1040ES: "$100 or more"; 110% of last year over
+//                   $150,000. S.C. Code 12-6-3910 follows the federal rules
+//                   with a small amount of one hundred dollars.
 //
 // The amount is the smallest that keeps the state from charging a penalty or
 // interest, the same idea as the federal plan. Left out: the methods for
@@ -42,7 +53,7 @@ type Part = readonly [due: string, share: number]
 type PaymentRules = {
   // Payments are asked for when the tax still owed after withholding is at
   // least `from`, or more than `over`.
-  owed: { from: number } | { over: number }
+  owed: { from: number } | { over: number | Record<FilingStatus, number> }
   // The share of this year's tax that is enough.
   shareOfThisYear: number
   // Last year's tax is enough too: all of it, or this much more of it when
@@ -90,7 +101,10 @@ const PAYMENT_RULES: Record<2026, Record<StateCode, PaymentRules | null>> = {
     GA: { owed: { over: 0 }, shareOfThisYear: 0.7 },
     IL: { owed: { over: 1_000 }, shareOfThisYear: 0.9 },
     IN: { owed: { over: 1_000 }, shareOfThisYear: 0.9, higherIncome: OVER_150_000 },
+    KY: { owed: { over: 500 }, shareOfThisYear: 0.9, higherIncome: OVER_150_000 },
+    LA: { owed: { over: { single: 1_000, joint: 2_000, head: 1_000 } }, shareOfThisYear: 0.7 },
     MI: { owed: { over: 500 }, shareOfThisYear: 0.9, higherIncome: OVER_150_000 },
+    MN: { owed: { from: 500 }, shareOfThisYear: 0.9, higherIncome: OVER_150_000 },
     MO: { owed: { from: 100 }, shareOfThisYear: 0.9, lastYearMustHaveOwed: true },
     NC: { owed: { from: 1_000 }, shareOfThisYear: 0.9 },
     NH: null,
@@ -99,6 +113,7 @@ const PAYMENT_RULES: Record<2026, Record<StateCode, PaymentRules | null>> = {
     NY: { owed: { from: 300 }, shareOfThisYear: 0.9, higherIncome: OVER_150_000 },
     OH: { owed: { over: 500 }, shareOfThisYear: 0.9 },
     PA: { owed: { from: 430 }, shareOfThisYear: 0.9 },
+    SC: { owed: { from: 100 }, shareOfThisYear: 0.9, higherIncome: OVER_150_000 },
     SD: null,
     TN: null,
     TX: null,
@@ -108,6 +123,7 @@ const PAYMENT_RULES: Record<2026, Record<StateCode, PaymentRules | null>> = {
       parts: [['2026-05-01', 0.25], ...QUARTERS.slice(1)],
     },
     WA: null,
+    WI: { owed: { from: 500 }, shareOfThisYear: 0.9 },
     WY: null,
   },
 }
@@ -141,7 +157,8 @@ export function stateEstimatedPayments(input: StatePaymentsInput): QuarterlyPlan
   if (rules === null) return none
 
   const owed = inCents(stateTax - withheld)
-  const enoughOwed = 'from' in rules.owed ? owed >= inCents(rules.owed.from) : owed > inCents(rules.owed.over)
+  const line = 'from' in rules.owed ? rules.owed.from : typeof rules.owed.over === 'number' ? rules.owed.over : rules.owed.over[input.filingStatus]
+  const enoughOwed = 'from' in rules.owed ? owed >= inCents(line) : owed > inCents(line)
   if (!enoughOwed) return none
 
   if (rules.onlyWithIncomeOver) {

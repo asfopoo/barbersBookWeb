@@ -18,6 +18,11 @@ import { stateEstimatedPayments } from './statePayments'
 //   Virginia        Form 760ES
 //   Indiana         Form ES-40 and Schedule IT-2210
 //   Missouri        Form MO-1040ES
+//   Louisiana       Form IT-540ES instructions; Act 307 of 2026 (70%)
+//   Kentucky        Form 740-ES instructions
+//   Minnesota       the Department's estimated tax page; Minn. Stat. 289A.25
+//   Wisconsin       Form 1-ES instructions
+//   South Carolina  Form SC1040ES; S.C. Code 12-6-3910
 
 const USUAL_DATES = ['2026-04-15', '2026-06-15', '2026-09-15', '2027-01-15']
 
@@ -51,6 +56,10 @@ describe('state estimated payments for 2026', () => {
     ['IN', 'more than $1,000', 1_000, 1_000.01, 225.01],
     ['NC', '$1,000 or more', 999.99, 1_000, 225],
     ['MI', 'more than $500', 500, 500.01, 112.51],
+    ['KY', 'more than $500', 500, 500.01, 112.51],
+    ['MN', '$500 or more', 499.99, 500, 112.5],
+    ['WI', 'at least $500', 499.99, 500, 112.5],
+    ['SC', '$100 or more', 99.99, 100, 22.5],
     ['OH', 'more than $500', 500, 500.01, 112.51],
     ['CA', 'at least $500', 499.99, 500, 135],
     ['PA', '$430 or greater', 429.99, 430, 96.75],
@@ -72,6 +81,15 @@ describe('state estimated payments for 2026', () => {
     expect(amounts('NJ', { tax: 2_000 })).toEqual([400, 400, 400, 400])
   })
 
+  test('are 70% of the year in Louisiana, asked for over $1,000 owed, or $2,000 for a couple', () => {
+    expect(plan('LA', { tax: 1_000 }).required).toBe(false)
+    // 70% of 1,000.01 is 700.007
+    expect(amounts('LA', { tax: 1_000.01 })).toEqual([175.01, 175.01, 175.01, 175.01])
+    expect(plan('LA', { tax: 1_000.01, status: 'head' }).required).toBe(true)
+    expect(plan('LA', { tax: 2_000, status: 'joint' }).required).toBe(false)
+    expect(amounts('LA', { tax: 2_000.01, status: 'joint' })).toEqual([350.01, 350.01, 350.01, 350.01])
+  })
+
   test('count what an employer withholds', () => {
     // 90% of 5,000 is 4,500; 2,000 is withheld
     expect(amounts('IL', { tax: 5_000, withheld: 2_000 })).toEqual([625, 625, 625, 625])
@@ -84,9 +102,12 @@ describe('state estimated payments for 2026', () => {
 
     test("use last year's tax when that is the smaller amount", () => {
       expect(amounts('IL', { tax: 10_000, lastYear })).toEqual([1500, 1500, 1500, 1500])
+      // No 110% rule in Wisconsin or Louisiana either
+      expect(amounts('WI', { tax: 10_000, lastYear })).toEqual([1500, 1500, 1500, 1500])
+      expect(amounts('LA', { tax: 10_000, lastYear })).toEqual([1500, 1500, 1500, 1500])
     })
 
-    test.each(['MI', 'NY', 'IN'] as const)("%s asks for 110% of it when last year's income was over 150,000 dollars", (state) => {
+    test.each(['MI', 'NY', 'IN', 'KY', 'MN', 'SC'] as const)("%s asks for 110% of it when last year's income was over 150,000 dollars", (state) => {
       expect(amounts(state, { tax: 10_000, lastYear })).toEqual([1650, 1650, 1650, 1650])
       expect(amounts(state, { tax: 10_000, lastYear: { tax: 6_000, agi: 150_000 } })).toEqual([1500, 1500, 1500, 1500])
     })
