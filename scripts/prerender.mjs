@@ -1,7 +1,8 @@
 // Renders the public pages to static HTML after `vite build`, so crawlers and
-// link previews get real content and per-page tags. Also writes the SPA shell
-// (spa.html) used for every other route, sitemap.xml, and the plain-text
-// summaries for AI assistants (llms.txt and llms-full.txt).
+// link previews get real content and per-page tags. Also writes the empty
+// page shells the browser-only routes start from (spa.html and the invite
+// shells), 404.html for every address that does not exist, sitemap.xml, and
+// the plain-text summaries for AI assistants (llms.txt and llms-full.txt).
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -10,7 +11,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const dist = path.join(root, 'dist')
 const serverEntry = path.join(root, 'dist-ssr', 'entry-server.js')
 
-const { render, ROUTES, jsonLd, llmsTxt, llmsFullTxt, SITE_URL, OG_IMAGE } = await import(pathToFileURL(serverEntry).href)
+const { render, ROUTES, SHELLS, NOT_FOUND, jsonLd, llmsTxt, llmsFullTxt, SITE_URL, OG_IMAGE } = await import(pathToFileURL(serverEntry).href)
 
 const template = fs.readFileSync(path.join(dist, 'index.html'), 'utf8')
 
@@ -19,6 +20,24 @@ const abs = (p) => SITE_URL + p
 
 const esc = (s) =>
   s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+
+const NOINDEX = '<meta name="robots" content="noindex" />'
+
+// What a messaging app or a social site reads to draw a link preview.
+function previewTags({ title, description }) {
+  return [
+    `<meta property="og:site_name" content="Barber's Book" />`,
+    `<meta property="og:title" content="${esc(title)}" />`,
+    `<meta property="og:description" content="${esc(description)}" />`,
+    `<meta property="og:image" content="${OG_IMAGE}" />`,
+    `<meta property="og:image:width" content="1200" />`,
+    `<meta property="og:image:height" content="630" />`,
+    `<meta name="twitter:card" content="summary_large_image" />`,
+    `<meta name="twitter:title" content="${esc(title)}" />`,
+    `<meta name="twitter:description" content="${esc(description)}" />`,
+    `<meta name="twitter:image" content="${OG_IMAGE}" />`,
+  ]
+}
 
 function headTags(route) {
   const url = abs(route.path)
@@ -32,17 +51,8 @@ function headTags(route) {
       .filter((l) => l !== 'x-default' && l !== route.lang)
       .map((l) => `<meta property="og:locale:alternate" content="${OG_LOCALE[l]}" />`),
     `<meta property="og:type" content="${route.guide && route.guide !== 'faq' ? 'article' : 'website'}" />`,
-    `<meta property="og:site_name" content="Barber's Book" />`,
     `<meta property="og:url" content="${url}" />`,
-    `<meta property="og:title" content="${esc(route.title)}" />`,
-    `<meta property="og:description" content="${esc(route.description)}" />`,
-    `<meta property="og:image" content="${OG_IMAGE}" />`,
-    `<meta property="og:image:width" content="1200" />`,
-    `<meta property="og:image:height" content="630" />`,
-    `<meta name="twitter:card" content="summary_large_image" />`,
-    `<meta name="twitter:title" content="${esc(route.title)}" />`,
-    `<meta name="twitter:description" content="${esc(route.description)}" />`,
-    `<meta name="twitter:image" content="${OG_IMAGE}" />`,
+    ...previewTags(route),
   ]
   for (const ld of jsonLd(route)) {
     tags.push(`<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>`)
@@ -50,22 +60,33 @@ function headTags(route) {
   return tags.join('\n    ')
 }
 
-function page(route) {
+// The template with one page's language, title, description, extra head tags
+// and body. The replacements are functions so a "$" in the copy (a price) is
+// never read as a replacement pattern.
+function html({ lang, title, description }, head, body) {
   return template
-    .replace('<html lang="en">', `<html lang="${route.lang}">`)
-    .replace(/<title>.*?<\/title>/s, `<title>${esc(route.title)}</title>`)
-    .replace(/<meta name="description" content=".*?" \/>/s, `<meta name="description" content="${esc(route.description)}" />`)
-    .replace('<!--seo-head-->', headTags(route))
-    .replace('<!--app-html-->', render(route.path))
+    .replace('<html lang="en">', () => `<html lang="${lang}">`)
+    .replace(/<title>.*?<\/title>/s, () => `<title>${esc(title)}</title>`)
+    .replace(/<meta name="description" content=".*?" \/>/s, () => `<meta name="description" content="${esc(description)}" />`)
+    .replace('<!--seo-head-->', () => head)
+    .replace('<!--app-html-->', () => body)
 }
 
-// SPA shell for client-only routes (referral links, Stripe redirects, admin).
-fs.writeFileSync(
-  path.join(dist, 'spa.html'),
-  template
-    .replace('<!--seo-head-->', '<meta name="robots" content="noindex" />')
-    .replace('<!--app-html-->', ''),
-)
+const page = (route) => html(route, headTags(route), render(route.path))
+
+// Empty shells for the browser-only routes (invite links, Stripe redirects,
+// admin). vercel.json sends each route to its shell. An invite shell carries
+// preview tags, so a shared invite link shows a title and a picture.
+for (const shell of SHELLS) {
+  const head = [NOINDEX, `<meta property="og:locale" content="${OG_LOCALE[shell.lang]}" />`, ...(shell.preview ? previewTags(shell) : [])]
+  fs.writeFileSync(path.join(dist, shell.file), html(shell, head.join('\n    '), ''))
+  console.log(`wrote shell ${shell.file}`)
+}
+
+// The host serves this, with a 404 status, for any address that matches no
+// file and no rule in vercel.json.
+fs.writeFileSync(path.join(dist, '404.html'), html(NOT_FOUND, NOINDEX, render('/404')))
+console.log('wrote 404.html')
 
 for (const route of ROUTES) {
   const file = route.path === '/' ? 'index.html' : `${route.path.slice(1)}.html`

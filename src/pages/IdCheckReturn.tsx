@@ -4,8 +4,8 @@ import { track } from '../lib/analytics'
 // Stripe sends a barber here when they finish the photo ID check for no-show
 // protection (the server sets this page as the check's return address). The
 // check opened in their browser, so this page has one job: get them back into
-// the app, where the Booking screen asks how the check ended.
-export const ID_CHECK_RETURN_PATH = '/id-check-return'
+// the app, where the Booking screen asks how the check ended. Served at
+// /id-check-return (see routes.ts).
 
 const APP_LINK = 'barbersbook://booking-settings'
 

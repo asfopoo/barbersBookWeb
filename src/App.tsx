@@ -9,10 +9,12 @@ import TermsOfService from './pages/TermsOfService'
 import CookiePolicy from './pages/CookiePolicy'
 import StripeReturn from './pages/StripeReturn'
 import StripeRefresh from './pages/StripeRefresh'
-import HolidayOffer, { HOLIDAY_OFFER_PATH } from './pages/HolidayOffer'
-import IdCheckReturn, { ID_CHECK_RETURN_PATH } from './pages/IdCheckReturn'
+import HolidayOffer from './pages/HolidayOffer'
+import IdCheckReturn from './pages/IdCheckReturn'
 import Referral from './pages/Referral'
 import AffiliateStats from './pages/AffiliateStats'
+import NotFound from './pages/NotFound'
+import { CLIENT_ROUTE_PATHS as PATHS } from './routes'
 
 // The admin console is fetched only when an /admin address is opened, so the
 // public pages do not carry it.
@@ -44,26 +46,31 @@ function App() {
         {GUIDE_PAGES.map(({ path, id, lang }) => (
           <Route key={path} path={path} element={<GuidePage id={id} lang={lang} />} />
         ))}
-        <Route path="/r/:code" element={<Referral />} />
-        <Route path="/a/:token" element={<AffiliateStats />} />
-        
+        {/* Browser-only pages. Each also needs its line in vercel.json (see routes.ts). */}
+        <Route path={PATHS.invite} element={<Referral />} />
+        <Route path={PATHS.inviteEs} element={<Referral lang="es" />} />
+        <Route path={PATHS.affiliate} element={<AffiliateStats />} />
+
         {/* Stripe Connect redirect pages */}
-        <Route path="/stripe-return" element={<StripeReturn />} />
-        <Route path="/stripe-refresh" element={<StripeRefresh />} />
+        <Route path={PATHS.stripeReturn} element={<StripeReturn />} />
+        <Route path={PATHS.stripeRefresh} element={<StripeRefresh />} />
 
         {/* Where Stripe sends a barber after the photo ID check */}
-        <Route path={ID_CHECK_RETURN_PATH} element={<IdCheckReturn />} />
-        <Route path={HOLIDAY_OFFER_PATH} element={<HolidayOffer />} />
-        
+        <Route path={PATHS.idCheckReturn} element={<IdCheckReturn />} />
+        <Route path={PATHS.holidayOffer} element={<HolidayOffer />} />
+
         {/* Admin console: not linked from any public page */}
         <Route
-          path="/admin/*"
+          path={PATHS.admin}
           element={
             <Suspense fallback={null}>
               <AdminRoutes />
             </Suspense>
           }
         />
+
+        {/* Any other address does not exist. */}
+        <Route path="*" element={<NotFound />} />
       </Routes>
     </div>
   )

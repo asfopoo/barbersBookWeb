@@ -1,12 +1,16 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
+import { DICTS, type Lang } from '../i18n'
 import { track } from '../lib/analytics'
+import { browserLang } from '../lib/lang'
+import { inviteLinks } from '../lib/storeLinks'
 
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
-const APP_STORE_URL = 'https://apps.apple.com/us/app/barbers-book/id6740193881'
 // The app deep link only does anything on a phone.
 const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent)
-const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.thebarbersbook.app'
+
+const fill = (text: string, values: Record<string, string | number>) =>
+  text.replace(/\{(\w+)\}/g, (whole, key: string) => (key in values ? String(values[key]) : whole))
 
 // Landing page for barber-to-barber invites: thebarbersbook.com/r/CODE.
 // The code follows the visitor into the app two ways. On Android the Play
@@ -15,7 +19,14 @@ const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.thebar
 // signup screen asks for the code when it opens on the same network (server
 // referralVisitService). Neither is certain, so the code is still shown big
 // with one tap to copy, and the signup screen keeps its field.
-export default function Referral() {
+//
+// /es/r/CODE is the same page in Spanish, with a Spanish share preview. The
+// plain address follows the phone's language, because that is the address
+// the app shares today.
+export default function Referral({ lang: fixedLang }: { lang?: Lang }) {
+  const lang = fixedLang ?? browserLang(navigator.language)
+  const t = DICTS[lang].referral
+  const badges = DICTS[lang].badges
   const { code: rawCode = '' } = useParams()
   const code = rawCode.toUpperCase().replace(/[^A-Z0-9]/g, '')
   const [referrerName, setReferrerName] = useState<string | null>(null)
@@ -25,6 +36,11 @@ export default function Referral() {
   const [rewardMonths, setRewardMonths] = useState(1)
   const [valid, setValid] = useState<boolean | null>(null)
   const [copied, setCopied] = useState(false)
+
+  useEffect(() => {
+    document.title = t.shareTitle
+    document.documentElement.lang = lang
+  }, [t.shareTitle, lang])
 
   useEffect(() => {
     let cancelled = false
@@ -37,7 +53,7 @@ export default function Referral() {
         setIsAffiliate(body?.kind === 'affiliate')
         const months = Number(body?.rewardMonths) >= 1 ? Math.round(Number(body.rewardMonths)) : 1
         setRewardMonths(months)
-        track('referral_landing_viewed', { valid: !!body, kind: body?.kind ?? null, reward_months: months })
+        track('referral_landing_viewed', { valid: !!body, kind: body?.kind ?? null, reward_months: months, lang })
       })
       .catch(() => {
         if (!cancelled) setValid(null)
@@ -45,7 +61,7 @@ export default function Referral() {
     return () => {
       cancelled = true
     }
-  }, [code])
+  }, [code, lang])
 
   const copyCode = async () => {
     try {
@@ -58,16 +74,14 @@ export default function Referral() {
     }
   }
 
-  const playUrl = `${PLAY_STORE_URL}&referrer=${encodeURIComponent(`utm_source=referral&utm_medium=invite&utm_content=${code}`)}`
-  const reward = rewardMonths === 1 ? 'a free month' : `${rewardMonths} free months`
-  const heading = referrerName
-    ? `${referrerName} invited you to The Barber's Book`
-    : "You're invited to The Barber's Book"
+  const stores = inviteLinks(code)
+  const reward = rewardMonths === 1 ? t.rewardOne : fill(t.rewardMany, { months: rewardMonths })
+  const heading = referrerName ? fill(t.heading, { name: referrerName }) : t.headingNoName
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-950 via-gray-900 to-blue-950 text-white">
       <nav className="container mx-auto px-4 sm:px-6 py-6">
-        <a href="/" className="text-2xl font-bold">
+        <a href={lang === 'es' ? '/es' : '/'} className="text-2xl font-bold">
           ✂️ Barber's Book
         </a>
       </nav>
@@ -75,68 +89,60 @@ export default function Referral() {
       <main className="container mx-auto px-4 sm:px-6 pb-20 pt-6 max-w-xl">
         <h1 className="text-3xl sm:text-4xl font-bold leading-tight mb-4">{heading}</h1>
         <p className="text-lg text-gray-300 leading-relaxed mb-8">
-          Log every cut and tip, take bookings online, and run a digital waitlist from one app.
+          {t.intro}
           {valid !== false && (
             <>
-              {' '}Sign up with this code and {isAffiliate ? 'you get' : 'you both get'}{' '}
-              <strong className="text-white">{reward} of Premium</strong>.
+              {' '}{isAffiliate ? t.offerYou : t.offerBoth}{' '}
+              <strong className="text-white">{reward}</strong>.
             </>
           )}
         </p>
 
         {valid !== false && (
           <div className="bg-white/5 border border-white/10 rounded-2xl p-6 text-center mb-8">
-            <p className="text-sm uppercase tracking-wide text-gray-400 font-semibold">Your invite code</p>
+            <p className="text-sm uppercase tracking-wide text-gray-400 font-semibold">{t.codeLabel}</p>
             <p className="text-4xl font-extrabold tracking-widest my-3 select-all break-all">{code}</p>
             <button
               onClick={copyCode}
               className="bg-blue-600 hover:bg-blue-500 text-white font-semibold px-6 py-3 rounded-full transition w-full sm:w-auto"
             >
-              {copied ? 'Copied' : 'Copy code'}
+              {copied ? t.copied : t.copy}
             </button>
             <p className="text-sm text-gray-400 mt-4">
-              Your code should fill in by itself when you create your account. If it doesn't, tap{' '}
-              <span className="text-white">"Have an invite code?"</span> and paste it in.
+              {t.codeHelpBefore}{' '}
+              <span className="text-white">{t.codeHelpField}</span> {t.codeHelpAfter}
             </p>
           </div>
         )}
         {valid === false && (
           <p className="bg-yellow-500/10 border border-yellow-500/30 text-yellow-200 rounded-xl p-4 mb-8">
-            We couldn't find that invite code. You can still download the app and try Premium free for 14 days.
+            {t.invalid}
           </p>
         )}
 
         {valid !== false && (
-        <ol className="space-y-3 mb-10 text-gray-200">
-          <li>
-            <span className="text-blue-400 font-bold mr-2">1.</span>
-            Download the app and create your account with the code.
-          </li>
-          <li>
-            <span className="text-blue-400 font-bold mr-2">2.</span>
-            Log your cuts as you go. Once you've logged 5 cuts on 2 different days within 30 days, you're in.
-          </li>
-          <li>
-            <span className="text-blue-400 font-bold mr-2">3.</span>
-            {isAffiliate ? 'You get' : 'You both get'} {reward} of Premium, added automatically.
-          </li>
-        </ol>
+          <ol className="space-y-3 mb-10 text-gray-200">
+            <li>
+              <span className="text-blue-400 font-bold mr-2">1.</span>
+              {t.step1}
+            </li>
+            <li>
+              <span className="text-blue-400 font-bold mr-2">2.</span>
+              {t.step2}
+            </li>
+            <li>
+              <span className="text-blue-400 font-bold mr-2">3.</span>
+              {fill(isAffiliate ? t.step3You : t.step3Both, { reward })}
+            </li>
+          </ol>
         )}
 
         <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center mb-6">
-          <a href={APP_STORE_URL} onClick={() => track('referral_store_clicked', { store: 'ios' })}>
-            <img
-              src="https://tools.applemediaservices.com/api/badges/download-on-the-app-store/black/en-us?size=250x83&amp;releaseDate=1617926400"
-              alt="Download on the App Store"
-              className="h-[52px]"
-            />
+          <a href={stores.appStore} onClick={() => track('referral_store_clicked', { store: 'ios' })}>
+            <img src={badges.appStoreImg} alt={badges.appStoreAlt} className="h-[52px]" />
           </a>
-          <a href={playUrl} onClick={() => track('referral_store_clicked', { store: 'android' })}>
-            <img
-              src="https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png"
-              alt="Get it on Google Play"
-              className="h-[70px]"
-            />
+          <a href={stores.play} onClick={() => track('referral_store_clicked', { store: 'android' })}>
+            <img src={badges.playImg} alt={badges.playAlt} className="h-[70px]" />
           </a>
         </div>
         {isMobile && (
@@ -144,7 +150,7 @@ export default function Referral() {
             href={`barbersbook://register?ref=${encodeURIComponent(code)}`}
             className="text-sm text-gray-400 underline"
           >
-            Already have the app installed? Open it
+            {t.openApp}
           </a>
         )}
       </main>

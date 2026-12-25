@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom'
 import { DICTS, GUIDE_PAGES, GUIDES } from './i18n'
 import type { GuideId } from './i18n/guides'
 import { APP_STORE_URL, PLAY_URL } from './lib/storeLinks'
+import { isClientRoute, setsOwnTitle } from './routes'
 
 export const SITE_URL = 'https://www.thebarbersbook.com'
 export const OG_IMAGE = `${SITE_URL}/og.png`
@@ -79,6 +80,30 @@ export const ROUTES: RouteMeta[] = [
     indexable: true,
     lang: 'en',
   },
+]
+
+// The not-found page (pages/NotFound.tsx), written to 404.html. Not in ROUTES:
+// it has no address of its own and stays out of the sitemap.
+export const NOT_FOUND = {
+  lang: 'en' as const,
+  title: DICTS.en.notFound.metaTitle,
+  description: DICTS.en.notFound.body,
+}
+
+// Empty pages the browser-only routes start from (vercel.json sends each
+// route to one). `preview` shells carry the tags a messaging app reads to
+// draw a link preview; none of them is for search engines.
+export type Shell = { file: string; lang: 'en' | 'es'; title: string; description: string; preview: boolean }
+
+export const SHELLS: Shell[] = [
+  { file: 'spa.html', lang: 'en', title: ROUTES[0].title, description: ROUTES[0].description, preview: false },
+  ...(['en', 'es'] as const).map((lang) => ({
+    file: lang === 'es' ? 'spa-invite-es.html' : 'spa-invite.html',
+    lang,
+    title: DICTS[lang].referral.shareTitle,
+    description: DICTS[lang].referral.shareDescription,
+    preview: true,
+  })),
 ]
 
 const ORGANIZATION = {
@@ -235,16 +260,24 @@ export function jsonLd(route: RouteMeta): Record<string, unknown>[] {
   return []
 }
 
+// The title and description for an address, or null when the page sets its
+// own: the invite, affiliate, ID check and holiday offer pages, and the
+// not-found page that any unknown address gets.
+export function metaFor(pathname: string): RouteMeta | null {
+  const page = ROUTES.find((r) => r.path === pathname)
+  if (page) return page
+  if (setsOwnTitle(pathname)) return null
+  return isClientRoute(pathname) ? ROUTES[0] : null
+}
+
 // Keeps the title and description in sync on client-side navigation. The
 // prerendered HTML already has the right tags for the first load.
 export function useRouteMeta() {
   const { pathname } = useLocation()
 
   useEffect(() => {
-    // Private affiliate pages set their own title and robots tag, and the
-    // ID check return and holiday offer pages their own title and language.
-    if (pathname.startsWith('/a/') || pathname === '/id-check-return' || pathname === '/holiday-offer') return
-    const meta = ROUTES.find((r) => r.path === pathname) ?? ROUTES[0]
+    const meta = metaFor(pathname)
+    if (!meta) return
     document.title = meta.title
     document.documentElement.lang = meta.lang
     document.querySelector('meta[name="description"]')?.setAttribute('content', meta.description)

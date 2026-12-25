@@ -1,9 +1,23 @@
 User-agent: *
 Disallow: /admin
 Disallow: /r/
+Disallow: /es/r/
 Disallow: /stripe-return
 Disallow: /stripe-refresh
 Disallow: /id-check-return
 Disallow: /holiday-offer
+
+# Link previews. These fetch a page only when someone shares its link, and an
+# invite link (/r/CODE) shows no preview if they may not read it. Invite pages
+# still carry a noindex header, so they stay out of search.
+User-agent: facebookexternalhit
+User-agent: Facebot
+User-agent: Twitterbot
+User-agent: LinkedInBot
+User-agent: Slackbot
+User-agent: TelegramBot
+User-agent: WhatsApp
+User-agent: Discordbot
+Disallow: /admin
 
 Sitemap: https://www.thebarbersbook.com/sitemap.xml

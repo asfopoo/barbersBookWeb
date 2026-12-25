@@ -7,6 +7,7 @@ import GuidePage from './pages/Guide'
 import PrivacyPolicy from './pages/PrivacyPolicy'
 import TermsOfService from './pages/TermsOfService'
 import CookiePolicy from './pages/CookiePolicy'
+import NotFound from './pages/NotFound'
 import { GUIDE_PAGES } from './i18n'
 
 // Build-time renderer for the public pages (see scripts/prerender.mjs). It
@@ -17,6 +18,8 @@ const PAGES: Record<string, () => React.JSX.Element> = {
   '/privacy': PrivacyPolicy,
   '/terms': TermsOfService,
   '/cookies': CookiePolicy,
+  // written to 404.html, which the host serves for any address that does not exist
+  '/404': NotFound,
   ...Object.fromEntries(GUIDE_PAGES.map(({ path, id, lang }) => [path, () => <GuidePage id={id} lang={lang} />])),
 }
 
@@ -33,5 +36,5 @@ export function render(path: string): string {
   )
 }
 
-export { ROUTES, jsonLd, SITE_URL, OG_IMAGE } from './seo'
+export { ROUTES, SHELLS, NOT_FOUND, jsonLd, SITE_URL, OG_IMAGE } from './seo'
 export { llmsTxt, llmsFullTxt } from './llms'

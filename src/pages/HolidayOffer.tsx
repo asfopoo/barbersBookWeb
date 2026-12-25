@@ -3,8 +3,7 @@ import { track } from '../lib/analytics'
 
 // The button in the holiday offer email lands here: mail apps do not open
 // barbersbook:// links, so this page does it. The offer itself is in the app,
-// and the app decides who gets it.
-export const HOLIDAY_OFFER_PATH = '/holiday-offer'
+// and the app decides who gets it. Served at /holiday-offer (see routes.ts).
 
 const APP_LINK = 'barbersbook://holiday-offer?surface=email'
 
