@@ -4,8 +4,8 @@ import { StaticRouter } from 'react-router-dom'
 import App from './App'
 import { DICTS } from './i18n'
 import { notFoundLang } from './lib/lang'
-import { NOT_FOUND_ES_ID, showSpanishNotFound } from './lib/notFoundSwap'
-import { notFoundSpanish, render } from './entry-server'
+import { NOT_FOUND_ES_ID, NOT_FOUND_WAIT_CLASS, holdForSpanish, showSpanishNotFound } from './lib/notFoundSwap'
+import { notFoundHead, notFoundSpanish, render } from './entry-server'
 import { pageInAnotherCase } from './seo'
 import notFoundSource from './pages/NotFound.tsx?raw'
 
@@ -73,7 +73,7 @@ describe('the language of the not-found page', () => {
 // a few lines in it switch before anything is drawn.
 describe('the not-found file the host serves', () => {
   type FakeDoc = {
-    documentElement: { lang: string }
+    documentElement: { lang: string; classList: { add: (name: string) => void; remove: (name: string) => void; contains: (name: string) => boolean } }
     title: string
     root: { innerHTML: string }
     spanish: { innerHTML: string; getAttribute: (name: string) => string | null } | null
@@ -83,8 +83,12 @@ describe('the not-found file the host serves', () => {
   }
 
   const fakeDoc = (): FakeDoc => {
+    const classes = new Set<string>()
     const doc: FakeDoc = {
-      documentElement: { lang: 'en' },
+      documentElement: {
+        lang: 'en',
+        classList: { add: (name) => void classes.add(name), remove: (name) => void classes.delete(name), contains: (name) => classes.has(name) },
+      },
       title: 'Page not found',
       root: { innerHTML: '<h1>English</h1>' },
       spanish: {
@@ -161,6 +165,63 @@ describe('the not-found file the host serves', () => {
     standalone(doc, '/es/no-existe', 'en-US')
 
     expect(doc.documentElement.lang).toBe('es')
+  })
+
+  // The Spanish copy sits at the end of the file. On a slow line the English
+  // page above it can be drawn before the end arrives, so a Spanish reader's
+  // page is held back, from the head, until the switch has run.
+  test('holds the page back for a Spanish reader until the switch has run', () => {
+    const doc = fakeDoc()
+
+    holdForSpanish(doc as unknown as Document, '/es/no-existe', 'en-US')
+    expect(doc.documentElement.classList.contains(NOT_FOUND_WAIT_CLASS)).toBe(true)
+
+    showSpanishNotFound(doc as unknown as Document, '/es/no-existe', 'en-US')
+    expect(doc.documentElement.classList.contains(NOT_FOUND_WAIT_CLASS)).toBe(false)
+    expect(doc.root.innerHTML).toBe('<h1>Español</h1>')
+  })
+
+  test('holds nothing back for an English reader', () => {
+    const doc = fakeDoc()
+
+    holdForSpanish(doc as unknown as Document, '/no-such-page', 'en-US')
+
+    expect(doc.documentElement.classList.contains(NOT_FOUND_WAIT_CLASS)).toBe(false)
+  })
+
+  test('never leaves the page held back, even if the Spanish copy is missing', () => {
+    const doc = fakeDoc()
+    doc.spanish = null
+
+    holdForSpanish(doc as unknown as Document, '/es/no-existe', 'es-MX')
+    showSpanishNotFound(doc as unknown as Document, '/es/no-existe', 'es-MX')
+
+    expect(doc.documentElement.classList.contains(NOT_FOUND_WAIT_CLASS)).toBe(false)
+    expect(doc.root.innerHTML).toBe('<h1>English</h1>')
+  })
+
+  test('holds back by the same rule as the page itself', () => {
+    const cases: [string, string | undefined][] = [
+      ['/es/no-existe', 'en-US'], ['/es', 'en-US'], ['/no-such-page', 'es-MX'], ['/no-such-page', 'en-US'], ['/no-such-page', undefined], ['/essay', 'en-US'],
+    ]
+
+    for (const [path, language] of cases) {
+      const doc = fakeDoc()
+      holdForSpanish(doc as unknown as Document, path, language)
+      expect(doc.documentElement.classList.contains(NOT_FOUND_WAIT_CLASS), `${path} ${language}`).toBe(notFoundLang(path, language) === 'es')
+    }
+  })
+
+  test('the head of the file hides the page while it is held, and the lines there stand alone', () => {
+    const head = notFoundHead()
+
+    expect(head).toContain(`<style>.${NOT_FOUND_WAIT_CLASS} #root{visibility:hidden}</style>`)
+    expect(head).toMatch(/<script>[^<]*holdForSpanish[^<]*<\/script>/)
+
+    const standalone = new Function('doc', 'pathname', 'language', `return (${holdForSpanish.toString()})(doc, pathname, language)`)
+    const doc = fakeDoc()
+    standalone(doc, '/es/no-existe', 'en-US')
+    expect(doc.documentElement.classList.contains(NOT_FOUND_WAIT_CLASS)).toBe(true)
   })
 
   test('a page already switched to Spanish is taken over in Spanish', () => {

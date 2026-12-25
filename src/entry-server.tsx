@@ -9,7 +9,7 @@ import TermsOfService from './pages/TermsOfService'
 import CookiePolicy from './pages/CookiePolicy'
 import NotFound from './pages/NotFound'
 import { DICTS, GUIDE_PAGES } from './i18n'
-import { NOT_FOUND_ES_ID, showSpanishNotFound } from './lib/notFoundSwap'
+import { NOT_FOUND_ES_ID, NOT_FOUND_WAIT_CLASS, holdForSpanish, showSpanishNotFound } from './lib/notFoundSwap'
 
 // Build-time renderer for the public pages (see scripts/prerender.mjs). It
 // mirrors the markup App renders for these routes so the client can hydrate it.
@@ -40,6 +40,16 @@ export function render(path: string): string {
 }
 
 const attr = (text: string) => text.replace(/&/g, '&amp;').replace(/"/g, '&quot;')
+
+// What 404.html carries in its head: a line that holds the page back for a
+// Spanish reader, so the English page is never drawn first on a slow line,
+// and the style that does the holding. Without scripts nothing is held.
+export function notFoundHead(): string {
+  return [
+    `<style>.${NOT_FOUND_WAIT_CLASS} #root{visibility:hidden}</style>`,
+    `<script>(${holdForSpanish.toString()})(document, location.pathname, navigator.language)</script>`,
+  ].join('\n    ')
+}
 
 // What 404.html carries besides the English page: the Spanish page, held in a
 // <template>, and the few lines that show it before anything is drawn when
