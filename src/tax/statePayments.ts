@@ -21,6 +21,9 @@
 //   New York        Form IT-2105-I: "at least $300"; 110% over $150,000.
 //   New Jersey      Form NJ-1040-ES: "more than $400". Form NJ-2210: 80% of
 //                   this year or 100% of last year.
+//   Vermont         2026 Form IN-114 instructions: "100% of last year's tax
+//                   liability or 2) 90% of this year's"; nothing charged
+//                   when what is due "is less than $500".
 //   Virginia        Form 760ES: "more than $1,000"; the first payment is due
 //                   May 1.
 //   Indiana         Form ES-40: "more than $1,000"; 110% over $150,000.
@@ -33,6 +36,9 @@
 //                   of last year over $150,000.
 //   Minnesota       The Department's estimated tax page: "$500 or more"; Minn.
 //                   Stat. 289A.25: 110% over $150,000.
+//   West Virginia   Form IT-140ES instructions (2023, still the posted
+//                   edition): "at least $600"; 2025 Form IT-210: 90% of this
+//                   year or 100% of last year.
 //   Wisconsin       Form 1-ES: "at least $500"; no 110% rule.
 //   Massachusetts   Draft 2026 Form 1 instructions: "more than $400".
 //                   M.G.L. c. 62B, s. 14: 80% of this year's tax.
@@ -74,6 +80,9 @@
 //   Hawaii          2026 Form N-11 instructions: "at least $500"; 60% of
 //                   this year or 100% of last year; due on the 20th, and the
 //                   same rules and days for 2027.
+//   Rhode Island    2026 Form RI-1040ES: "$250 or more"; an installment is
+//                   short when under "80%" of it is paid. 2025 Form RI-2210:
+//                   or last year's tax, if less.
 //   South Carolina  Form SC1040ES: "$100 or more"; 110% of last year over
 //                   $150,000. S.C. Code 12-6-3910 follows the federal rules
 //                   with a small amount of one hundred dollars.
@@ -210,6 +219,7 @@ const PAYMENT_RULES: Record<2026, Record<StateCode, PaymentRules | null>> = {
     OH: { owed: { over: 500 }, shareOfThisYear: 0.9 },
     OK: { owed: { from: 500 }, shareOfThisYear: 0.7, onlyWithTaxFrom: 1_000 },
     PA: { owed: { from: 430 }, shareOfThisYear: 0.9 },
+    RI: { owed: { from: 250 }, shareOfThisYear: 0.8 },
     SC: { owed: { from: 100 }, shareOfThisYear: 0.9, higherIncome: OVER_150_000 },
     SD: null,
     TN: null,
@@ -219,8 +229,10 @@ const PAYMENT_RULES: Record<2026, Record<StateCode, PaymentRules | null>> = {
       shareOfThisYear: 0.9,
       parts: [['2026-05-01', 0.25], ...QUARTERS.slice(1)],
     },
+    VT: { owed: { from: 500 }, shareOfThisYear: 0.9 },
     WA: null,
     WI: { owed: { from: 500 }, shareOfThisYear: 0.9 },
+    WV: { owed: { from: 600 }, shareOfThisYear: 0.9 },
     WY: null,
   },
 }

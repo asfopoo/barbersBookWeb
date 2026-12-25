@@ -61,6 +61,15 @@ import {
 //   Indiana         2026 Form IT-40 line 8: "multiply line 7 by 2.95% (.0295)";
 //                   a $1,000 exemption each; Tips Deduction, code 649, "equal
 //                   to the amount reported on IRS Schedule 1-A".
+//   Vermont         2026 Form IN-114 instructions, "2026 Preliminary Vermont
+//                   Tax Rates": "3.35%" to "50,750" ("84,700" joint, "68,000"
+//                   head of household), then "1,700.00" and "6.60%", to
+//                   "8.75%". The Department's October 2026 slides: standard
+//                   deduction "$7,850", "$15,700", "$11,800"; exemption
+//                   "increased to $5,400 for 2026". 2025 Form IN-111
+//                   instructions: the Child Care Contribution, Schedule SE
+//                   line 6 times "0.11% (0.0011)". The 2026 Form IN-111 is
+//                   not posted yet.
 //   Virginia        2026 Form 760 instructions: standard deduction $8,750,
 //                   $17,500 joint; $930 an exemption; 2%, 3%, 5% and "5.75% for
 //                   income over $17,000"; under $11,950 of income ($23,900
@@ -91,6 +100,12 @@ import {
 //                   $244,400 of income (worksheets A and B); four rate
 //                   schedules. Schedule M1MA: the marriage credit and the
 //                   table it prints.
+//   West Virginia   W. Va. Code 11-21-4j (2026 Senate Bill 392) and the Tax
+//                   Division's 2026 rate cut page: "2.11% of taxable income"
+//                   to "$1,950.50 plus 4.58% of excess over $60,000". 2025
+//                   Form IT-140 booklet: $2,000 an exemption, no standard
+//                   deduction, and the Low-Income Earned Income Exclusion at
+//                   "$10,000 or less". The 2026 booklet is not posted yet.
 //   Wisconsin       2026 Form 1 instructions: the Standard Deduction Table, a
 //                   $700 exemption each, the rate schedules as printed on
 //                   Form 1-ES. Form 1, Schedule 2: the married couple credit,
@@ -189,6 +204,14 @@ import {
 //                   (Act 35 of 2026); "Hawaii did not adopt" the deduction
 //                   for business income. The Tax Rate Schedules, whose base
 //                   amounts are printed in whole dollars.
+//   Rhode Island    2026 Form RI-1040ES: "$11,200", "$22,400", "$16,800";
+//                   "Multiply $5,250 by the total number of exemptions";
+//                   3.75% to "82,050", "3,076.88" and 4.75% to "186,450",
+//                   "8,035.88" and "5.99%"; over "$261,000" divide the
+//                   excess "by $7,450" and "increase it to the next higher
+//                   whole number", for "0.8000" down to "0.2000". Regulation
+//                   280-RICR-20-55-17: decoupled from the federal tips
+//                   deduction. The 2026 return is posted as a draft.
 //   South Carolina  Information Letter 26-20 on Act 110 of 2026: the return
 //                   starts from federal adjusted gross income; the South
 //                   Carolina Income Adjusted Deduction ($15,000, $30,000
@@ -295,6 +318,7 @@ export type OtherStateTax =
   | 'co-city-occupational-privilege-tax'
   | 'hi-general-excise-tax'
   | 'de-wilmington-earned-income-tax'
+  | 'wv-city-service-fee'
 
 const people = (status: FilingStatus) => (status === 'joint' ? 2 : 1)
 
@@ -1054,6 +1078,70 @@ function maine(f: Figures): Worked {
   return { taxableIncome, incomeTax: fromSchedule(taxableIncome, rules.brackets[f.status]) + surcharge }
 }
 
+// Rhode Island Form RI-1040. One schedule for everyone. Over $261,000 of
+// income the deduction and the exemptions lose a fifth for each $7,450 or
+// part of it, and past four steps nothing is left.
+const RHODE_ISLAND = {
+  standardDeduction: { single: 11_200, joint: 22_400, head: 16_800 },
+  exemption: 5_250,
+  phaseOut: { over: 261_000, step: 7_450, kept: [1, 0.8, 0.6, 0.4, 0.2] },
+  brackets: [[0, 0, 0.0375], [82_050, 3_076.88, 0.0475], [186_450, 8_035.88, 0.0599]],
+} satisfies Record<string, unknown> & { standardDeduction: ByStatus; brackets: readonly Bracket[] }
+
+function rhodeIsland(f: Figures): Worked {
+  const rules = RHODE_ISLAND
+  const income = f.adjustedGrossIncome // line 3
+  const { over, step, kept } = rules.phaseOut
+  const steps = Math.ceil(atLeastZero(inCents(income) - inCents(over)) / inCents(step))
+  const allowed = (kept[steps] ?? 0) * (rules.standardDeduction[f.status] + rules.exemption * people(f.status))
+  const taxableIncome = atLeastZero(income - allowed) // line 7
+  return { taxableIncome, incomeTax: fromSchedule(taxableIncome, rules.brackets) }
+}
+
+// Vermont Form IN-111, on the 2026 rates the Department calls preliminary
+// until the return is posted. Base amounts as printed, in whole dollars. The
+// figure includes the Child Care Contribution, which the self-employed pay on
+// the return: 0.11% of the earnings on Schedule SE line 6, which is 92.35% of
+// the profit. The 3% minimum on incomes over $150,000 is left out: without
+// subtractions this estimate does not have, the steps always come to more.
+const VERMONT = {
+  standardDeduction: { single: 7_850, joint: 15_700, head: 11_800 },
+  exemption: 5_400,
+  brackets: {
+    single: [[0, 0, 0.0335], [50_750, 1_700, 0.066], [122_850, 6_459, 0.076], [256_300, 16_601, 0.0875]],
+    joint: [[0, 0, 0.0335], [84_700, 2_837, 0.066], [204_750, 10_761, 0.076], [312_050, 18_916, 0.0875]],
+    head: [[0, 0, 0.0335], [68_000, 2_278, 0.066], [175_500, 9_373, 0.076], [284_150, 17_630, 0.0875]],
+  },
+  childCare: { rate: 0.0011, ofProfit: 0.9235 },
+} satisfies Record<string, unknown> & { standardDeduction: ByStatus; brackets: Record<FilingStatus, readonly Bracket[]> }
+
+function vermont(f: Figures): Worked {
+  const rules = VERMONT
+  const taxableIncome = atLeastZero(f.adjustedGrossIncome - rules.standardDeduction[f.status] - rules.exemption * people(f.status)) // line 7
+  // Line 21. No self-employment tax means no Schedule SE.
+  const contribution = f.halfOfSelfEmploymentTax > 0 ? rules.childCare.rate * rules.childCare.ofProfit * f.netProfit : 0
+  return { taxableIncome, incomeTax: fromSchedule(taxableIncome, rules.brackets[f.status]) + contribution }
+}
+
+// West Virginia Form IT-140: no standard deduction, $2,000 a person, one
+// schedule for everyone. With income of $10,000 or less the Low-Income Earned
+// Income Exclusion takes off earned income up to $10,000, and everything in
+// this estimate is earned, so nothing is left to tax. The family tax credit,
+// which takes off all or part of the tax at low incomes, is left out with
+// every other credit; its 2026 tables are not posted yet.
+const WEST_VIRGINIA = {
+  exemption: 2_000,
+  nothingUpTo: 10_000,
+  brackets: [[0, 0, 0.0211], [10_000, 211, 0.0281], [25_000, 632.5, 0.0316], [40_000, 1_106.5, 0.0422], [60_000, 1_950.5, 0.0458]],
+} satisfies Record<string, unknown> & { brackets: readonly Bracket[] }
+
+function westVirginia(f: Figures): Worked {
+  const rules = WEST_VIRGINIA
+  if (inCents(f.adjustedGrossIncome) <= inCents(rules.nothingUpTo)) return { taxableIncome: 0, incomeTax: 0 }
+  const taxableIncome = atLeastZero(f.adjustedGrossIncome - rules.exemption * people(f.status)) // line 7
+  return { taxableIncome, incomeTax: fromSchedule(taxableIncome, rules.brackets) }
+}
+
 // Montana Form 2: federal adjusted gross income less the federal standard
 // deduction and the federal Schedule 1-A deductions, which here is the one
 // for tips. The federal deduction for business income is never taken off.
@@ -1278,6 +1366,7 @@ const STATE_RULES = {
     OK: { ownWay: oklahoma },
     // A local earned income tax nearly everywhere; Philadelphia has its own.
     PA: { ownWay: pennsylvania, notInThisEstimate: ['pa-local-income-tax'] },
+    RI: { ownWay: rhodeIsland },
     SC: { ownWay: southCarolina },
     SD: NO_INCOME_TAX,
     // Business tax, from $100,000 of receipts in a county or city.
@@ -1285,8 +1374,11 @@ const STATE_RULES = {
     TX: NO_INCOME_TAX,
     VA: { ownWay: virginia },
     // Business and occupation tax on gross receipts.
+    VT: { ownWay: vermont },
     WA: { rate: 0, notInThisEstimate: ['wa-business-and-occupation-tax'] },
     WI: { ownWay: wisconsin },
+    // Charleston, Huntington and some other cities charge a weekly fee on people who work there.
+    WV: { ownWay: westVirginia, notInThisEstimate: ['wv-city-service-fee'] },
     WY: NO_INCOME_TAX,
   },
 } as const satisfies Record<number, Record<string, StateRules>>

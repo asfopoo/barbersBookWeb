@@ -1390,6 +1390,127 @@ describe('Maine, 2026', () => {
   })
 })
 
+describe('Rhode Island, 2026', () => {
+  test('takes off an $11,200 deduction and a $5,250 exemption, then is 3.75%', () => {
+    // 55,761.14 - 11,200 - 5,250 = 39,311.14
+    const r = person('RI', 'single', PROFIT_60K)
+
+    expect(cents(r.taxableIncome)).toBe(39_311.14)
+    expect(cents(r.incomeTax)).toBe(1474.17)
+  })
+
+  test('gives a couple $22,400 and two exemptions, a head of household $16,800, on the same steps', () => {
+    // 111,522.27 - 22,400 - 10,500 = 78,622.27
+    expect(cents(person('RI', 'joint', { agi: 111_522.27, profit: 120_000, halfSe: 8_477.73 }).incomeTax)).toBe(2948.34)
+    // 55,761.14 - 16,800 - 5,250 = 33,711.14
+    expect(cents(person('RI', 'head', PROFIT_60K).incomeTax)).toBe(1264.17)
+  })
+
+  test('reaches 4.75% and 5.99%', () => {
+    // 100,050 taxable: 3,076.88 + 4.75% x 18,000
+    expect(cents(state('RI', 'single', 116_500).incomeTax)).toBe(3931.88)
+    // 233,550 taxable: 8,035.88 + 5.99% x 47,100
+    expect(cents(state('RI', 'single', 250_000).incomeTax)).toBe(10_857.17)
+  })
+
+  test('takes a fifth of the deduction and exemption away for each $7,450, or part of it, over $261,000', () => {
+    // 1,000 over: one step, 0.8 of 16,450 is 13,160; 248,840 taxable
+    expect(cents(state('RI', 'single', 262_000).incomeTax)).toBe(11_773.04)
+    // Exactly 7,450 over is still one step: 255,290 taxable
+    expect(cents(state('RI', 'single', 268_450).incomeTax)).toBe(12_159.4)
+    // 9,000 over: two steps, 0.6 of 16,450 is 9,870; 260,130 taxable
+    expect(cents(state('RI', 'single', 270_000).incomeTax)).toBe(12_449.31)
+    // A couple, two steps: 0.6 of 32,900 is 19,740; 250,260 taxable
+    expect(cents(state('RI', 'joint', 270_000).incomeTax)).toBe(11_858.1)
+    // 29,800 over is the fourth step, 0.2: 287,510 taxable
+    expect(cents(state('RI', 'single', 290_800).incomeTax)).toBe(14_089.37)
+    // Past that nothing is left: 8,035.88 + 5.99% x 113,600
+    expect(cents(state('RI', 'single', 300_050).incomeTax)).toBe(14_840.52)
+  })
+
+  test('taxes tips in full, and is nothing up to the deduction and exemption', () => {
+    expect(cents(person('RI', 'single', { ...PROFIT_60K, tips: 12_000, tipsDeduction: 12_000 }).incomeTax)).toBe(1474.17)
+    expect(state('RI', 'single', 16_450).incomeTax).toBe(0)
+  })
+})
+
+describe('Vermont, 2026', () => {
+  test('takes off a $7,850 deduction and a $5,400 exemption, and adds the Child Care Contribution', () => {
+    // 55,761.14 - 7,850 - 5,400 = 42,511.14 at 3.35%: 1,424.12
+    // 0.11% of the 55,410 on Schedule SE line 6 (92.35% of 60,000): 60.95
+    const r = person('VT', 'single', PROFIT_60K)
+
+    expect(cents(r.taxableIncome)).toBe(42_511.14)
+    expect(cents(r.incomeTax)).toBe(1485.07)
+  })
+
+  test('gives a couple $15,700 and two exemptions, a head of household $11,800, with steps of their own', () => {
+    // 111,522.27 - 15,700 - 10,800 = 85,022.27; 2,837 + 6.6% x 322.27 = 2,858.27; and 121.90
+    expect(cents(person('VT', 'joint', { agi: 111_522.27, profit: 120_000, halfSe: 8_477.73 }).incomeTax)).toBe(2980.17)
+    // 55,761.14 - 11,800 - 5,400 = 38,561.14 at 3.35%: 1,291.80; and 60.95
+    expect(cents(person('VT', 'head', PROFIT_60K).incomeTax)).toBe(1352.75)
+  })
+
+  test('asks no contribution on wages, which pay theirs through the employer', () => {
+    // 40,050 - 13,250 = 26,800 at 3.35%
+    expect(cents(person('VT', 'single', { agi: 40_050, wages: 40_050 }).incomeTax)).toBe(897.8)
+  })
+
+  test('reaches 6.6%, 7.6% and 8.75%', () => {
+    // 86,750 taxable: 1,700 + 6.6% x 36,000
+    expect(cents(state('VT', 'single', 100_000).incomeTax)).toBe(4076)
+    // 186,750 taxable: 6,459 + 7.6% x 63,900
+    expect(cents(state('VT', 'single', 200_000).incomeTax)).toBe(11_315.4)
+    // 386,800 taxable: 16,601 + 8.75% x 130,500
+    expect(cents(state('VT', 'single', 400_050).incomeTax)).toBe(28_019.75)
+    // A couple, 373,550 taxable: 18,916 + 8.75% x 61,500
+    expect(cents(state('VT', 'joint', 400_050).incomeTax)).toBe(24_297.25)
+  })
+
+  test('taxes tips in full', () => {
+    expect(cents(person('VT', 'single', { ...PROFIT_60K, tips: 12_000, tipsDeduction: 12_000 }).incomeTax)).toBe(1485.07)
+  })
+})
+
+describe('West Virginia, 2026', () => {
+  test('takes off a $2,000 exemption and no deduction, then follows five steps', () => {
+    // 55,761.14 - 2,000 = 53,761.14; 1,106.50 + 4.22% x 13,761.14
+    const r = person('WV', 'single', PROFIT_60K)
+
+    expect(cents(r.taxableIncome)).toBe(53_761.14)
+    expect(cents(r.incomeTax)).toBe(1687.22)
+    expect(cents(person('WV', 'head', PROFIT_60K).incomeTax)).toBe(1687.22)
+  })
+
+  test('gives a couple two exemptions on the same steps', () => {
+    // 111,522.27 - 4,000 = 107,522.27; 1,950.50 + 4.58% x 47,522.27
+    expect(cents(person('WV', 'joint', { agi: 111_522.27, profit: 120_000, halfSe: 8_477.73 }).incomeTax)).toBe(4127.02)
+    // 100,000 taxable: 1,950.50 + 4.58% x 40,000
+    expect(cents(state('WV', 'joint', 104_000).incomeTax)).toBe(3782.5)
+  })
+
+  test('starts at 2.11%', () => {
+    // 8,100 at 2.11%
+    expect(cents(state('WV', 'single', 10_100).incomeTax)).toBe(170.91)
+    // 20,000 taxable: 211 + 2.81% x 10,000
+    expect(cents(state('WV', 'single', 22_000).incomeTax)).toBe(492)
+    // 30,000 taxable: 632.50 + 3.16% x 5,000
+    expect(cents(state('WV', 'single', 32_000).incomeTax)).toBe(790.5)
+  })
+
+  test('taxes nothing when income is $10,000 or less, all of it earned', () => {
+    expect(state('WV', 'single', 10_000).incomeTax).toBe(0)
+    expect(state('WV', 'joint', 9_000).incomeTax).toBe(0)
+  })
+
+  test('taxes tips in full and names the city service fees', () => {
+    const r = person('WV', 'single', { ...PROFIT_60K, tips: 12_000, tipsDeduction: 12_000 })
+
+    expect(cents(r.incomeTax)).toBe(1687.22)
+    expect(r.notInThisEstimate).toEqual(['wv-city-service-fee'])
+  })
+})
+
 describe('Montana, 2026', () => {
   test('is 4.7% of federal adjusted gross income less the federal standard deduction', () => {
     // 55,761.14 - 16,100 = 39,661.14
@@ -1658,7 +1779,7 @@ describe('a state whose rules are not checked yet', () => {
 
   test('is not in the list of covered states until it has been', () => {
     expect([...COVERED_STATES].sort()).toEqual(
-      ['AK', 'AZ', 'CA', 'CO', 'CT', 'DE', 'FL', 'GA', 'HI', 'IA', 'IL', 'IN', 'KS', 'KY', 'LA', 'MA', 'ME', 'MI', 'MN', 'MO', 'MT', 'NC', 'ND', 'NE', 'NH', 'NJ', 'NM', 'NV', 'NY', 'OH', 'OK', 'PA', 'SC', 'SD', 'TN', 'TX', 'VA', 'WA', 'WI', 'WY'],
+      ['AK', 'AZ', 'CA', 'CO', 'CT', 'DE', 'FL', 'GA', 'HI', 'IA', 'IL', 'IN', 'KS', 'KY', 'LA', 'MA', 'ME', 'MI', 'MN', 'MO', 'MT', 'NC', 'ND', 'NE', 'NH', 'NJ', 'NM', 'NV', 'NY', 'OH', 'OK', 'PA', 'RI', 'SC', 'SD', 'TN', 'TX', 'VA', 'VT', 'WA', 'WI', 'WV', 'WY'],
     )
   })
 })

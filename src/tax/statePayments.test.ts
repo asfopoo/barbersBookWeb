@@ -35,6 +35,9 @@ import { stateEstimatedPayments, stateNextYearPayments } from './statePayments'
 //   Montana         Publication 1 for 2026, and for 2027
 //   Delaware        2026 Form PIT-EST instructions
 //   Maine           2026 Form 1040ES-ME
+//   Rhode Island    2026 Form RI-1040ES; 2025 Form RI-2210
+//   Vermont         2026 Form IN-114 and its instructions
+//   West Virginia   Form IT-140ES instructions; 2025 Form IT-210
 //   North Dakota    2026 Form ND-1ES
 
 const USUAL_DATES = ['2026-04-15', '2026-06-15', '2026-09-15', '2027-01-15']
@@ -88,6 +91,9 @@ describe('state estimated payments for 2026', () => {
     ['MT', '$500 or more', 499.99, 500, 112.5],
     ['ND', '$1,000 or more', 999.99, 1_000, 225],
     ['ME', '$1,000 or more', 999.99, 1_000, 225],
+    ['RI', '$250 or more', 249.99, 250, 50],
+    ['VT', '$500 or more', 499.99, 500, 112.5],
+    ['WV', '$600 or more', 599.99, 600, 135],
   ] as const)('%s asks for them when the tax still owed is %s', (state, _words, notYet, enough, first) => {
     expect(plan(state, { tax: notYet })).toEqual({ required: false, payments: [] })
     expect(plan(state, { tax: enough }).required).toBe(true)
@@ -114,6 +120,10 @@ describe('state estimated payments for 2026', () => {
       { due: '2027-01-20', amount: 300 },
     ])
     expect(amounts('HI', { tax: 9_000, lastYear: { tax: 4_000, agi: 200_000 } })).toEqual([1000, 1000, 1000, 1000])
+  })
+
+  test('are 80% of the year in Rhode Island', () => {
+    expect(amounts('RI', { tax: 2_000 })).toEqual([400, 400, 400, 400])
   })
 
   test('starts on April 30 in Delaware, from more than $800 owed', () => {
@@ -162,6 +172,9 @@ describe('state estimated payments for 2026', () => {
     expect(amounts('MT', { tax: 9_000, lastYear })).toEqual([1000, 1000, 1000, 1000])
     expect(amounts('ND', { tax: 9_000, lastYear })).toEqual([1000, 1000, 1000, 1000])
     expect(amounts('ME', { tax: 9_000, lastYear })).toEqual([1000, 1000, 1000, 1000])
+    expect(amounts('RI', { tax: 9_000, lastYear })).toEqual([1000, 1000, 1000, 1000])
+    expect(amounts('VT', { tax: 9_000, lastYear })).toEqual([1000, 1000, 1000, 1000])
+    expect(amounts('WV', { tax: 9_000, lastYear })).toEqual([1000, 1000, 1000, 1000])
   })
 
   test('are 70% of the year in Oklahoma, asked for from $500 owed and $1,000 of tax', () => {

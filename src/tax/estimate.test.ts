@@ -58,6 +58,18 @@ describe('the whole estimate for a year', () => {
     expect(tipped.state.incomeTax).toBe(0)
   })
 
+  test('works Rhode Island, Vermont and West Virginia from federal adjusted gross income', () => {
+    const of = (state: 'RI' | 'VT' | 'WV') => estimateTaxes({ year: 2026, state, filingStatus: 'single', netProfit: 60_000 })
+
+    expect(cents(of('RI').state.incomeTax)).toBe(1474.17)
+    expect(cents(of('RI').totalTax)).toBe(13_511.37)
+    // Vermont's figure holds its Child Care Contribution, 60.95
+    expect(cents(of('VT').state.incomeTax)).toBe(1485.07)
+    expect(cents(of('VT').totalTax)).toBe(13_522.27)
+    expect(cents(of('WV').state.incomeTax)).toBe(1687.22)
+    expect(cents(of('WV').totalTax)).toBe(13_724.42)
+  })
+
   test('works Delaware and Maine from federal adjusted gross income', () => {
     const de = estimateTaxes({ year: 2026, state: 'DE', filingStatus: 'single', netProfit: 60_000 })
     expect(cents(de.state.incomeTax)).toBe(2417.87)
