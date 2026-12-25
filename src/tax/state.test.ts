@@ -18,6 +18,13 @@ import { COVERED_STATES, estimateState, stateInputFrom, type StateCode } from '.
 //                   print, and the 2026 indexing notice (Tax News, October)
 //   New York        2026 instructions for Form IT-201 (rate schedules, tax
 //                   computation worksheets 1 to 16) and for Form IT-225
+//   Indiana         2026 Form IT-40 and its booklet (exemptions, code 649)
+//   Virginia        2026 Form 760 and its instructions, with the two examples
+//                   they print (rate schedule; Spouse Tax Adjustment)
+//   New Jersey      2026 NJ-1040 instructions and the rate tables on 2026
+//                   Form NJ-1040-ES
+//   Missouri        2026 Form MO-1040 booklet (business income deduction,
+//                   federal tax deduction, tax chart and its two examples)
 // Sources and quotes: big-bets-research/job1-tax/state-facts.
 const cents = (n: number) => Math.round(n * 100) / 100
 
@@ -36,12 +43,24 @@ const state = (code: StateCode, filingStatus: 'single' | 'joint' | 'head', agi: 
     federalTipsDeduction: tips,
     netProfit: agi,
     wages: 0,
+    spouseWages: 0,
     reportedTips: tips,
     halfOfSelfEmploymentTax: 0,
+    federalIncomeTax: 0,
   })
 
-// For the states that look behind federal adjusted gross income.
-type Person = { agi: number; profit?: number; wages?: number; halfSe?: number; tips?: number; tipsDeduction?: number }
+// For the states that look behind federal adjusted gross income. spouseWages
+// is the part of wages that is the spouse's.
+type Person = {
+  agi: number
+  profit?: number
+  wages?: number
+  spouseWages?: number
+  halfSe?: number
+  tips?: number
+  tipsDeduction?: number
+  federalTax?: number
+}
 const person = (code: StateCode, filingStatus: 'single' | 'joint' | 'head', p: Person) =>
   estimateState({
     year: 2026,
@@ -51,8 +70,10 @@ const person = (code: StateCode, filingStatus: 'single' | 'joint' | 'head', p: P
     federalTipsDeduction: p.tipsDeduction ?? 0,
     netProfit: p.profit ?? 0,
     wages: p.wages ?? 0,
+    spouseWages: p.spouseWages ?? 0,
     reportedTips: p.tips ?? 0,
     halfOfSelfEmploymentTax: p.halfSe ?? 0,
+    federalIncomeTax: p.federalTax ?? 0,
   })
 
 // $60,000 of profit, single: half of self-employment tax is 4,238.86.
@@ -489,6 +510,193 @@ describe('New York, 2026', () => {
   })
 })
 
+describe('Indiana, 2026', () => {
+  test('is 2.95% of federal adjusted gross income less a $1,000 exemption', () => {
+    // (55,761.14 - 1,000) x 2.95%
+    const r = person('IN', 'single', PROFIT_60K)
+
+    expect(cents(r.taxableIncome)).toBe(54_761.14)
+    expect(cents(r.incomeTax)).toBe(1615.45)
+  })
+
+  test('gives a couple two exemptions, and a head of household one', () => {
+    // (111,522.27 - 2,000) x 2.95%
+    expect(cents(person('IN', 'joint', { agi: 111_522.27 }).incomeTax)).toBe(3230.91)
+    expect(cents(person('IN', 'head', PROFIT_60K).incomeTax)).toBe(1615.45)
+  })
+
+  test('takes off the tips deducted on the federal return', () => {
+    // Code 649: (55,761.14 - 12,000 - 1,000) x 2.95%
+    expect(cents(person('IN', 'single', { ...PROFIT_60K, tips: 12_000, tipsDeduction: 12_000 }).incomeTax)).toBe(1261.45)
+  })
+
+  test('is nothing when the exemption covers the income', () => {
+    expect(person('IN', 'single', { agi: 900 }).incomeTax).toBe(0)
+  })
+})
+
+describe('Virginia, 2026', () => {
+  test('runs federal adjusted gross income less $8,750 and a $930 exemption through its schedule', () => {
+    // 46,081.14: 720 + 5.75% x 29,081.14
+    const r = person('VA', 'single', PROFIT_60K)
+
+    expect(cents(r.taxableIncome)).toBe(46_081.14)
+    expect(cents(r.incomeTax)).toBe(2392.17)
+  })
+
+  test('gives the tax the state prints with its 2026 schedule', () => {
+    // "If your taxable income is $90,000, your tax is $720 + 5.75% of the
+    // amount over $17,000": 4,917.50
+    expect(cents(person('VA', 'single', { agi: 99_680 }).incomeTax)).toBe(4917.5)
+  })
+
+  test('uses $17,500 and two exemptions for a couple; a head of household files as single', () => {
+    // One earner, 92,162.27: 720 + 5.75% x 75,162.27
+    expect(cents(person('VA', 'joint', { agi: 111_522.27 }).incomeTax)).toBe(5041.83)
+    expect(cents(person('VA', 'head', PROFIT_60K).incomeTax)).toBe(2392.17)
+  })
+
+  test('charges nothing under $11,950 of income, or $23,900 for a couple', () => {
+    expect(person('VA', 'single', { agi: 11_949 }).incomeTax).toBe(0)
+    // 11,950 - 9,680 = 2,270 at 2%
+    expect(cents(person('VA', 'single', { agi: 11_950 }).incomeTax)).toBe(45.4)
+    expect(person('VA', 'joint', { agi: 23_899 }).incomeTax).toBe(0)
+    // 23,900 - 19,360 = 4,540: 60 + 3% x 1,540
+    expect(cents(person('VA', 'joint', { agi: 23_900 }).incomeTax)).toBe(106.2)
+  })
+
+  test('taxes tips in full', () => {
+    expect(cents(person('VA', 'single', { ...PROFIT_60K, tips: 12_000, tipsDeduction: 12_000 }).incomeTax)).toBe(2392.17)
+  })
+
+  describe('when both spouses have income, lets each use the lower rates (Spouse Tax Adjustment)', () => {
+    test('as in the example the state prints: tax 2,445, adjustment 220', () => {
+      // Combined taxable income 47,000; the spouse's income after the $930
+      // exemption is 12,000.
+      const r = person('VA', 'joint', { agi: 66_360, wages: 12_930, spouseWages: 12_930 })
+
+      expect(cents(r.taxableIncome)).toBe(47_000)
+      expect(cents(r.incomeTax)).toBe(2225)
+    })
+
+    test('by $259 at most', () => {
+      // 100,640: 720 + 5.75% x 83,640 = 5,529.30, less 259
+      expect(cents(person('VA', 'joint', { agi: 120_000, wages: 40_000, spouseWages: 40_000 }).incomeTax)).toBe(5270.3)
+    })
+
+    test('and not at all when one spouse has $930 or less', () => {
+      expect(cents(person('VA', 'joint', { agi: 66_360, wages: 900, spouseWages: 900 }).incomeTax)).toBe(2445)
+    })
+  })
+})
+
+describe('New Jersey, 2026', () => {
+  test('taxes the whole profit, less a $1,000 exemption, on its own table', () => {
+    // Half of self-employment tax does not come off: 59,000 x .05525 - 1,492.50
+    const r = person('NJ', 'single', PROFIT_60K)
+
+    expect(cents(r.taxableIncome)).toBe(59_000)
+    expect(cents(r.incomeTax)).toBe(1767.25)
+  })
+
+  test('uses Table B for a couple (two exemptions) and a head of household (one)', () => {
+    // 118,000 x .05525 - 2,775.00
+    expect(cents(person('NJ', 'joint', { agi: 111_522.27, profit: 120_000, halfSe: 8_477.73 }).incomeTax)).toBe(3744.5)
+    // 59,000 x .0245 - 420.00
+    expect(cents(person('NJ', 'head', PROFIT_60K).incomeTax)).toBe(1025.5)
+  })
+
+  test('comes within a dollar of the tax the state prints in its table', () => {
+    // Joint, taxable income 39,875: the 2026 tax table prints 628.
+    expect(cents(person('NJ', 'joint', { agi: 41_875, wages: 41_875 }).incomeTax)).toBe(627.81)
+  })
+
+  test('adds wages to the profit, and does not let a business loss lower them', () => {
+    // 79,000 x .0637 - 2,126.25
+    expect(cents(person('NJ', 'single', { ...PROFIT_60K, agi: 75_761.14, wages: 20_000 }).incomeTax)).toBe(2906.05)
+    // 29,000 x .0175 - 70.00
+    expect(cents(person('NJ', 'single', { agi: 25_000, profit: -5_000, wages: 30_000 }).incomeTax)).toBe(437.5)
+  })
+
+  test('charges nothing on income of $10,000 or less, or $20,000 for a couple or a head of household', () => {
+    expect(person('NJ', 'single', { agi: 10_000, wages: 10_000 }).incomeTax).toBe(0)
+    // 9,001 x .014
+    expect(cents(person('NJ', 'single', { agi: 10_001, wages: 10_001 }).incomeTax)).toBe(126.01)
+    expect(person('NJ', 'joint', { agi: 20_000, wages: 20_000 }).incomeTax).toBe(0)
+    // 18,001 x .014
+    expect(cents(person('NJ', 'joint', { agi: 20_001, wages: 20_001 }).incomeTax)).toBe(252.01)
+    expect(person('NJ', 'head', { agi: 20_000, wages: 20_000 }).incomeTax).toBe(0)
+  })
+
+  test('taxes tips in full, and reaches 10.75% over $1,000,000', () => {
+    expect(cents(person('NJ', 'single', { ...PROFIT_60K, tips: 12_000, tipsDeduction: 12_000 }).incomeTax)).toBe(1767.25)
+    // 1,200,000 x .1075 - 32,926.25
+    expect(cents(person('NJ', 'single', { agi: 1_201_000, wages: 1_201_000 }).incomeTax)).toBe(96_073.75)
+  })
+})
+
+describe('Missouri, 2026', () => {
+  test('takes off 20% of the profit and part of the federal income tax, then the federal standard deduction', () => {
+    // 55,761.14 - 12,000 = 43,761.14. Federal tax 3,559.47 at 25% = 889.87.
+    // 43,761.14 - 889.87 - 16,100 = 26,771.27: 263 + 4.7% x 17,335.27
+    const r = person('MO', 'single', { ...PROFIT_60K, federalTax: 3_559.47 })
+
+    expect(cents(r.taxableIncome)).toBe(26_771.27)
+    expect(cents(r.incomeTax)).toBe(1077.76)
+  })
+
+  test('gives the tax the state prints with its 2026 chart', () => {
+    // Taxable income 3,090: 36.85. Taxable income 12,000: 383.51.
+    expect(cents(person('MO', 'single', { agi: 19_190, wages: 19_190 }).incomeTax)).toBe(36.85)
+    expect(cents(person('MO', 'single', { agi: 28_100, wages: 28_100 }).incomeTax)).toBe(383.51)
+  })
+
+  test('takes less of the federal tax off as income rises: 35%, 25%, 15%, 5%, then none', () => {
+    // 25,000 - 350 - 16,100 = 8,550: 202 + 4.5% x 462
+    expect(cents(person('MO', 'single', { agi: 25_000, wages: 25_000, federalTax: 1_000 }).incomeTax)).toBe(222.79)
+    // 25,001 - 250 - 16,100 = 8,651: 202 + 4.5% x 563
+    expect(person('MO', 'single', { agi: 25_001, wages: 25_001, federalTax: 1_000 }).incomeTax).toBeCloseTo(227.335, 6)
+    // 200,000 - 16,100 = 183,900: 263 + 4.7% x 174,464
+    expect(cents(person('MO', 'single', { agi: 200_000, wages: 200_000, federalTax: 40_000 }).incomeTax)).toBe(8462.81)
+  })
+
+  test('never takes off more than $5,000 of federal tax, or $10,000 for a couple', () => {
+    // 5% of 150,000 is 7,500: 110,000 - 5,000 - 16,100 = 88,900
+    expect(cents(person('MO', 'single', { agi: 110_000, wages: 110_000, federalTax: 150_000 }).incomeTax)).toBe(3997.81)
+    // 5% of 300,000 is 15,000: 110,000 - 10,000 - 32,200 = 67,800
+    expect(cents(person('MO', 'joint', { agi: 110_000, wages: 110_000, federalTax: 300_000 }).incomeTax)).toBe(3006.11)
+  })
+
+  test('gives a head of household the federal standard deduction and $1,400 more', () => {
+    // 43,761.14 - 670.17 - 24,150 - 1,400 = 17,540.97: 263 + 4.7% x 8,104.97
+    expect(cents(person('MO', 'head', { ...PROFIT_60K, federalTax: 2_680.67 }).incomeTax)).toBe(643.93)
+  })
+
+  test('taxes a couple with one earner on all of it together', () => {
+    // 111,522.27 - 24,000 = 87,522.27; less 15% of 7,118.94 and 32,200 =
+    // 54,254.43: 263 + 4.7% x 44,818.43
+    const r = person('MO', 'joint', { agi: 111_522.27, profit: 120_000, halfSe: 8_477.73, federalTax: 7_118.94 })
+
+    expect(cents(r.incomeTax)).toBe(2369.47)
+  })
+
+  test('splits a couple with two earners by whole percentages, and taxes each share by itself', () => {
+    // Profit 60,000 and a spouse's wages of 40,000. Shares of 83,761.14:
+    // 43,761.14 is 52%, 40,000 is 48%. After 15% of 5,793.07 and 32,200:
+    // 50,692.18. On 26,359.93: 1,058.42. On 24,332.25: 963.12.
+    const r = person('MO', 'joint', { agi: 95_761.14, profit: 60_000, halfSe: 4_238.86, wages: 40_000, spouseWages: 40_000, federalTax: 5_793.07 })
+
+    expect(cents(r.taxableIncome)).toBe(50_692.18)
+    expect(cents(r.incomeTax)).toBe(2021.55)
+  })
+
+  test('taxes tips in full, and gives no deduction for a business loss', () => {
+    expect(cents(person('MO', 'single', { ...PROFIT_60K, federalTax: 3_559.47, tips: 12_000, tipsDeduction: 12_000 }).incomeTax)).toBe(1077.76)
+    // Wages 33,100, loss 5,000: 28,100 - 16,100 = 12,000
+    expect(cents(person('MO', 'single', { agi: 28_100, wages: 33_100, profit: -5_000 }).incomeTax)).toBe(383.51)
+  })
+})
+
 describe('local income taxes', () => {
   test('are named where a city, school district or municipality charges one, and never worked out', () => {
     expect(person('MI', 'single', PROFIT_60K).notInThisEstimate).toEqual(['mi-city-income-tax'])
@@ -500,8 +708,11 @@ describe('local income taxes', () => {
       'ny-commuter-district-tax',
       'ny-new-york-city-business-tax',
     ])
-    expect(person('GA', 'single', PROFIT_60K).notInThisEstimate).toEqual([])
-    expect(person('CA', 'single', PROFIT_60K).notInThisEstimate).toEqual([])
+    expect(person('IN', 'single', PROFIT_60K).notInThisEstimate).toEqual(['in-county-income-tax'])
+    expect(person('MO', 'single', PROFIT_60K).notInThisEstimate).toEqual(['mo-city-earnings-tax'])
+    for (const code of ['CA', 'GA', 'NJ', 'VA'] as const) {
+      expect(person(code, 'single', PROFIT_60K).notInThisEstimate, code).toEqual([])
+    }
   })
 })
 
@@ -544,7 +755,8 @@ describe('every covered state', () => {
 
   test('refuses a profit, wages, tips or self-employment tax figure that is not a number', () => {
     for (const code of COVERED_STATES) {
-      for (const bad of [{ profit: Number.NaN }, { wages: Number.NaN }, { tips: Number.NaN }, { halfSe: Number.NaN }]) {
+      const BAD = [{ profit: Number.NaN }, { wages: Number.NaN }, { tips: Number.NaN }, { halfSe: Number.NaN }, { spouseWages: Number.NaN }, { federalTax: Number.NaN }]
+      for (const bad of BAD) {
         expect(() => person(code, 'single', { ...PROFIT_60K, ...bad }), code).toThrow(RangeError)
       }
     }
@@ -562,6 +774,18 @@ describe('the figures a state works from', () => {
     expect(cents(tax('MI', barber))).toBe(1789.25)
     expect(cents(tax('GA', barber))).toBe(1946.66)
     expect(cents(tax('PA', barber))).toBe(1842)
+  })
+
+  test('carry the federal income tax, which Missouri takes part of off', () => {
+    // Federal income tax on 60,000 of profit, single: 3,559.47
+    expect(cents(tax('MO', { year: 2026, filingStatus: 'single', netProfit: 60_000 }))).toBe(1077.76)
+  })
+
+  test('keep a spouse\'s wages apart, for the states that tax each spouse\'s share', () => {
+    // Virginia's printed example: 53,430 of one spouse's wages, 12,930 of the other's
+    const couple = { year: 2026, filingStatus: 'joint', netProfit: 0, ownWages: 53_430, spouseWages: 12_930 } as const
+
+    expect(cents(tax('VA', couple))).toBe(2225)
   })
 
   test('count both spouses\' wages on a joint return', () => {
@@ -587,7 +811,7 @@ describe('a state whose rules are not checked yet', () => {
 
   test('is not in the list of covered states until it has been', () => {
     expect([...COVERED_STATES].sort()).toEqual(
-      ['AK', 'AZ', 'CA', 'FL', 'GA', 'IL', 'MI', 'NC', 'NH', 'NV', 'NY', 'OH', 'PA', 'SD', 'TN', 'TX', 'WA', 'WY'],
+      ['AK', 'AZ', 'CA', 'FL', 'GA', 'IL', 'IN', 'MI', 'MO', 'NC', 'NH', 'NJ', 'NV', 'NY', 'OH', 'PA', 'SD', 'TN', 'TX', 'VA', 'WA', 'WY'],
     )
   })
 })

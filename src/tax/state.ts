@@ -58,19 +58,42 @@ import {
 //                   income over $107,650. Form IT-225, S-145: qualified tips
 //                   "not to exceed $25,000, to the extent allowed as a federal
 //                   deduction".
+//   Indiana         2026 Form IT-40 line 8: "multiply line 7 by 2.95% (.0295)";
+//                   a $1,000 exemption each; Tips Deduction, code 649, "equal
+//                   to the amount reported on IRS Schedule 1-A".
+//   Virginia        2026 Form 760 instructions: standard deduction $8,750,
+//                   $17,500 joint; $930 an exemption; 2%, 3%, 5% and "5.75% for
+//                   income over $17,000"; under $11,950 of income ($23,900
+//                   joint) "your tax is $0.00"; the Spouse Tax Adjustment
+//                   worksheet, which "cannot exceed $259".
+//   New Jersey      2026 NJ-1040 instructions: its own categories of income;
+//                   a business loss makes "no entry"; a $1,000 exemption
+//                   each; no return is required at or below $10,000 of income
+//                   ($20,000 joint or head of household). Rate tables A and B
+//                   as printed on 2026 Form NJ-1040-ES.
+//   Missouri        2026 Form MO-1040 booklet: a subtraction "in the amount of
+//                   20 percent for Missouri-source business income"; a share
+//                   of federal income tax (35% to 0% by income, at most $5,000,
+//                   $10,000 on a combined return); the federal standard
+//                   deduction; $1,400 more for a head of household; a
+//                   couple's income split between them by whole percentages
+//                   and each share taxed on the chart by itself.
 //   No income tax   Alaska, Florida, Nevada, New Hampshire, South Dakota,
 //                   Tennessee, Texas, Washington, Wyoming.
 // Sources and quotes: big-bets-research/job1-tax/state-facts.
 //
 // Left out on purpose, for every state: dependents (an exemption, deduction
 // or credit for each, depending on the state), itemized deductions, age and
-// blindness amounts, credits (among them Pennsylvania's tax forgiveness,
-// Ohio's joint filing credit, New York's household credit and California's
-// renter's credit), and the whole-dollar rounding of a return, tax tables
-// included: California and New York read the tax from a table at lower
-// incomes, which can differ from the schedule by a few dollars.
-// City, school district and other local income taxes are named, never worked
-// out. None of these states allows the federal business income deduction.
+// blindness amounts, anything that needs to know about the home (New
+// Jersey's property tax deduction, Indiana's renter's deduction), credits
+// (among them Pennsylvania's tax forgiveness, Ohio's joint filing credit, New
+// York's household credit, California's renter's credit and Virginia's credit
+// for low-income individuals), and the whole-dollar rounding of a return, tax
+// tables included: California, New York and New Jersey read the tax from a
+// table at lower incomes, which can differ from the schedule by a few dollars.
+// City, county, school district and other local income taxes are named, never
+// worked out. None of these states allows the federal business income
+// deduction; Missouri gives one of its own.
 
 type ByStatus = Record<FilingStatus, number>
 
@@ -81,8 +104,10 @@ type Figures = {
   federalTips: number
   netProfit: number
   wages: number
+  spouseWages: number
   reportedTips: number
   halfOfSelfEmploymentTax: number
+  federalIncomeTax: number
 }
 
 type Worked = { taxableIncome: number; incomeTax: number }
@@ -127,6 +152,8 @@ export type OtherStateTax =
   | 'ny-yonkers-income-tax-surcharge'
   | 'ny-commuter-district-tax'
   | 'ny-new-york-city-business-tax'
+  | 'in-county-income-tax'
+  | 'mo-city-earnings-tax'
 
 const people = (status: FilingStatus) => (status === 'joint' ? 2 : 1)
 
@@ -329,6 +356,147 @@ function newYork(f: Figures): Worked {
   return { taxableIncome, incomeTax }
 }
 
+// Virginia Form 760 for 2026. One schedule for every filing status; a head of
+// household files as single.
+const VIRGINIA = {
+  standardDeduction: { single: 8_750, joint: 17_500, head: 8_750 },
+  exemption: 930,
+  noTaxUnder: { single: 11_950, joint: 23_900, head: 11_950 },
+  brackets: [
+    [0, 0, 0.02],
+    [3_000, 60, 0.03],
+    [5_000, 120, 0.05],
+    [17_000, 720, 0.0575],
+  ],
+  spouseAdjustmentUpTo: 259,
+} satisfies Record<string, unknown> & { brackets: readonly Bracket[] }
+
+function virginia(f: Figures): Worked {
+  const rules = VIRGINIA
+  const income = f.adjustedGrossIncome // line 9
+  const taxableIncome = atLeastZero(income - rules.standardDeduction[f.status] - rules.exemption * people(f.status)) // line 15
+  if (inCents(income) < inCents(rules.noTaxUnder[f.status])) return { taxableIncome, incomeTax: 0 }
+
+  const tax = fromSchedule(taxableIncome, rules.brackets) // line 16
+
+  // Line 17, the Spouse Tax Adjustment worksheet: both spouses use the lower
+  // rates. Its line numbers are in the comments.
+  let adjustment = 0
+  if (f.status === 'joint') {
+    const spouse = f.spouseWages - rules.exemption // 3
+    const you = income - f.spouseWages - rules.exemption // 3
+    if (you > 0 && spouse > 0) {
+      const smaller = Math.min(you, spouse) // 5
+      if (smaller > 17_000 && taxableIncome > 34_000) {
+        adjustment = rules.spouseAdjustmentUpTo
+      } else {
+        const rest = atLeastZero(taxableIncome - smaller) // 6
+        const half = taxableIncome / 2 // 7
+        const separately = fromSchedule(Math.min(smaller, half), rules.brackets) + fromSchedule(Math.max(rest, half), rules.brackets) // 8 to 10
+        adjustment = Math.min(atLeastZero(tax - separately), rules.spouseAdjustmentUpTo) // 12
+      }
+    }
+  }
+
+  return { taxableIncome, incomeTax: tax - adjustment }
+}
+
+// New Jersey NJ-1040 for 2026. Its tables are printed as "multiply by" and
+// "subtract", and are kept that way here: Table A for a single filer, Table B
+// for a couple or a head of household.
+type MultiplyAndSubtract = readonly [over: number, rate: number, subtract: number]
+
+const NEW_JERSEY_TABLE_A: readonly MultiplyAndSubtract[] = [
+  [0, 0.014, 0],
+  [20_000, 0.0175, 70],
+  [35_000, 0.035, 682.5],
+  [40_000, 0.05525, 1_492.5],
+  [75_000, 0.0637, 2_126.25],
+  [500_000, 0.0897, 15_126.25],
+  [1_000_000, 0.1075, 32_926.25],
+]
+
+const NEW_JERSEY_TABLE_B: readonly MultiplyAndSubtract[] = [
+  [0, 0.014, 0],
+  [20_000, 0.0175, 70],
+  [50_000, 0.0245, 420],
+  [70_000, 0.035, 1_154.5],
+  [80_000, 0.05525, 2_775],
+  [150_000, 0.0637, 4_042.5],
+  [500_000, 0.0897, 17_042.5],
+  [1_000_000, 0.1075, 34_842.5],
+]
+
+const NEW_JERSEY = {
+  exemption: 1_000,
+  // No return is required, and so no tax is owed, at or below this income.
+  noTaxUpTo: { single: 10_000, joint: 20_000, head: 20_000 },
+  table: { single: NEW_JERSEY_TABLE_A, joint: NEW_JERSEY_TABLE_B, head: NEW_JERSEY_TABLE_B },
+}
+
+// Like Pennsylvania, each category of income stands alone and nothing from
+// the federal return comes off.
+function newJersey(f: Figures): Worked {
+  const rules = NEW_JERSEY
+  const income = atLeastZero(f.netProfit) + f.wages // line 29
+  const taxableIncome = atLeastZero(income - rules.exemption * people(f.status)) // line 42
+  if (inCents(income) <= inCents(rules.noTaxUpTo[f.status])) return { taxableIncome, incomeTax: 0 }
+
+  let incomeTax = 0
+  for (const [over, rate, subtract] of rules.table[f.status]) {
+    if (taxableIncome > over) incomeTax = taxableIncome * rate - subtract
+  }
+  return { taxableIncome, incomeTax }
+}
+
+// Missouri Form MO-1040 for 2026.
+const MISSOURI = {
+  businessIncomeShare: 0.2, // Form MO-A line 17
+  // Line 12: the share of federal income tax that comes off, by Missouri
+  // adjusted gross income. Nothing above the last row.
+  federalTaxShare: [
+    [25_000, 0.35],
+    [50_000, 0.25],
+    [100_000, 0.15],
+    [125_000, 0.05],
+  ],
+  federalTaxUpTo: { single: 5_000, joint: 10_000, head: 5_000 }, // line 13
+  standardDeduction: { single: 16_100, joint: 32_200, head: 24_150 }, // line 14
+  headOfHouseholdExemption: 1_400, // line 15
+  // Tax Rate Chart.
+  brackets: [
+    [0, 0, 0],
+    [1_348, 0, 0.02],
+    [2_696, 27, 0.025],
+    [4_044, 61, 0.03],
+    [5_392, 101, 0.035],
+    [6_740, 148, 0.04],
+    [8_088, 202, 0.045],
+    [9_436, 263, 0.047],
+  ],
+} satisfies Record<string, unknown> & { brackets: readonly Bracket[] }
+
+function missouri(f: Figures): Worked {
+  const rules = MISSOURI
+  // Line 5, each spouse's Missouri adjusted gross income; line 6, the total.
+  // The barber's own column carries the profit and its 20% deduction.
+  const spouse = f.status === 'joint' ? f.spouseWages : 0
+  const you = f.adjustedGrossIncome - spouse - rules.businessIncomeShare * atLeastZero(f.netProfit)
+  const income = you + spouse
+
+  const share = rules.federalTaxShare.find(([upTo]) => inCents(income) <= inCents(upTo))?.[1] ?? 0
+  const federalTax = Math.min(f.federalIncomeTax * share, rules.federalTaxUpTo[f.status])
+  const more = f.status === 'head' ? rules.headOfHouseholdExemption : 0
+  const taxableIncome = atLeastZero(income - federalTax - rules.standardDeduction[f.status] - more) // line 26
+
+  // Line 7: "round to the nearest percentage"; a spouse with nothing or less
+  // gets none of it.
+  const yours = you <= 0 ? 0 : spouse <= 0 ? 1 : Math.round((you / income) * 100) / 100
+  const incomeTax = fromSchedule(taxableIncome * yours, rules.brackets) + fromSchedule(taxableIncome * (1 - yours), rules.brackets)
+
+  return { taxableIncome, incomeTax }
+}
+
 const NO_INCOME_TAX: StateRules = { rate: 0 }
 
 const STATE_RULES = {
@@ -350,6 +518,13 @@ const STATE_RULES = {
       rate: 0.0495,
       exemption: { each: 2_925, notAbove: { single: 250_000, joint: 500_000, head: 250_000 } },
     },
+    // Every county charges an income tax of its own on the same income.
+    IN: {
+      rate: 0.0295,
+      exemption: { each: 1_000 },
+      subtractsFederalTips: true,
+      notInThisEstimate: ['in-county-income-tax'],
+    },
     // 24 cities charge an income tax of their own, Detroit the highest.
     MI: {
       rate: 0.0425,
@@ -358,12 +533,15 @@ const STATE_RULES = {
       addsBackHalfOfSelfEmploymentTax: true,
       notInThisEstimate: ['mi-city-income-tax'],
     },
+    // Kansas City and St. Louis charge an earnings tax.
+    MO: { ownWay: missouri, notInThisEstimate: ['mo-city-earnings-tax'] },
     NC: {
       rate: 0.0399,
       standardDeduction: { single: 12_750, joint: 25_500, head: 19_125 },
     },
     // Business Profits Tax, once receipts pass the filing threshold.
     NH: { rate: 0, notInThisEstimate: ['nh-business-profits-tax'] },
+    NJ: { ownWay: newJersey },
     NV: NO_INCOME_TAX,
     // New York City and Yonkers tax their residents' income; the transit
     // district taxes self-employment earnings over $150,000; New York City
@@ -385,6 +563,7 @@ const STATE_RULES = {
     // Business tax, from $100,000 of receipts in a county or city.
     TN: { rate: 0, notInThisEstimate: ['tn-business-tax'] },
     TX: NO_INCOME_TAX,
+    VA: { ownWay: virginia },
     // Business and occupation tax on gross receipts.
     WA: { rate: 0, notInThisEstimate: ['wa-business-and-occupation-tax'] },
     WY: NO_INCOME_TAX,
@@ -404,10 +583,14 @@ export type StateInput = {
   federalTipsDeduction: number
   // Half of self-employment tax, as deducted on the federal return.
   halfOfSelfEmploymentTax: number
+  // Federal income tax, without self-employment tax.
+  federalIncomeTax: number
   // What the federal estimate started from: the profit, the wages on the
-  // return (both spouses' when joint), and the tips shown on a Form 1099.
+  // return (both spouses' when joint), the part of those wages that is the
+  // spouse's, and the tips shown on a Form 1099.
   netProfit: number
   wages: number
+  spouseWages: number
   reportedTips: number
 }
 
@@ -422,8 +605,10 @@ export function stateInputFrom(state: StateCode, input: FederalInput, federal: F
     federalAdjustedGrossIncome: federal.adjustedGrossIncome,
     federalTipsDeduction: federal.tipsDeduction,
     halfOfSelfEmploymentTax: federal.selfEmploymentTax / 2,
+    federalIncomeTax: federal.incomeTax,
     netProfit: input.netProfit,
     wages: atLeastZero(input.ownWages ?? 0) + spouseWages,
+    spouseWages,
     reportedTips: atLeastZero(input.reportedTips ?? 0),
   }
 }
@@ -444,6 +629,8 @@ export function estimateState(input: StateInput): StateEstimate {
     federalTips: atLeastZero(amount('federalTipsDeduction', input.federalTipsDeduction)),
     netProfit: amount('netProfit', input.netProfit),
     wages: atLeastZero(amount('wages', input.wages)),
+    spouseWages: atLeastZero(amount('spouseWages', input.spouseWages)),
+    federalIncomeTax: atLeastZero(amount('federalIncomeTax', input.federalIncomeTax)),
     reportedTips: atLeastZero(amount('reportedTips', input.reportedTips)),
     halfOfSelfEmploymentTax: atLeastZero(amount('halfOfSelfEmploymentTax', input.halfOfSelfEmploymentTax)),
   }
