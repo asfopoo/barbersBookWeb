@@ -56,6 +56,9 @@
 //   New Mexico      Form PIT-ES instructions (the 2025 edition, which gives
 //                   the 2026 dates): no penalty "under $1,000"; 90% of this
 //                   year or 100% of last year.
+//   Hawaii          2026 Form N-11 instructions: "at least $500"; 60% of
+//                   this year or 100% of last year; due on the 20th, and the
+//                   same rules and days for 2027.
 //   South Carolina  Form SC1040ES: "$100 or more"; 110% of last year over
 //                   $150,000. S.C. Code 12-6-3910 follows the federal rules
 //                   with a small amount of one hundred dollars.
@@ -112,6 +115,10 @@ const A_YEAR_ON: Record<string, string> = {
   '2026-06-30': '2027-06-30',
   '2026-09-30': '2027-09-30',
   '2027-01-31': '2028-01-31',
+  '2026-04-20': '2027-04-20',
+  '2026-06-20': '2027-06-21',
+  '2026-09-20': '2027-09-20',
+  '2027-01-20': '2028-01-20',
 }
 
 const MONTH_ENDS: readonly Part[] = [
@@ -119,6 +126,13 @@ const MONTH_ENDS: readonly Part[] = [
   ['2026-06-30', 0.25],
   ['2026-09-30', 0.25],
   ['2027-01-31', 0.25],
+]
+
+const THE_20TH: readonly Part[] = [
+  ['2026-04-20', 0.25],
+  ['2026-06-20', 0.25],
+  ['2026-09-20', 0.25],
+  ['2027-01-20', 0.25],
 ]
 
 const OVER_150_000 = { over: 150_000, shareOfLastYear: 1.1 }
@@ -147,6 +161,7 @@ const PAYMENT_RULES: Record<2026, Record<StateCode, PaymentRules | null>> = {
     CT: { owed: { from: 1_000 }, shareOfThisYear: 0.9 },
     FL: null,
     GA: { owed: { over: 0 }, shareOfThisYear: 0.7 },
+    HI: { owed: { from: 500 }, shareOfThisYear: 0.6, parts: THE_20TH },
     IA: { owed: { from: 1_000 }, shareOfThisYear: 0.9, higherIncome: OVER_150_000, parts: MONTH_ENDS },
     IL: { owed: { over: 1_000 }, shareOfThisYear: 0.9 },
     IN: { owed: { over: 1_000 }, shareOfThisYear: 0.9, higherIncome: OVER_150_000 },

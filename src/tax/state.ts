@@ -152,6 +152,14 @@ import {
 //                   The Department on the federal tips deduction: "New
 //                   Mexico does not conform". The 2026 return is not posted
 //                   yet.
+//   Hawaii          2026 Form N-11 instructions: standard deduction "$8,000",
+//                   "$16,000" joint, "$12,000" head of household (Act 46 of
+//                   2024); "$1,144 for each exemption"; line 26, the Hawaii
+//                   Qualified Tips Deduction, "up to $25,000", with the
+//                   federal reduction worked on Hawaii adjusted gross income
+//                   (Act 35 of 2026); "Hawaii did not adopt" the deduction
+//                   for business income. The Tax Rate Schedules, whose base
+//                   amounts are printed in whole dollars.
 //   South Carolina  Information Letter 26-20 on Act 110 of 2026: the return
 //                   starts from federal adjusted gross income; the South
 //                   Carolina Income Adjusted Deduction ($15,000, $30,000
@@ -256,6 +264,7 @@ export type OtherStateTax =
   | 'ia-school-district-surtax'
   | 'ia-emergency-medical-services-surtax'
   | 'co-city-occupational-privilege-tax'
+  | 'hi-general-excise-tax'
 
 const people = (status: FilingStatus) => (status === 'joint' ? 2 : 1)
 
@@ -977,6 +986,29 @@ function newMexico(f: Figures): Worked {
   return { taxableIncome, incomeTax: fromSchedule(taxableIncome, rules.brackets[f.status === 'single' ? 'single' : 'joint']) }
 }
 
+// Hawaii Form N-11 for 2026. The base amount of each step is the whole dollar
+// the state prints, not the sum of the steps below it. The tips deduction is
+// Hawaii's own line, worked like the federal one but on Hawaii adjusted gross
+// income; for a filer with no Hawaii additions or subtractions the two
+// incomes, and so the two deductions, are the same.
+const HAWAII = {
+  standardDeduction: { single: 8_000, joint: 16_000, head: 12_000 },
+  exemption: 1_144,
+  brackets: {
+    single: [[0, 0, 0.014], [9_600, 134, 0.032], [14_400, 288, 0.055], [19_200, 552, 0.064], [24_000, 859, 0.068], [36_000, 1_675, 0.072], [48_000, 2_539, 0.076], [125_000, 8_391, 0.079], [175_000, 12_341, 0.0825], [225_000, 16_466, 0.09], [275_000, 20_966, 0.1], [325_000, 25_966, 0.11]],
+    joint: [[0, 0, 0.014], [19_200, 269, 0.032], [28_800, 576, 0.055], [38_400, 1_104, 0.064], [48_000, 1_718, 0.068], [72_000, 3_350, 0.072], [96_000, 5_078, 0.076], [250_000, 16_782, 0.079], [350_000, 24_682, 0.0825], [450_000, 32_932, 0.09], [550_000, 41_932, 0.1], [650_000, 51_932, 0.11]],
+    head: [[0, 0, 0.014], [14_400, 202, 0.032], [21_600, 432, 0.055], [28_800, 828, 0.064], [36_000, 1_289, 0.068], [54_000, 2_513, 0.072], [72_000, 3_809, 0.076], [187_500, 12_587, 0.079], [262_500, 18_512, 0.0825], [337_500, 24_699, 0.09], [412_500, 31_449, 0.1], [487_500, 38_949, 0.11]],
+  },
+} satisfies { standardDeduction: ByStatus; exemption: number; brackets: Record<FilingStatus, readonly Bracket[]> }
+
+function hawaii(f: Figures): Worked {
+  const rules = HAWAII
+  const taxableIncome = atLeastZero(
+    f.adjustedGrossIncome - rules.standardDeduction[f.status] - rules.exemption * people(f.status) - f.federalTips, // line 28
+  )
+  return { taxableIncome, incomeTax: fromSchedule(taxableIncome, rules.brackets[f.status]) }
+}
+
 // Oklahoma Form 511 for 2026. A head of household uses the couple's steps.
 const OKLAHOMA = {
   standardDeduction: { single: 6_350, joint: 12_700, head: 9_350 },
@@ -1052,6 +1084,8 @@ const STATE_RULES = {
       standardDeduction: { single: 15_000, joint: 30_000, head: 15_000 },
       subtractsTipsUpTo: 1_750,
     },
+    // General excise tax on gross receipts, with a county surcharge.
+    HI: { ownWay: hawaii, notInThisEstimate: ['hi-general-excise-tax'] },
     // Many school districts add a surtax, and six counties one for emergency
     // medical services, each a share of the state tax.
     IA: { ownWay: iowa, notInThisEstimate: ['ia-school-district-surtax', 'ia-emergency-medical-services-surtax'] },

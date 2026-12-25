@@ -1264,6 +1264,42 @@ describe('New Mexico, 2026', () => {
   })
 })
 
+describe('Hawaii, 2026', () => {
+  test('takes off an $8,000 deduction and a $1,144 exemption, then follows its twelve steps', () => {
+    // 55,761.14 - 8,000 - 1,144 = 46,617.14; 1,675 + 7.2% x 10,617.14
+    const r = person('HI', 'single', PROFIT_60K)
+
+    expect(cents(r.taxableIncome)).toBe(46_617.14)
+    expect(cents(r.incomeTax)).toBe(2439.43)
+  })
+
+  test('gives a couple $16,000 and two exemptions, a head of household $12,000 and steps of their own', () => {
+    // 111,522.27 - 16,000 - 2,288 = 93,234.27; 3,350 + 7.2% x 21,234.27
+    expect(cents(person('HI', 'joint', { agi: 111_522.27, profit: 120_000, halfSe: 8_477.73 }).incomeTax)).toBe(4878.87)
+    // 55,761.14 - 12,000 - 1,144 = 42,617.14; 1,289 + 6.8% x 6,617.14
+    expect(cents(person('HI', 'head', PROFIT_60K).incomeTax)).toBe(1738.97)
+  })
+
+  test('takes off the tips the federal return took off', () => {
+    // 46,617.14 - 12,000 = 34,617.14; 859 + 6.8% x 10,617.14
+    expect(cents(person('HI', 'single', { ...PROFIT_60K, tips: 12_000, tipsDeduction: 12_000 }).incomeTax)).toBe(1580.97)
+  })
+
+  test('starts at 1.4% and reaches 11%', () => {
+    // 15,000 - 9,144 = 5,856 at 1.4%
+    expect(cents(state('HI', 'single', 15_000).incomeTax)).toBe(81.98)
+    expect(state('HI', 'single', 9_144).incomeTax).toBe(0)
+    // 400,000 taxable: 25,966 + 11% x 75,000
+    expect(cents(state('HI', 'single', 409_144).incomeTax)).toBe(34_216)
+    // 200,000 taxable: 5,078 + 7.6% x 104,000
+    expect(cents(state('HI', 'joint', 218_288).incomeTax)).toBe(12_982)
+  })
+
+  test('names the general excise tax, which is on what the chair takes in', () => {
+    expect(person('HI', 'single', PROFIT_60K).notInThisEstimate).toEqual(['hi-general-excise-tax'])
+  })
+})
+
 describe('Oklahoma, 2026', () => {
   test('takes off a $6,350 deduction and a $1,000 exemption, then nothing, 2.5%, 3.5% and 4.5%', () => {
     // 55,761.14 - 7,350 = 48,411.14; 109.25 + 4.5% x 41,211.14
@@ -1469,7 +1505,7 @@ describe('a state whose rules are not checked yet', () => {
 
   test('is not in the list of covered states until it has been', () => {
     expect([...COVERED_STATES].sort()).toEqual(
-      ['AK', 'AZ', 'CA', 'CO', 'CT', 'FL', 'GA', 'IA', 'IL', 'IN', 'KS', 'KY', 'LA', 'MA', 'MI', 'MN', 'MO', 'NC', 'NE', 'NH', 'NJ', 'NM', 'NV', 'NY', 'OH', 'OK', 'PA', 'SC', 'SD', 'TN', 'TX', 'VA', 'WA', 'WI', 'WY'],
+      ['AK', 'AZ', 'CA', 'CO', 'CT', 'FL', 'GA', 'HI', 'IA', 'IL', 'IN', 'KS', 'KY', 'LA', 'MA', 'MI', 'MN', 'MO', 'NC', 'NE', 'NH', 'NJ', 'NM', 'NV', 'NY', 'OH', 'OK', 'PA', 'SC', 'SD', 'TN', 'TX', 'VA', 'WA', 'WI', 'WY'],
     )
   })
 })

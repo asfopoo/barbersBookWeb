@@ -31,6 +31,7 @@ import { stateEstimatedPayments, stateNextYearPayments } from './statePayments'
 //   Kansas          2026 Form K-40ES
 //   Nebraska        2026 and 2027 Form 1040N-ES
 //   New Mexico      Form PIT-ES instructions (the 2025 edition, with 2026 dates)
+//   Hawaii          2026 Form N-11 instructions
 
 const USUAL_DATES = ['2026-04-15', '2026-06-15', '2026-09-15', '2027-01-15']
 
@@ -95,6 +96,17 @@ describe('state estimated payments for 2026', () => {
     expect(plan('CO', { tax: 2_000 }).payments).toEqual(USUAL_DATES.map((due) => ({ due, amount: 350 })))
     expect(amounts('CO', { tax: 9_000, lastYear: { tax: 4_000, agi: 150_000 } })).toEqual([1000, 1000, 1000, 1000])
     expect(amounts('CO', { tax: 9_000, lastYear: { tax: 4_000, agi: 150_000.01 } })).toEqual([1100, 1100, 1100, 1100])
+  })
+
+  test('are 60% of the year in Hawaii, due on the 20th, from $500 owed', () => {
+    expect(plan('HI', { tax: 499.99 }).required).toBe(false)
+    expect(plan('HI', { tax: 2_000 }).payments).toEqual([
+      { due: '2026-04-20', amount: 300 },
+      { due: '2026-06-20', amount: 300 },
+      { due: '2026-09-20', amount: 300 },
+      { due: '2027-01-20', amount: 300 },
+    ])
+    expect(amounts('HI', { tax: 9_000, lastYear: { tax: 4_000, agi: 200_000 } })).toEqual([1000, 1000, 1000, 1000])
   })
 
   test('are 80% of the year in New Jersey', () => {
@@ -313,6 +325,16 @@ describe('the state payment plan for 2027, from 2026 figures', () => {
 
   test('falls on the last day of the month in Iowa', () => {
     expect(next('IA', { tax: 2_400 }).payments.map((p) => p.due)).toEqual(['2027-04-30', '2027-06-30', '2027-09-30', '2028-01-31'])
+  })
+
+  test('falls on the 20th in Hawaii, or the Monday after', () => {
+    // June 20, 2027 is a Sunday
+    expect(next('HI', { tax: 2_400 }).payments).toEqual([
+      { due: '2027-04-20', amount: 600 },
+      { due: '2027-06-21', amount: 600 },
+      { due: '2027-09-20', amount: 600 },
+      { due: '2028-01-20', amount: 600 },
+    ])
   })
 
   test('asks for nothing in Oklahoma under $1,000 of tax', () => {
