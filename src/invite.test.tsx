@@ -43,6 +43,10 @@ describe('the invite page', () => {
     expect(appAt('/r/MARCUS7K4')).toContain('utm_source%3Dreferral%26utm_medium%3Dinvite%26utm_content%3DMARCUS7K4')
   })
 
+  test('tags its App Store link as an invite', () => {
+    expect(appAt('/es/r/MARCUS7K4')).toContain('ct=web-invite&amp;')
+  })
+
   test('shows the store badges in the page language', () => {
     expect(appAt('/es/r/MARCUS7K4')).toContain(DICTS.es.badges.playAlt)
   })

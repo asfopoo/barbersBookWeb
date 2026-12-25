@@ -26,6 +26,17 @@ describe('store links say which page sent the visitor', () => {
     }
   })
 
+  test('App Store links name the page too', () => {
+    expect(render('/')).toContain('ct=web-home&amp;')
+    expect(render('/es/calculadora')).toContain('ct=web-calculator&amp;')
+  })
+
+  test('no public page still carries a bare App Store link', () => {
+    for (const path of ['/', '/es', '/calculator', '/es/preguntas', '/compare', '/premium-protect']) {
+      expect(render(path)).not.toMatch(/id6740193881"/)
+    }
+  })
+
   test('the summary for AI assistants tags its links too', () => {
     expect(llmsTxt()).toContain(playTag('en', 'llms'))
   })

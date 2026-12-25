@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { APP_STORE_URL, PLAY_URL, appStoreLink, inviteLinks, playLink } from './storeLinks'
+import { APP_STORE_URL, APPLE_PROVIDER_TOKEN, PLAY_URL, appStoreLink, inviteLinks, playLink } from './storeLinks'
 
 const referrerOf = (url: string) => new URL(url).searchParams.get('referrer')
 
@@ -25,21 +25,33 @@ describe('App Store links', () => {
     expect(appStoreLink({ page: 'home', lang: 'en', placement: 'hero' }, '')).toBe(APP_STORE_URL)
   })
 
-  test('carry the provider token and the page as the campaign', () => {
+  test('carry the provider token and the page as the campaign, in the form App Store Connect generates', () => {
+    const url = appStoreLink({ page: 'calculator', lang: 'es', placement: 'hero' }, '123456789')
+
+    expect(url).toBe('https://apps.apple.com/app/apple-store/id6740193881?pt=123456789&ct=web-calculator&mt=8')
+  })
+
+  test("use the account's own provider token unless told otherwise", () => {
+    const url = new URL(appStoreLink({ page: 'home', lang: 'en', placement: 'hero' }))
+
+    expect(APPLE_PROVIDER_TOKEN).toMatch(/^\d+$/)
+    expect(url.searchParams.get('pt')).toBe(APPLE_PROVIDER_TOKEN)
+  })
+
+  test('name the page as the campaign', () => {
     const url = new URL(appStoreLink({ page: 'calculator', lang: 'es', placement: 'hero' }, '123456789'))
 
-    expect(url.origin + url.pathname).toBe(APP_STORE_URL)
     expect(url.searchParams.get('pt')).toBe('123456789')
     expect(url.searchParams.get('ct')).toBe('web-calculator')
     expect(url.searchParams.get('mt')).toBe('8')
   })
 
-  test('keep the campaign within the 40 characters Apple accepts', () => {
+  test('keep the campaign within the 30 characters App Store Connect accepts', () => {
     const url = new URL(
       appStoreLink({ page: 'a-very-long-page-name-that-goes-on-and-on-and-on', lang: 'en', placement: 'x' }, '1'),
     )
 
-    expect(url.searchParams.get('ct')!.length).toBeLessThanOrEqual(40)
+    expect(url.searchParams.get('ct')!.length).toBeLessThanOrEqual(30)
   })
 })
 

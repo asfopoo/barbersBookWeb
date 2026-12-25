@@ -6,9 +6,11 @@ export const APP_STORE_URL = 'https://apps.apple.com/us/app/barbers-book/id67401
 export const PLAY_URL = 'https://play.google.com/store/apps/details?id=com.thebarbersbook.app'
 
 // Apple counts a campaign only when the link also carries the account's
-// provider token (App Store Connect, Analytics, campaign link generator).
-// While this is empty the App Store links stay untagged.
-export const APPLE_PROVIDER_TOKEN = ''
+// provider token. Both this number and the address below are what the
+// campaign link generator shows (App Store Connect, the app, Analytics,
+// Acquisition, Campaigns, the plus button).
+export const APPLE_PROVIDER_TOKEN = '119042337'
+const APP_STORE_CAMPAIGN_URL = 'https://apps.apple.com/app/apple-store/id6740193881'
 
 export type Campaign = {
   // the kind of page, in a few words: home, calculator, premium-protect...
@@ -18,17 +20,17 @@ export type Campaign = {
   placement: string
 }
 
-// Apple accepts up to 40 characters for a campaign.
-const appleCampaign = (page: string) => `web-${page}`.slice(0, 40)
+// The generator accepts up to 30 characters for a campaign.
+const appleCampaign = (page: string) => `web-${page}`.slice(0, 30)
 
 function appStoreTagged(campaign: string, providerToken: string): string {
   if (!providerToken) return APP_STORE_URL
   const params = new URLSearchParams({ pt: providerToken, ct: campaign, mt: '8' })
-  return `${APP_STORE_URL}?${params}`
+  return `${APP_STORE_CAMPAIGN_URL}?${params}`
 }
 
-// Apple's report shows the page only. Its numbers stay hidden below a few
-// installs a day per campaign, so the campaign is not split further.
+// Apple's report shows the page only. A campaign appears there once at least
+// 5 Apple accounts have installed from it, so it is not split further.
 export function appStoreLink({ page }: Campaign, providerToken = APPLE_PROVIDER_TOKEN): string {
   return appStoreTagged(appleCampaign(page), providerToken)
 }
