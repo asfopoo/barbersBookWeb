@@ -1,0 +1,240 @@
+// Federal tax estimate for a self-employed barber. An estimate, not tax advice:
+// it follows the worksheet the IRS gives for estimates (Form 1040-ES) and the
+// forms that feed it, and leaves out everything a barber's own return may add
+// (credits, itemized deductions, retirement and health insurance deductions).
+//
+// Every figure below was read from the IRS documents named beside it. The
+// quotes are kept in big-bets-research/job1-tax/notes-part2-federal-facts-2026.md.
+
+export type FilingStatus = 'single' | 'joint' | 'head'
+
+type Bracket = readonly [over: number, base: number, rate: number]
+
+type YearRules = {
+  // Schedule SE
+  netEarningsFactor: number
+  selfEmploymentFloor: number
+  socialSecurityRate: number
+  socialSecurityWageBase: number
+  medicareRate: number
+  // Form 8959
+  additionalMedicareRate: number
+  additionalMedicareOver: Record<FilingStatus, number>
+  // Rev. Proc. for the year; Form 1040-ES Tax Rate Schedules
+  standardDeduction: Record<FilingStatus, number>
+  brackets: Record<FilingStatus, readonly Bracket[]>
+  // Schedule 1-A, the deduction for tips
+  tipsCap: number
+  tipsPhaseOutOver: Record<FilingStatus, number>
+  tipsPhaseOutStep: number
+  tipsPhaseOutPerStep: number
+  // Form 8995, the deduction for business income
+  businessIncomeRate: number
+  businessIncomeThreshold: Record<FilingStatus, number>
+  businessIncomePhaseIn: Record<FilingStatus, number>
+  businessIncomeMinimum: number
+  businessIncomeMinimumNeeds: number
+  // Form 1040-ES
+  estimateDue: readonly [string, string, string, string]
+  estimateNotNeededUnder: number
+  estimateShareOfThisYear: number
+  estimateHigherIncomeOver: number
+  estimateHigherIncomeShare: number
+}
+
+const RULES: Record<2026, YearRules> = {
+  2026: {
+    netEarningsFactor: 0.9235, // Schedule SE line 4a
+    selfEmploymentFloor: 400, // Schedule SE line 4c
+    socialSecurityRate: 0.124, // Schedule SE line 10
+    socialSecurityWageBase: 184_500, // Schedule SE line 7
+    medicareRate: 0.029, // Schedule SE line 11
+    additionalMedicareRate: 0.009,
+    additionalMedicareOver: { single: 200_000, joint: 250_000, head: 200_000 },
+    standardDeduction: { single: 16_100, joint: 32_200, head: 24_150 }, // Rev. Proc. 2025-32, 4.14
+    brackets: {
+      // Schedule X
+      single: [
+        [0, 0, 0.1],
+        [12_400, 1_240, 0.12],
+        [50_400, 5_800, 0.22],
+        [105_700, 17_966, 0.24],
+        [201_775, 41_024, 0.32],
+        [256_225, 58_448, 0.35],
+        [640_600, 192_979.25, 0.37],
+      ],
+      // Schedule Y-1
+      joint: [
+        [0, 0, 0.1],
+        [24_800, 2_480, 0.12],
+        [100_800, 11_600, 0.22],
+        [211_400, 35_932, 0.24],
+        [403_550, 82_048, 0.32],
+        [512_450, 116_896, 0.35],
+        [768_700, 206_583.5, 0.37],
+      ],
+      // Schedule Z
+      head: [
+        [0, 0, 0.1],
+        [17_700, 1_770, 0.12],
+        [67_450, 7_740, 0.22],
+        [105_700, 16_155, 0.24],
+        [201_750, 39_207, 0.32],
+        [256_200, 56_631, 0.35],
+        [640_600, 191_171, 0.37],
+      ],
+    },
+    tipsCap: 25_000, // section 224(b)(1)
+    tipsPhaseOutOver: { single: 150_000, joint: 300_000, head: 150_000 }, // section 224(b)(2)
+    tipsPhaseOutStep: 1_000,
+    tipsPhaseOutPerStep: 100,
+    businessIncomeRate: 0.2,
+    businessIncomeThreshold: { single: 201_750, joint: 403_500, head: 201_750 }, // Rev. Proc. 2025-32, 4.26
+    businessIncomePhaseIn: { single: 75_000, joint: 150_000, head: 75_000 },
+    businessIncomeMinimum: 400, // Form 8995 line 16, new for 2026
+    businessIncomeMinimumNeeds: 1_000,
+    estimateDue: ['2026-04-15', '2026-06-15', '2026-09-15', '2027-01-15'],
+    estimateNotNeededUnder: 1_000,
+    estimateShareOfThisYear: 0.9,
+    estimateHigherIncomeOver: 150_000,
+    estimateHigherIncomeShare: 1.1,
+  },
+}
+
+export type TaxYear = keyof typeof RULES
+
+export type FederalInput = {
+  year: TaxYear
+  filingStatus: FilingStatus
+  // What the business made after its expenses and the shop's cut (Schedule C
+  // line 31). Tips are part of it.
+  netProfit: number
+  // The part of that profit that is tips shown in the tip box of a Form 1099.
+  // For 2026 no other tips of a self-employed person count: cash that no form
+  // reports does not qualify.
+  reportedTips?: number
+  // Wages on a W-2 in the same household (a spouse's, or a second job).
+  wages?: number
+}
+
+export type FederalEstimate = {
+  socialSecurityTax: number
+  medicareTax: number
+  selfEmploymentTax: number
+  additionalMedicareTax: number
+  adjustedGrossIncome: number
+  standardDeduction: number
+  tipsDeduction: number
+  businessIncomeDeduction: number
+  taxableIncome: number
+  incomeTax: number
+  totalTax: number
+}
+
+const atLeastZero = (n: number) => Math.max(0, n)
+
+function fromSchedule(taxableIncome: number, brackets: readonly Bracket[]): number {
+  let tax = 0
+  for (const [over, base, rate] of brackets) {
+    if (taxableIncome > over) tax = base + rate * (taxableIncome - over)
+  }
+  return tax
+}
+
+export function estimateFederal(input: FederalInput): FederalEstimate {
+  const rules = RULES[input.year]
+  const status = input.filingStatus
+  const netProfit = atLeastZero(input.netProfit)
+  const wages = atLeastZero(input.wages ?? 0)
+
+  // Schedule SE. Tips stay in: the deduction for tips comes later and does not
+  // lower this tax.
+  const netEarnings = netProfit * rules.netEarningsFactor
+  const owesSelfEmploymentTax = netEarnings >= rules.selfEmploymentFloor
+  const socialSecurityTax = owesSelfEmploymentTax
+    ? rules.socialSecurityRate * Math.min(netEarnings, atLeastZero(rules.socialSecurityWageBase - wages))
+    : 0
+  const medicareTax = owesSelfEmploymentTax ? rules.medicareRate * netEarnings : 0
+  const selfEmploymentTax = socialSecurityTax + medicareTax
+  const halfOfSelfEmploymentTax = selfEmploymentTax / 2
+
+  // Form 8959: wages and self-employment income are counted together.
+  const additionalMedicareTax =
+    rules.additionalMedicareRate *
+    atLeastZero(wages + (owesSelfEmploymentTax ? netEarnings : 0) - rules.additionalMedicareOver[status])
+
+  const adjustedGrossIncome = wages + netProfit - halfOfSelfEmploymentTax
+  const standardDeduction = rules.standardDeduction[status]
+
+  // Schedule 1-A: no more than the business made after half of the
+  // self-employment tax, then the cap, then the reduction for higher incomes.
+  const tipsWithinProfit = Math.min(atLeastZero(input.reportedTips ?? 0), atLeastZero(netProfit - halfOfSelfEmploymentTax))
+  const tipsReduction =
+    rules.tipsPhaseOutPerStep *
+    Math.floor(atLeastZero(adjustedGrossIncome - rules.tipsPhaseOutOver[status]) / rules.tipsPhaseOutStep)
+  const tipsDeduction = atLeastZero(Math.min(tipsWithinProfit, rules.tipsCap) - tipsReduction)
+
+  const beforeBusinessIncomeDeduction = atLeastZero(adjustedGrossIncome - standardDeduction - tipsDeduction)
+
+  // Form 8995. Deducted tips are not business income for this purpose. Above
+  // the threshold the deduction is limited by wages paid and property owned; a
+  // barber working alone has neither, so it shrinks to nothing across the range.
+  const businessIncome = atLeastZero(netProfit - halfOfSelfEmploymentTax - tipsDeduction)
+  const overThreshold = atLeastZero(beforeBusinessIncomeDeduction - rules.businessIncomeThreshold[status])
+  const shareKept = atLeastZero(1 - overThreshold / rules.businessIncomePhaseIn[status])
+  let businessIncomeDeduction = Math.min(
+    rules.businessIncomeRate * businessIncome * shareKept,
+    rules.businessIncomeRate * beforeBusinessIncomeDeduction,
+  )
+  if (businessIncome >= rules.businessIncomeMinimumNeeds) {
+    businessIncomeDeduction = Math.max(businessIncomeDeduction, rules.businessIncomeMinimum)
+  }
+  businessIncomeDeduction = Math.min(businessIncomeDeduction, beforeBusinessIncomeDeduction)
+
+  const taxableIncome = beforeBusinessIncomeDeduction - businessIncomeDeduction
+  const incomeTax = fromSchedule(taxableIncome, rules.brackets[status])
+
+  return {
+    socialSecurityTax,
+    medicareTax,
+    selfEmploymentTax,
+    additionalMedicareTax,
+    adjustedGrossIncome,
+    standardDeduction,
+    tipsDeduction,
+    businessIncomeDeduction,
+    taxableIncome,
+    incomeTax,
+    totalTax: incomeTax + selfEmploymentTax + additionalMedicareTax,
+  }
+}
+
+export type QuarterlyInput = {
+  year: TaxYear
+  // This year's estimated tax: income tax plus self-employment tax.
+  totalTax: number
+  // Last year's return, when the barber has it. It must cover all 12 months.
+  lastYear?: { totalTax: number; adjustedGrossIncome: number }
+}
+
+export type QuarterlyPlan = {
+  required: boolean
+  payments: { due: string; amount: number }[]
+}
+
+// Form 1040-ES: pay the smaller of 90% of this year's tax or 100% of last
+// year's (110% when last year's income was over $150,000), in four parts.
+export function quarterlyPayments({ year, totalTax, lastYear }: QuarterlyInput): QuarterlyPlan {
+  const rules = RULES[year]
+  const none: QuarterlyPlan = { required: false, payments: [] }
+  if (totalTax < rules.estimateNotNeededUnder) return none
+  if (lastYear && lastYear.totalTax <= 0) return none
+
+  let forTheYear = rules.estimateShareOfThisYear * totalTax
+  if (lastYear) {
+    const share = lastYear.adjustedGrossIncome > rules.estimateHigherIncomeOver ? rules.estimateHigherIncomeShare : 1
+    forTheYear = Math.min(forTheYear, share * lastYear.totalTax)
+  }
+  const amount = Math.round((forTheYear / 4) * 100) / 100
+  return { required: true, payments: rules.estimateDue.map((due) => ({ due, amount })) }
+}
