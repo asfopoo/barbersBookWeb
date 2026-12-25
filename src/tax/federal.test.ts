@@ -38,11 +38,25 @@ describe('self-employment tax, 2026', () => {
     expect(cents(r.additionalMedicareTax)).toBe(277.88)
   })
 
-  test("counts a household's wages against the Social Security limit", () => {
-    const r = estimateFederal({ year: 2026, filingStatus: 'joint', netProfit: 90_000, wages: 150_000 })
+  test("counts the barber's own wages from another job against the Social Security limit", () => {
+    const r = estimateFederal({ year: 2026, filingStatus: 'single', netProfit: 90_000, ownWages: 150_000 })
 
     expect(cents(r.socialSecurityTax)).toBe(4278)
     expect(cents(r.selfEmploymentTax)).toBe(6688.34)
+  })
+
+  // The limit is per person (Schedule SE is one person's form; 26 U.S.C. 1402(b)(1)).
+  test("does not count a spouse's wages against that limit", () => {
+    const r = estimateFederal({ year: 2026, filingStatus: 'joint', netProfit: 90_000, spouseWages: 150_000 })
+
+    expect(cents(r.socialSecurityTax)).toBe(10306.26)
+    expect(cents(r.totalTax)).toBe(42777.53)
+  })
+
+  test("counts both spouses' pay toward the extra 0.9% Medicare on a joint return", () => {
+    const r = estimateFederal({ year: 2026, filingStatus: 'joint', netProfit: 100_000, spouseWages: 200_000 })
+
+    expect(cents(r.additionalMedicareTax)).toBe(381.15)
   })
 })
 
@@ -79,6 +93,25 @@ describe('income tax, 2026', () => {
 
     expect(r.businessIncomeDeduction).toBe(400)
     expect(cents(r.taxableIncome)).toBe(228.34)
+  })
+
+  // Form 8995 line 17 is "the greater of line 15 or line 16" even when less
+  // than $400 of income is left; the return then stops at zero.
+  test('that $400 shows in full when less income than that is left', () => {
+    const r = estimateFederal({ year: 2026, filingStatus: 'single', netProfit: 15_000 })
+
+    expect(r.businessIncomeDeduction).toBe(400)
+    expect(r.taxableIncome).toBe(0)
+    expect(r.incomeTax).toBe(0)
+  })
+
+  test('a business loss comes off the wages in the household', () => {
+    const r = estimateFederal({ year: 2026, filingStatus: 'single', netProfit: -5_000, ownWages: 60_000 })
+
+    expect(r.selfEmploymentTax).toBe(0)
+    expect(r.adjustedGrossIncome).toBe(55_000)
+    expect(r.businessIncomeDeduction).toBe(0)
+    expect(cents(r.totalTax)).toBe(4420)
   })
 
   test('nothing is ever below zero', () => {
@@ -129,6 +162,23 @@ describe('the deduction for tips, 2026', () => {
   })
 })
 
+describe('inputs that are not numbers', () => {
+  const base = { year: 2026, filingStatus: 'single', netProfit: 60_000 } as const
+
+  test.each([
+    ['netProfit', { ...base, netProfit: NaN }],
+    ['reportedTips', { ...base, reportedTips: NaN }],
+    ['ownWages', { ...base, ownWages: NaN }],
+    ['spouseWages', { ...base, spouseWages: Infinity }],
+  ])('are refused, not turned into a wrong estimate: %s', (_name, input) => {
+    expect(() => estimateFederal(input)).toThrow(RangeError)
+  })
+
+  test('are refused by the payment plan too', () => {
+    expect(() => quarterlyPayments({ year: 2026, totalTax: NaN })).toThrow(RangeError)
+  })
+})
+
 describe('quarterly estimated payments for 2026', () => {
   test('are four equal parts of 90% of the year, on the four IRS dates', () => {
     const q = quarterlyPayments({ year: 2026, totalTax: 12_000 })
@@ -159,6 +209,26 @@ describe('quarterly estimated payments for 2026', () => {
 
     expect(q.required).toBe(false)
     expect(q.payments).toEqual([])
+  })
+
+  // Form 1040-ES worksheet lines 13 to 14b: tax already withheld from a
+  // paycheck counts first.
+  test('take off tax already withheld from wages', () => {
+    const q = quarterlyPayments({ year: 2026, totalTax: 12_000, withheld: 6_000 })
+
+    expect(q.payments.map((p) => p.amount)).toEqual([1200, 1200, 1200, 1200])
+  })
+
+  test('are not required when less than $1,000 is left after withholding', () => {
+    const q = quarterlyPayments({ year: 2026, totalTax: 6_500, withheld: 6_000 })
+
+    expect(q.required).toBe(false)
+  })
+
+  test('round each payment up, so four of them never fall short', () => {
+    const q = quarterlyPayments({ year: 2026, totalTax: 1_000.01 })
+
+    expect(q.payments.map((p) => p.amount)).toEqual([225.01, 225.01, 225.01, 225.01])
   })
 
   test('are not required when last year had no tax at all', () => {

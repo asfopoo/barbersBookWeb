@@ -107,14 +107,18 @@ export type FederalInput = {
   year: TaxYear
   filingStatus: FilingStatus
   // What the business made after its expenses and the shop's cut (Schedule C
-  // line 31). Tips are part of it.
+  // line 31). Tips are part of it. A loss is a negative number.
   netProfit: number
   // The part of that profit that is tips shown in the tip box of a Form 1099.
   // For 2026 no other tips of a self-employed person count: cash that no form
   // reports does not qualify.
   reportedTips?: number
-  // Wages on a W-2 in the same household (a spouse's, or a second job).
-  wages?: number
+  // The barber's own wages on a W-2 from another job. They use up the same
+  // Social Security limit as the business does.
+  ownWages?: number
+  // A spouse's wages on a joint return. The Social Security limit is per
+  // person, so these do not touch the barber's.
+  spouseWages?: number
 }
 
 export type FederalEstimate = {
@@ -133,6 +137,15 @@ export type FederalEstimate = {
 
 const atLeastZero = (n: number) => Math.max(0, n)
 
+// A missing amount is zero. Anything that is not a number is refused: NaN
+// would otherwise pass through the comparisons and come out as a believable,
+// wrong estimate.
+function amount(name: string, value: number | undefined): number {
+  if (value === undefined) return 0
+  if (!Number.isFinite(value)) throw new RangeError(`${name} must be a number`)
+  return value
+}
+
 function fromSchedule(taxableIncome: number, brackets: readonly Bracket[]): number {
   let tax = 0
   for (const [over, base, rate] of brackets) {
@@ -144,21 +157,24 @@ function fromSchedule(taxableIncome: number, brackets: readonly Bracket[]): numb
 export function estimateFederal(input: FederalInput): FederalEstimate {
   const rules = RULES[input.year]
   const status = input.filingStatus
-  const netProfit = atLeastZero(input.netProfit)
-  const wages = atLeastZero(input.wages ?? 0)
+  const netProfit = amount('netProfit', input.netProfit)
+  const ownWages = atLeastZero(amount('ownWages', input.ownWages))
+  const wages = ownWages + atLeastZero(amount('spouseWages', input.spouseWages))
+  const reportedTips = atLeastZero(amount('reportedTips', input.reportedTips))
 
   // Schedule SE. Tips stay in: the deduction for tips comes later and does not
   // lower this tax.
   const netEarnings = netProfit * rules.netEarningsFactor
   const owesSelfEmploymentTax = netEarnings >= rules.selfEmploymentFloor
   const socialSecurityTax = owesSelfEmploymentTax
-    ? rules.socialSecurityRate * Math.min(netEarnings, atLeastZero(rules.socialSecurityWageBase - wages))
+    ? rules.socialSecurityRate * Math.min(netEarnings, atLeastZero(rules.socialSecurityWageBase - ownWages))
     : 0
   const medicareTax = owesSelfEmploymentTax ? rules.medicareRate * netEarnings : 0
   const selfEmploymentTax = socialSecurityTax + medicareTax
   const halfOfSelfEmploymentTax = selfEmploymentTax / 2
 
-  // Form 8959: wages and self-employment income are counted together.
+  // Form 8959: wages and self-employment income are counted together, both
+  // spouses' on a joint return.
   const additionalMedicareTax =
     rules.additionalMedicareRate *
     atLeastZero(wages + (owesSelfEmploymentTax ? netEarnings : 0) - rules.additionalMedicareOver[status])
@@ -168,7 +184,7 @@ export function estimateFederal(input: FederalInput): FederalEstimate {
 
   // Schedule 1-A: no more than the business made after half of the
   // self-employment tax, then the cap, then the reduction for higher incomes.
-  const tipsWithinProfit = Math.min(atLeastZero(input.reportedTips ?? 0), atLeastZero(netProfit - halfOfSelfEmploymentTax))
+  const tipsWithinProfit = Math.min(reportedTips, atLeastZero(netProfit - halfOfSelfEmploymentTax))
   const tipsReduction =
     rules.tipsPhaseOutPerStep *
     Math.floor(atLeastZero(adjustedGrossIncome - rules.tipsPhaseOutOver[status]) / rules.tipsPhaseOutStep)
@@ -189,9 +205,9 @@ export function estimateFederal(input: FederalInput): FederalEstimate {
   if (businessIncome >= rules.businessIncomeMinimumNeeds) {
     businessIncomeDeduction = Math.max(businessIncomeDeduction, rules.businessIncomeMinimum)
   }
-  businessIncomeDeduction = Math.min(businessIncomeDeduction, beforeBusinessIncomeDeduction)
 
-  const taxableIncome = beforeBusinessIncomeDeduction - businessIncomeDeduction
+  // Form 1040 line 15 stops at zero.
+  const taxableIncome = atLeastZero(beforeBusinessIncomeDeduction - businessIncomeDeduction)
   const incomeTax = fromSchedule(taxableIncome, rules.brackets[status])
 
   return {
@@ -213,6 +229,8 @@ export type QuarterlyInput = {
   year: TaxYear
   // This year's estimated tax: income tax plus self-employment tax.
   totalTax: number
+  // Income tax an employer will take out of wages this year.
+  withheld?: number
   // Last year's return, when the barber has it. It must cover all 12 months.
   lastYear?: { totalTax: number; adjustedGrossIncome: number }
 }
@@ -224,10 +242,16 @@ export type QuarterlyPlan = {
 
 // Form 1040-ES: pay the smaller of 90% of this year's tax or 100% of last
 // year's (110% when last year's income was over $150,000), in four parts.
-export function quarterlyPayments({ year, totalTax, lastYear }: QuarterlyInput): QuarterlyPlan {
-  const rules = RULES[year]
+export function quarterlyPayments(input: QuarterlyInput): QuarterlyPlan {
+  const rules = RULES[input.year]
+  const totalTax = amount('totalTax', input.totalTax)
+  const withheld = atLeastZero(amount('withheld', input.withheld))
+  const lastYear = input.lastYear && {
+    totalTax: amount('lastYear.totalTax', input.lastYear.totalTax),
+    adjustedGrossIncome: amount('lastYear.adjustedGrossIncome', input.lastYear.adjustedGrossIncome),
+  }
   const none: QuarterlyPlan = { required: false, payments: [] }
-  if (totalTax < rules.estimateNotNeededUnder) return none
+  if (totalTax - withheld < rules.estimateNotNeededUnder) return none
   if (lastYear && lastYear.totalTax <= 0) return none
 
   let forTheYear = rules.estimateShareOfThisYear * totalTax
@@ -235,6 +259,11 @@ export function quarterlyPayments({ year, totalTax, lastYear }: QuarterlyInput):
     const share = lastYear.adjustedGrossIncome > rules.estimateHigherIncomeOver ? rules.estimateHigherIncomeShare : 1
     forTheYear = Math.min(forTheYear, share * lastYear.totalTax)
   }
-  const amount = Math.round((forTheYear / 4) * 100) / 100
-  return { required: true, payments: rules.estimateDue.map((due) => ({ due, amount })) }
+  const stillOwed = forTheYear - withheld
+  if (stillOwed <= 0) return none
+  // Each payment is rounded up to the cent, so four of them never fall short.
+  // The small subtraction keeps a whole-cent amount from being pushed up by
+  // the way computers store fractions.
+  const each = Math.ceil((stillOwed / 4) * 100 - 1e-6) / 100
+  return { required: true, payments: rules.estimateDue.map((due) => ({ due, amount: each })) }
 }
