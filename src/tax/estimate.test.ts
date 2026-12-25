@@ -1,0 +1,112 @@
+import { describe, expect, test } from 'vitest'
+import { estimateTaxes } from './estimate'
+import type { StateCode } from './state'
+
+// One call from the calculator page's answers to everything it shows. The
+// figures are worked by hand from the 2026 federal rules (the sources are
+// listed in federal.test.ts) and each state's own (state.test.ts):
+//
+//   $60,000 of profit, single: self-employment tax 8,477.73, federal income
+//   tax 3,559.47, so 12,037.20 for the year.
+//   $40,000 of wages and nothing else, single: 40,000 - 16,100 = 23,900 of
+//   taxable income, 1,240 + 12% x 11,500 = 2,620.00.
+//   Both together: adjusted gross income 95,761.14; business income deduction
+//   20% x 55,761.14 = 11,152.23; taxable income 68,508.91; income tax
+//   5,800 + 22% x 18,108.91 = 9,783.96; with self-employment tax, 18,261.69.
+
+const cents = (n: number) => Math.round(n * 100) / 100
+
+describe('the whole estimate for a year', () => {
+  test('adds self-employment tax, federal income tax and state income tax', () => {
+    const texas = estimateTaxes({ year: 2026, state: 'TX', filingStatus: 'single', netProfit: 60_000 })
+    const massachusetts = estimateTaxes({ year: 2026, state: 'MA', filingStatus: 'single', netProfit: 60_000 })
+
+    expect(cents(texas.totalTax)).toBe(12_037.2)
+    // Massachusetts: 5% of 53,600 is 2,680.00
+    expect(cents(massachusetts.totalTax)).toBe(14_717.2)
+  })
+
+  test('carries the federal and the state estimate it was built from', () => {
+    const e = estimateTaxes({ year: 2026, state: 'MA', filingStatus: 'single', netProfit: 60_000 })
+
+    expect(cents(e.federal.selfEmploymentTax)).toBe(8_477.73)
+    expect(cents(e.federal.incomeTax)).toBe(3_559.47)
+    expect(cents(e.state.incomeTax)).toBe(2_680)
+  })
+
+  test('names the local taxes that are not in the figure', () => {
+    expect(estimateTaxes({ year: 2026, state: 'KY', filingStatus: 'single', netProfit: 60_000 }).state.notInThisEstimate).toEqual(['ky-local-occupational-tax'])
+  })
+})
+
+describe('the share of profit to put away', () => {
+  test('is the year\'s tax over the profit when the business is the only income', () => {
+    const e = estimateTaxes({ year: 2026, state: 'MA', filingStatus: 'single', netProfit: 60_000 })
+
+    expect(cents(e.fromTheBusiness.tax)).toBe(14_717.2)
+    // 14,717.20 / 60,000
+    expect(e.fromTheBusiness.shareOfProfit).toBeCloseTo(0.24529, 5)
+  })
+
+  test('counts only what the business adds when there are wages too', () => {
+    const e = estimateTaxes({ year: 2026, state: 'TX', filingStatus: 'single', netProfit: 60_000, ownWages: 40_000 })
+
+    expect(cents(e.totalTax)).toBe(18_261.69)
+    // 18,261.69 less the 2,620.00 the wages alone would bring
+    expect(cents(e.fromTheBusiness.tax)).toBe(15_641.69)
+    expect(e.fromTheBusiness.shareOfProfit).toBeCloseTo(0.26069, 5)
+  })
+
+  test('is zero when the business made nothing or lost money', () => {
+    expect(estimateTaxes({ year: 2026, state: 'TX', filingStatus: 'single', netProfit: 0 }).fromTheBusiness.shareOfProfit).toBe(0)
+    expect(estimateTaxes({ year: 2026, state: 'TX', filingStatus: 'single', netProfit: -5_000, ownWages: 40_000 }).fromTheBusiness.shareOfProfit).toBe(0)
+  })
+})
+
+describe('what is left to pay with the return', () => {
+  test('is the tax less what employers took out of wages, federal and state apart', () => {
+    const e = estimateTaxes({
+      year: 2026,
+      state: 'MA',
+      filingStatus: 'single',
+      netProfit: 60_000,
+      federalWithheld: 3_000,
+      stateWithheld: 500,
+    })
+
+    expect(cents(e.leftToPay.federal)).toBe(9_037.2)
+    expect(cents(e.leftToPay.state)).toBe(2_180)
+  })
+
+  test('goes below zero when more was taken out than the tax comes to', () => {
+    const e = estimateTaxes({ year: 2026, state: 'TX', filingStatus: 'single', netProfit: 0, ownWages: 40_000, federalWithheld: 3_000 })
+
+    expect(cents(e.leftToPay.federal)).toBe(-380)
+  })
+})
+
+describe('the plan for the year after', () => {
+  test('is the federal plan and the state plan, each from its own tax', () => {
+    const e = estimateTaxes({ year: 2026, state: 'MA', filingStatus: 'single', netProfit: 60_000 })
+
+    expect(e.nextYear.federal.payments).toEqual([
+      { due: '2027-04-15', amount: 3009.3 },
+      { due: '2027-06-15', amount: 3009.3 },
+      { due: '2027-09-15', amount: 3009.3 },
+      { due: '2028-01-18', amount: 3009.3 },
+    ])
+    expect(e.nextYear.state.payments.map((p) => p.amount)).toEqual([670, 670, 670, 670])
+  })
+
+  test('takes off what employers will take out of wages', () => {
+    const e = estimateTaxes({ year: 2026, state: 'TX', filingStatus: 'single', netProfit: 60_000, ownWages: 40_000, federalWithheld: 3_000 })
+
+    // (18,261.69 - 3,000) / 4, rounded up
+    expect(e.nextYear.federal.payments.map((p) => p.amount)).toEqual([3815.43, 3815.43, 3815.43, 3815.43])
+    expect(e.nextYear.state.required).toBe(false)
+  })
+})
+
+test('refuses a state that has not been checked', () => {
+  expect(() => estimateTaxes({ year: 2026, state: 'ZZ' as StateCode, filingStatus: 'single', netProfit: 60_000 })).toThrow(RangeError)
+})
