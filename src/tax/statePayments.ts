@@ -47,6 +47,12 @@
 //   Colorado        2026 Form DR 0104EP: "more than $1,000"; "70% of the
 //                   actual net Colorado tax liability"; 110% of last year
 //                   over $150,000.
+//   Kansas          2026 Form K-40ES: "$500 or more"; 90% of this year or
+//                   100% of last year.
+//   Nebraska        2026 Form 1040N-ES: "by $500 or more"; 90% of this year;
+//                   110% of last year over $150,000. The 2027 form is posted
+//                   and says the same, with "April 15, 2027, June 15, 2027,
+//                   September 15, 2027, and January 15, 2028".
 //   South Carolina  Form SC1040ES: "$100 or more"; 110% of last year over
 //                   $150,000. S.C. Code 12-6-3910 follows the federal rules
 //                   with a small amount of one hundred dollars.
@@ -141,6 +147,7 @@ const PAYMENT_RULES: Record<2026, Record<StateCode, PaymentRules | null>> = {
     IA: { owed: { from: 1_000 }, shareOfThisYear: 0.9, higherIncome: OVER_150_000, parts: MONTH_ENDS },
     IL: { owed: { over: 1_000 }, shareOfThisYear: 0.9 },
     IN: { owed: { over: 1_000 }, shareOfThisYear: 0.9, higherIncome: OVER_150_000 },
+    KS: { owed: { from: 500 }, shareOfThisYear: 0.9 },
     KY: { owed: { over: 500 }, shareOfThisYear: 0.9, higherIncome: OVER_150_000 },
     LA: { owed: { over: { single: 1_000, joint: 2_000, head: 1_000 } }, shareOfThisYear: 0.7 },
     MA: { owed: { over: 400 }, shareOfThisYear: 0.8 },
@@ -148,6 +155,7 @@ const PAYMENT_RULES: Record<2026, Record<StateCode, PaymentRules | null>> = {
     MN: { owed: { from: 500 }, shareOfThisYear: 0.9, higherIncome: OVER_150_000 },
     MO: { owed: { from: 100 }, shareOfThisYear: 0.9, lastYearMustHaveOwed: true },
     NC: { owed: { from: 1_000 }, shareOfThisYear: 0.9 },
+    NE: { owed: { from: 500 }, shareOfThisYear: 0.9, higherIncome: OVER_150_000 },
     NH: null,
     NJ: { owed: { over: 400 }, shareOfThisYear: 0.8 },
     NV: null,

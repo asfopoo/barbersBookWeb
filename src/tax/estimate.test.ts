@@ -46,6 +46,18 @@ describe('the whole estimate for a year', () => {
     expect(cents(wages.state.incomeTax)).toBe(15_356)
   })
 
+  test('holds Nebraska to the federal income tax, which tips can bring to nothing', () => {
+    const plain = estimateTaxes({ year: 2026, state: 'NE', filingStatus: 'single', netProfit: 60_000 })
+    expect(cents(plain.state.incomeTax)).toBe(1657.59)
+    expect(cents(plain.totalTax)).toBe(13_694.79)
+
+    // 30,000 of profit, 12,000 of it tips: 27,880.57 - 16,100 - 12,000 leaves
+    // no federal taxable income, so no federal income tax and no Nebraska tax
+    const tipped = estimateTaxes({ year: 2026, state: 'NE', filingStatus: 'single', netProfit: 30_000, reportedTips: 12_000 })
+    expect(tipped.federal.incomeTax).toBe(0)
+    expect(tipped.state.incomeTax).toBe(0)
+  })
+
   test('names the local taxes that are not in the figure', () => {
     expect(estimateTaxes({ year: 2026, state: 'KY', filingStatus: 'single', netProfit: 60_000 }).state.notInThisEstimate).toEqual(['ky-local-occupational-tax'])
   })

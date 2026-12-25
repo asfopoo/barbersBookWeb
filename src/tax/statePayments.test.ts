@@ -28,6 +28,8 @@ import { stateEstimatedPayments, stateNextYearPayments } from './statePayments'
 //   Oklahoma        Form OW-8-ES
 //   Connecticut     2026 Form CT-1040ES
 //   Colorado        2026 Form DR 0104EP
+//   Kansas          2026 Form K-40ES
+//   Nebraska        2026 and 2027 Form 1040N-ES
 
 const USUAL_DATES = ['2026-04-15', '2026-06-15', '2026-09-15', '2027-01-15']
 
@@ -74,6 +76,8 @@ describe('state estimated payments for 2026', () => {
     ['MO', '$100 or more', 99.99, 100, 22.5],
     ['CT', '$1,000 or more', 999.99, 1_000, 225],
     ['IA', '$1,000 or more', 999.99, 1_000, 225],
+    ['KS', '$500 or more', 499.99, 500, 112.5],
+    ['NE', '$500 or more', 499.99, 500, 112.5],
   ] as const)('%s asks for them when the tax still owed is %s', (state, _words, notYet, enough, first) => {
     expect(plan(state, { tax: notYet })).toEqual({ required: false, payments: [] })
     expect(plan(state, { tax: enough }).required).toBe(true)
@@ -109,6 +113,8 @@ describe('state estimated payments for 2026', () => {
     expect(amounts('IA', { tax: 9_000, lastYear })).toEqual([1100, 1100, 1100, 1100])
     expect(amounts('CT', { tax: 9_000, lastYear })).toEqual([1000, 1000, 1000, 1000])
     expect(amounts('OK', { tax: 9_000, lastYear })).toEqual([1000, 1000, 1000, 1000])
+    expect(amounts('NE', { tax: 9_000, lastYear })).toEqual([1100, 1100, 1100, 1100])
+    expect(amounts('KS', { tax: 9_000, lastYear })).toEqual([1000, 1000, 1000, 1000])
   })
 
   test('are 70% of the year in Oklahoma, asked for from $500 owed and $1,000 of tax', () => {
@@ -280,6 +286,9 @@ describe('the state payment plan for 2027, from 2026 figures', () => {
     expect(nextAmounts('MI', { tax: 8_000, agi: 150_000.01 })).toEqual([2200, 2200, 2200, 2200])
     expect(nextAmounts('MI', { tax: 8_000, agi: 150_000 })).toEqual([2000, 2000, 2000, 2000])
     expect(nextAmounts('CO', { tax: 8_000, agi: 150_000.01 })).toEqual([2200, 2200, 2200, 2200])
+    // Nebraska's 2027 form says so in as many words
+    expect(next('NE', { tax: 8_000, agi: 150_000.01 }).payments).toEqual(DATES_2027.map((due) => ({ due, amount: 2200 })))
+    expect(nextAmounts('KS', { tax: 8_000, agi: 200_000 })).toEqual([2000, 2000, 2000, 2000])
     // Illinois has no such rule
     expect(nextAmounts('IL', { tax: 8_000, agi: 200_000 })).toEqual([2000, 2000, 2000, 2000])
   })

@@ -130,6 +130,19 @@ import {
 //                   "equal to or exceeding three hundred thousand dollars".
 //                   2026 Form DR 0104EP: "4.4% of line 1". The 2026 return
 //                   and booklet are not posted yet.
+//   Kansas          2026 Form K-40 and its booklet: standard deduction
+//                   "$3,605", "$8,240" joint, "$6,180" head of household; an
+//                   exemption allowance of "$9,160", "$18,320" joint, and
+//                   "$2,320" more for a head of household. 2026 Form K-40ES:
+//                   "5.2% of line 5", then "$1,196 plus 5.58% of excess over
+//                   $23,000", "$2,392" and "$46,000" joint. Nothing for tips.
+//   Nebraska        2026 Form 1040N booklet and Tax Calculation Schedule:
+//                   standard deduction "$8,850", "$17,700" joint, "$12,950"
+//                   head of household; "a $176 credit for each Nebraska
+//                   personal exemption"; line 35, the Federal Tax Liability
+//                   Worksheet: "enter the smaller of the amounts from line 2
+//                   or line 3", the Nebraska tax or the federal tax before
+//                   credits. Nothing for tips.
 //   South Carolina  Information Letter 26-20 on Act 110 of 2026: the return
 //                   starts from federal adjusted gross income; the South
 //                   Carolina Income Adjusted Deduction ($15,000, $30,000
@@ -151,9 +164,9 @@ import {
 // York's household credit, California's renter's credit, Virginia's credit
 // for low-income individuals and Kentucky's family size credit), and the
 // whole-dollar rounding of a return, tax tables included: California, New
-// York, New Jersey, Minnesota, Wisconsin, Oklahoma and Connecticut read the
-// tax from a table at lower incomes, which can differ from the schedule by a
-// few dollars. Two tables
+// York, New Jersey, Minnesota, Wisconsin, Oklahoma, Connecticut, Colorado and
+// Kansas read the tax from a table at lower incomes, which can differ from
+// the schedule by a few dollars. Two tables
 // are followed, because the state leaves no other way to the figure:
 // Wisconsin's standard deduction and Minnesota's marriage credit. Also left
 // out: South Carolina's flat 3% on active trade or business income, which a
@@ -891,6 +904,44 @@ function colorado(f: Figures): Worked {
   return { taxableIncome, incomeTax: taxableIncome * rules.rate }
 }
 
+// Kansas Form K-40 for 2026. A head of household has the single filer's steps
+// and one more exemption amount.
+const KANSAS = {
+  standardDeduction: { single: 3_605, joint: 8_240, head: 6_180 },
+  exemption: { single: 9_160, joint: 18_320, head: 11_480 },
+  brackets: {
+    single: [[0, 0, 0.052], [23_000, 1_196, 0.0558]],
+    joint: [[0, 0, 0.052], [46_000, 2_392, 0.0558]],
+  },
+} satisfies { standardDeduction: ByStatus; exemption: ByStatus; brackets: Record<'single' | 'joint', readonly Bracket[]> }
+
+function kansas(f: Figures): Worked {
+  const rules = KANSAS
+  const taxableIncome = atLeastZero(f.adjustedGrossIncome - rules.standardDeduction[f.status] - rules.exemption[f.status]) // line 7
+  return { taxableIncome, incomeTax: fromSchedule(taxableIncome, rules.brackets[f.status === 'joint' ? 'joint' : 'single']) }
+}
+
+// Nebraska Form 1040N for 2026: the Tax Calculation Schedule, a credit for
+// each person, and then never more than the federal income tax before
+// credits (line 35). The federal deductions for tips and for business income
+// are not Nebraska's, but they lower that federal tax.
+const NEBRASKA = {
+  standardDeduction: { single: 8_850, joint: 17_700, head: 12_950 },
+  credit: 176,
+  brackets: {
+    single: [[0, 0, 0.0246], [4_130, 101.6, 0.0351], [24_760, 825.71, 0.0455], [39_900, 1_514.58, 0.0455]],
+    joint: [[0, 0, 0.0246], [8_250, 202.95, 0.0351], [49_530, 1_651.88, 0.0455], [79_800, 3_029.16, 0.0455]],
+    head: [[0, 0, 0.0246], [7_700, 189.42, 0.0351], [39_620, 1_309.81, 0.0455], [59_160, 2_198.88, 0.0455]],
+  },
+} satisfies { standardDeduction: ByStatus; credit: number; brackets: Record<FilingStatus, readonly Bracket[]> }
+
+function nebraska(f: Figures): Worked {
+  const rules = NEBRASKA
+  const taxableIncome = atLeastZero(f.adjustedGrossIncome - rules.standardDeduction[f.status]) // line 14
+  const tax = atLeastZero(fromSchedule(taxableIncome, rules.brackets[f.status]) - rules.credit * people(f.status))
+  return { taxableIncome, incomeTax: Math.min(tax, f.federalIncomeTax) } // line 35
+}
+
 // Oklahoma Form 511 for 2026. A head of household uses the couple's steps.
 const OKLAHOMA = {
   standardDeduction: { single: 6_350, joint: 12_700, head: 9_350 },
@@ -980,6 +1031,7 @@ const STATE_RULES = {
       subtractsFederalTips: true,
       notInThisEstimate: ['in-county-income-tax'],
     },
+    KS: { ownWay: kansas },
     // Counties and cities charge an occupational license tax on net profits.
     KY: { ownWay: kentucky, notInThisEstimate: ['ky-local-occupational-tax'] },
     LA: {
@@ -1002,6 +1054,7 @@ const STATE_RULES = {
       rate: 0.0399,
       standardDeduction: { single: 12_750, joint: 25_500, head: 19_125 },
     },
+    NE: { ownWay: nebraska },
     // Business Profits Tax, once receipts pass the filing threshold.
     NH: { rate: 0, notInThisEstimate: ['nh-business-profits-tax'] },
     NJ: { ownWay: newJersey },

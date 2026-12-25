@@ -1131,6 +1131,88 @@ describe('Colorado, 2026', () => {
   })
 })
 
+describe('Kansas, 2026', () => {
+  test('takes off a $3,605 deduction and a $9,160 exemption, then 5.2% and 5.58%', () => {
+    // 55,761.14 - 3,605 - 9,160 = 42,996.14; 1,196 + 5.58% x 19,996.14
+    const r = person('KS', 'single', PROFIT_60K)
+
+    expect(cents(r.taxableIncome)).toBe(42_996.14)
+    expect(cents(r.incomeTax)).toBe(2311.78)
+  })
+
+  test('doubles the steps for a couple, with $8,240 and $18,320 off', () => {
+    // 111,522.27 - 8,240 - 18,320 = 84,962.27; 2,392 + 5.58% x 38,962.27
+    expect(cents(person('KS', 'joint', { agi: 111_522.27, profit: 120_000, halfSe: 8_477.73 }).incomeTax)).toBe(4566.09)
+  })
+
+  test("gives a head of household the single filer's steps, $6,180 off and one more exemption of $2,320", () => {
+    // 55,761.14 - 6,180 - 11,480 = 38,101.14; 1,196 + 5.58% x 15,101.14
+    expect(cents(person('KS', 'head', PROFIT_60K).incomeTax)).toBe(2038.64)
+  })
+
+  test('is 5.2% up to $23,000 of taxable income', () => {
+    // 30,000 - 12,765 = 17,235
+    expect(cents(state('KS', 'single', 30_000).incomeTax)).toBe(896.22)
+    expect(cents(state('KS', 'single', 35_765).incomeTax)).toBe(1196)
+    // 162,765 - 12,765 = 150,000: 1,196 + 5.58% x 127,000
+    expect(cents(state('KS', 'single', 162_765).incomeTax)).toBe(8282.6)
+  })
+
+  test('is nothing up to the deduction and the exemption', () => {
+    expect(state('KS', 'single', 12_765).incomeTax).toBe(0)
+    expect(state('KS', 'joint', 26_560).incomeTax).toBe(0)
+    expect(state('KS', 'single', 9_000).taxableIncome).toBe(0)
+  })
+
+  test('taxes tips in full', () => {
+    expect(cents(person('KS', 'single', { ...PROFIT_60K, tips: 12_000, tipsDeduction: 12_000 }).incomeTax)).toBe(2311.78)
+  })
+})
+
+describe('Nebraska, 2026', () => {
+  test('takes off an $8,850 deduction, follows its four steps, then a $176 credit', () => {
+    // 55,761.14 - 8,850 = 46,911.14; 1,514.58 + 4.55% x 7,011.14 = 1,833.59; less 176
+    const r = person('NE', 'single', { ...PROFIT_60K, federalTax: 3_559.47 })
+
+    expect(cents(r.taxableIncome)).toBe(46_911.14)
+    expect(cents(r.incomeTax)).toBe(1657.59)
+  })
+
+  test('gives a couple $17,700 off and two credits', () => {
+    // 111,522.27 - 17,700 = 93,822.27; 3,029.16 + 4.55% x 14,022.27 = 3,667.17; less 352
+    expect(cents(person('NE', 'joint', { agi: 111_522.27, profit: 120_000, halfSe: 8_477.73, federalTax: 7_118.94 }).incomeTax)).toBe(3315.17)
+  })
+
+  test('gives a head of household $12,950 off, steps of their own and one credit', () => {
+    // 55,761.14 - 12,950 = 42,811.14; 1,309.81 + 4.55% x 3,191.14 = 1,455.01; less 176
+    expect(cents(person('NE', 'head', { ...PROFIT_60K, federalTax: 2_680.67 }).incomeTax)).toBe(1279.01)
+  })
+
+  test('is 2.46%, then 3.51%, then 4.55%', () => {
+    // 12,000 - 8,850 = 3,150 at 2.46% is 77.49, less than the credit
+    expect(person('NE', 'single', { agi: 12_000, wages: 12_000, federalTax: 0 }).incomeTax).toBe(0)
+    // 20,000 - 8,850 = 11,150: 101.60 + 3.51% x 7,020 = 348.00; less 176
+    expect(cents(person('NE', 'single', { agi: 20_000, wages: 20_000, federalTax: 390 }).incomeTax)).toBe(172)
+    // 40,010 - 8,850 = 31,160: 825.71 + 4.55% x 6,400 = 1,116.91; less 176
+    expect(cents(person('NE', 'single', { agi: 40_010, wages: 40_010, federalTax: 2_621.2 }).incomeTax)).toBe(940.91)
+  })
+
+  test('is never more than the federal income tax', () => {
+    // 16,728.34 - 8,850 = 7,878.34: 101.60 + 3.51% x 3,748.34 = 233.17; less 176 = 57.17
+    const barber = { agi: 16_728.34, profit: 18_000, halfSe: 1_271.66 }
+    expect(cents(person('NE', 'single', { ...barber, federalTax: 60 }).incomeTax)).toBe(57.17)
+    expect(cents(person('NE', 'single', { ...barber, federalTax: 50.27 }).incomeTax)).toBe(50.27)
+    // Tips taken off the federal return can leave no federal income tax at all
+    const tipped = person('NE', 'single', { agi: 27_880.57, profit: 30_000, halfSe: 2_119.43, tips: 12_000, tipsDeduction: 12_000, federalTax: 0 })
+    expect(cents(tipped.taxableIncome)).toBe(19_030.57)
+    expect(tipped.incomeTax).toBe(0)
+  })
+
+  test('otherwise taxes tips in full', () => {
+    expect(cents(person('NE', 'single', { ...PROFIT_60K, tips: 12_000, tipsDeduction: 12_000, federalTax: 2_500 }).incomeTax)).toBe(1657.59)
+  })
+})
+
 describe('Oklahoma, 2026', () => {
   test('takes off a $6,350 deduction and a $1,000 exemption, then nothing, 2.5%, 3.5% and 4.5%', () => {
     // 55,761.14 - 7,350 = 48,411.14; 109.25 + 4.5% x 41,211.14
@@ -1336,7 +1418,7 @@ describe('a state whose rules are not checked yet', () => {
 
   test('is not in the list of covered states until it has been', () => {
     expect([...COVERED_STATES].sort()).toEqual(
-      ['AK', 'AZ', 'CA', 'CO', 'CT', 'FL', 'GA', 'IA', 'IL', 'IN', 'KY', 'LA', 'MA', 'MI', 'MN', 'MO', 'NC', 'NH', 'NJ', 'NV', 'NY', 'OH', 'OK', 'PA', 'SC', 'SD', 'TN', 'TX', 'VA', 'WA', 'WI', 'WY'],
+      ['AK', 'AZ', 'CA', 'CO', 'CT', 'FL', 'GA', 'IA', 'IL', 'IN', 'KS', 'KY', 'LA', 'MA', 'MI', 'MN', 'MO', 'NC', 'NE', 'NH', 'NJ', 'NV', 'NY', 'OH', 'OK', 'PA', 'SC', 'SD', 'TN', 'TX', 'VA', 'WA', 'WI', 'WY'],
     )
   })
 })
