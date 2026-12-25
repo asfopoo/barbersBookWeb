@@ -14,6 +14,10 @@ import { COVERED_STATES, estimateState, stateInputFrom, type StateCode } from '.
 //   Pennsylvania    REV-413 (I) for 2026, PA Schedule C instructions
 //   Ohio            draft 2026 IT 1040 booklet and Schedule of Business Income,
 //                   with the two examples the booklet prints
+//   California      2026 Tax Rate Schedules X, Y and Z with the example they
+//                   print, and the 2026 indexing notice (Tax News, October)
+//   New York        2026 instructions for Form IT-201 (rate schedules, tax
+//                   computation worksheets 1 to 16) and for Form IT-225
 // Sources and quotes: big-bets-research/job1-tax/state-facts.
 const cents = (n: number) => Math.round(n * 100) / 100
 
@@ -344,12 +348,160 @@ describe('Ohio, 2026', () => {
   })
 })
 
+describe('California, 2026', () => {
+  test('runs federal adjusted gross income less $5,900 through Schedule X, then takes off a $158 credit', () => {
+    // 49,861.14: 1,056.74 + 6% x 7,000.14 = 1,476.75; less 158
+    const r = person('CA', 'single', PROFIT_60K)
+
+    expect(cents(r.taxableIncome)).toBe(49_861.14)
+    expect(cents(r.incomeTax)).toBe(1318.75)
+  })
+
+  test('gives the tax the state prints with its 2026 schedules, less the credit', () => {
+    // "Their taxable income on Form 540, line 19 is $125,000": 4,590.24.
+    // A couple's credit is 316.
+    expect(cents(person('CA', 'joint', { agi: 136_800 }).incomeTax)).toBe(4274.24)
+  })
+
+  test('uses Schedule Y and $11,800 for a couple', () => {
+    // 221,841.70: 6,621.76 + 9.3% x 71,447.70 = 13,266.40; less 316
+    expect(cents(person('CA', 'joint', { agi: 233_641.7 }).incomeTax)).toBe(12_950.4)
+  })
+
+  test('uses Schedule Z and $11,800 for a head of household, with one credit', () => {
+    // 43,961.14: 229.27 + 2% x 21,034.14 = 649.95; less 158
+    expect(cents(person('CA', 'head', PROFIT_60K).incomeTax)).toBe(491.95)
+  })
+
+  test('taxes tips in full', () => {
+    expect(cents(person('CA', 'single', { ...PROFIT_60K, tips: 12_000, tipsDeduction: 12_000 }).incomeTax)).toBe(1318.75)
+  })
+
+  test('never lets the credit take the tax below zero', () => {
+    // 6,100 x 1% = 61, less than the 158 credit
+    const r = person('CA', 'single', { agi: 12_000 })
+
+    expect(cents(r.taxableIncome)).toBe(6_100)
+    expect(r.incomeTax).toBe(0)
+  })
+
+  // The state has not printed the 2026 income line for this yet. Last year's
+  // (252,203; 504,411 joint; 378,310 head of household) is used until it
+  // does: it is lower, so the estimate can only come out a little high.
+  test('shrinks the credit by $6 for each $2,500, or part of it, of income over the line', () => {
+    // At the line: 246,303 on Schedule X = 19,223.74, less 158
+    expect(cents(person('CA', 'single', { agi: 252_203 }).incomeTax)).toBe(19_065.74)
+    // One dollar over is one step: less 152
+    expect(cents(person('CA', 'single', { agi: 252_204 }).incomeTax)).toBe(19_071.83)
+    // 10,000 over is four steps: 20,153.74 less 134
+    expect(cents(person('CA', 'single', { agi: 262_203 }).incomeTax)).toBe(20_019.74)
+    // 65,001 over is 27 steps, and the credit is gone
+    expect(cents(person('CA', 'single', { agi: 317_204 }).incomeTax)).toBe(25_268.83)
+  })
+
+  test('shrinks each of a couple\'s two credits', () => {
+    // 10,000 over 504,411: 39,377.94 less 2 x 134
+    expect(cents(person('CA', 'joint', { agi: 514_411 }).incomeTax)).toBe(39_109.94)
+  })
+
+  test('adds 1% of taxable income over $1,000,000', () => {
+    // 1,200,000: 74,675.27 + 12.3% x 431,787 = 127,785.07, plus 2,000
+    expect(cents(person('CA', 'single', { agi: 1_205_900 }).incomeTax)).toBe(129_785.07)
+  })
+})
+
+describe('New York, 2026', () => {
+  test('runs federal adjusted gross income less $8,000 through the rate schedule', () => {
+    // 47,761.14: 586 + 5.4% x 33,861.14
+    const r = person('NY', 'single', PROFIT_60K)
+
+    expect(cents(r.taxableIncome)).toBe(47_761.14)
+    expect(cents(r.incomeTax)).toBe(2414.5)
+  })
+
+  test('uses $11,200 and its own schedule for a head of household', () => {
+    // 44,561.14: 879 + 5.4% x 23,661.14
+    expect(cents(person('NY', 'head', PROFIT_60K).incomeTax)).toBe(2156.7)
+  })
+
+  test('comes within a dollar of the tax the state prints in its table', () => {
+    // Joint, taxable income 38,275: the 2026 tax table prints 1,734.
+    expect(cents(person('NY', 'joint', { agi: 54_325 }).incomeTax)).toBe(1734.25)
+  })
+
+  test('takes off the tips deducted on the federal return, up to $25,000', () => {
+    // Form IT-225, S-145: 35,761.14: 586 + 5.4% x 21,861.14
+    expect(cents(person('NY', 'single', { ...PROFIT_60K, tips: 12_000, tipsDeduction: 12_000 }).incomeTax)).toBe(1766.5)
+    // 100,000 - 25,000 - 8,000 = 67,000: 586 + 5.4% x 53,100
+    expect(cents(person('NY', 'single', { agi: 100_000, tips: 30_000, tipsDeduction: 30_000 }).incomeTax)).toBe(3453.4)
+  })
+
+  test('is nothing when the standard deduction covers the income', () => {
+    expect(person('NY', 'single', { agi: 7_000 }).incomeTax).toBe(0)
+  })
+
+  describe('with income over $107,650, takes back the benefit of the lower rates', () => {
+    test('part of the way at first (worksheet 7)', () => {
+      // Taxable 112,000. At 5.9% flat: 6,608.00. By the schedule: 6,040.65.
+      // (120,000 - 107,650) / 50,000 = 0.2470 of the 567.35 between them.
+      expect(cents(person('NY', 'single', { agi: 120_000 }).incomeTax)).toBe(6180.79)
+    })
+
+    test('rounding that share to four places, as the worksheet says', () => {
+      // 12,351.14 / 50,000 = 0.2470228, used as 0.2470
+      expect(cents(person('NY', 'single', { agi: 120_001.14 }).incomeTax)).toBe(6180.85)
+    })
+
+    test('all the way from $157,650: one rate on all of it', () => {
+      // 172,000 x 5.9%
+      expect(cents(person('NY', 'single', { agi: 180_000 }).incomeTax)).toBe(10_148)
+      // Still worksheet 7 while taxable income is 215,400 or less: 212,000 x 5.9%
+      expect(cents(person('NY', 'single', { agi: 220_000 }).incomeTax)).toBe(12_508)
+    })
+
+    test('then by a fixed amount and a share of the next one (worksheet 8)', () => {
+      // Taxable 232,000: 13,278.10 + 567 + 2,047 x 0.4920
+      expect(cents(person('NY', 'single', { agi: 240_000 }).incomeTax)).toBe(14_852.22)
+      // Taxable 292,000: 17,388.10 + 567 + 2,047
+      expect(cents(person('NY', 'single', { agi: 300_000 }).incomeTax)).toBe(20_002.1)
+    })
+
+    test('for a couple, at 5.4% (worksheet 1) and then with their own amounts (worksheets 2 and 3)', () => {
+      // Taxable 113,950: 5,820.70 + 0.4470 x (6,153.30 - 5,820.70)
+      expect(cents(person('NY', 'joint', { agi: 130_000 }).incomeTax)).toBe(5969.37)
+      // Taxable 183,950: 9,712.60 + 333 + 807 x 0.7690
+      expect(cents(person('NY', 'joint', { agi: 200_000 }).incomeTax)).toBe(10_666.18)
+      // Taxable 217,591.70: 11,697.46 + 333 + 807
+      expect(cents(person('NY', 'joint', { agi: 233_641.7 }).incomeTax)).toBe(12_837.46)
+      // Taxable 383,950: 22,089.375 + 1,140 + 3,071
+      expect(person('NY', 'joint', { agi: 400_000 }).incomeTax).toBeCloseTo(26_300.375, 6)
+    })
+
+    test('for a head of household (worksheet 12)', () => {
+      // Taxable 108,800: 5,631.85 + 0.2470 x (6,419.20 - 5,631.85)
+      expect(cents(person('NY', 'head', { agi: 120_000 }).incomeTax)).toBe(5826.33)
+    })
+
+    test('and over $25,000,000 the top rate applies to all of it', () => {
+      // 25,992,000 x 10.9%
+      expect(cents(person('NY', 'single', { agi: 26_000_000 }).incomeTax)).toBe(2_833_128)
+    })
+  })
+})
+
 describe('local income taxes', () => {
   test('are named where a city, school district or municipality charges one, and never worked out', () => {
     expect(person('MI', 'single', PROFIT_60K).notInThisEstimate).toEqual(['mi-city-income-tax'])
     expect(person('OH', 'single', PROFIT_60K).notInThisEstimate).toEqual(['oh-city-income-tax', 'oh-school-district-income-tax'])
     expect(person('PA', 'single', PROFIT_60K).notInThisEstimate).toEqual(['pa-local-income-tax'])
+    expect(person('NY', 'single', PROFIT_60K).notInThisEstimate).toEqual([
+      'ny-new-york-city-income-tax',
+      'ny-yonkers-income-tax-surcharge',
+      'ny-commuter-district-tax',
+      'ny-new-york-city-business-tax',
+    ])
     expect(person('GA', 'single', PROFIT_60K).notInThisEstimate).toEqual([])
+    expect(person('CA', 'single', PROFIT_60K).notInThisEstimate).toEqual([])
   })
 })
 
@@ -428,13 +580,14 @@ describe('the figures a state works from', () => {
 
 describe('a state whose rules are not checked yet', () => {
   test('is refused, not guessed at', () => {
-    expect(() => state('CA' as StateCode, 'single', AGI_60K)).toThrow(RangeError)
-    expect(COVERED_STATES).not.toContain('CA')
+    // Colorado: its 2026 return and tax table are not published yet.
+    expect(() => state('CO' as StateCode, 'single', AGI_60K)).toThrow(RangeError)
+    expect(COVERED_STATES).not.toContain('CO')
   })
 
   test('is not in the list of covered states until it has been', () => {
     expect([...COVERED_STATES].sort()).toEqual(
-      ['AK', 'AZ', 'FL', 'GA', 'IL', 'MI', 'NC', 'NH', 'NV', 'OH', 'PA', 'SD', 'TN', 'TX', 'WA', 'WY'],
+      ['AK', 'AZ', 'CA', 'FL', 'GA', 'IL', 'MI', 'NC', 'NH', 'NV', 'NY', 'OH', 'PA', 'SD', 'TN', 'TX', 'WA', 'WY'],
     )
   })
 })

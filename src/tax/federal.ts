@@ -8,7 +8,7 @@
 
 export type FilingStatus = 'single' | 'joint' | 'head'
 
-type Bracket = readonly [over: number, base: number, rate: number]
+export type Bracket = readonly [over: number, base: number, rate: number]
 
 type YearRules = {
   // Schedule SE
@@ -150,7 +150,7 @@ export function amount(name: string, value: number | undefined): number {
   return value
 }
 
-function fromSchedule(taxableIncome: number, brackets: readonly Bracket[]): number {
+export function fromSchedule(taxableIncome: number, brackets: readonly Bracket[]): number {
   let tax = 0
   for (const [over, base, rate] of brackets) {
     if (taxableIncome > over) tax = base + rate * (taxableIncome - over)

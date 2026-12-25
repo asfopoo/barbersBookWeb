@@ -1,4 +1,13 @@
-import { amount, atLeastZero, inCents, type FederalEstimate, type FederalInput, type FilingStatus } from './federal'
+import {
+  amount,
+  atLeastZero,
+  fromSchedule,
+  inCents,
+  type Bracket,
+  type FederalEstimate,
+  type FederalInput,
+  type FilingStatus,
+} from './federal'
 
 // State income tax for a full-year resident, tax year 2026. This is an
 // estimate, not tax advice.
@@ -37,14 +46,29 @@ import { amount, atLeastZero, inCents, type FederalEstimate, type FederalInput, 
 //                   income, none from $500,000. Schedule of Business Income:
 //                   the first $250,000 of business income is deducted and the
 //                   rest taxed at 3%. The return is a draft until January.
+//   California      2026 Tax Rate Schedules X, Y and Z. Tax News, October
+//                   2026: standard deduction $5,900 / $11,800, exemption
+//                   credit $158. One figure is last year's: the income above
+//                   which that credit shrinks, which the state has not printed
+//                   for 2026. Last year's is lower, so the estimate can only
+//                   come out high, by $24 at most ($84 on a joint return).
+//   New York        2026 instructions for Form IT-201: standard deduction
+//                   $8,000 / $16,050 / $11,200, the rate schedules, and tax
+//                   computation worksheets 1 to 16 for New York adjusted gross
+//                   income over $107,650. Form IT-225, S-145: qualified tips
+//                   "not to exceed $25,000, to the extent allowed as a federal
+//                   deduction".
 //   No income tax   Alaska, Florida, Nevada, New Hampshire, South Dakota,
 //                   Tennessee, Texas, Washington, Wyoming.
 // Sources and quotes: big-bets-research/job1-tax/state-facts.
 //
 // Left out on purpose, for every state: dependents (an exemption, deduction
 // or credit for each, depending on the state), itemized deductions, age and
-// blindness amounts, credits (among them Pennsylvania's tax forgiveness and
-// Ohio's joint filing credit), and the whole-dollar rounding of a return.
+// blindness amounts, credits (among them Pennsylvania's tax forgiveness,
+// Ohio's joint filing credit, New York's household credit and California's
+// renter's credit), and the whole-dollar rounding of a return, tax tables
+// included: California and New York read the tax from a table at lower
+// incomes, which can differ from the schedule by a few dollars.
 // City, school district and other local income taxes are named, never worked
 // out. None of these states allows the federal business income deduction.
 
@@ -63,7 +87,12 @@ type Figures = {
 
 type Worked = { taxableIncome: number; incomeTax: number }
 
-type StateRules = {
+type StateRules = OneRate | OwnWay
+
+// A state that does not work from one income figure at one rate.
+type OwnWay = { ownWay: (figures: Figures) => Worked; notInThisEstimate?: readonly OtherStateTax[] }
+
+type OneRate = {
   // The flat rate on taxable income. Zero where earned income is not taxed.
   rate: number
   standardDeduction?: ByStatus
@@ -79,8 +108,6 @@ type StateRules = {
   // The state does not allow the federal deduction for half of
   // self-employment tax, and puts it back.
   addsBackHalfOfSelfEmploymentTax?: boolean
-  // A state that does not work from one income figure at one rate.
-  ownWay?: (figures: Figures, rate: number) => Worked
   // Taxes in the state that this estimate does not work out: a tax on a
   // business measured by receipts or another base, or an income tax charged
   // by a city, school district or municipality. Named so a page can say so;
@@ -96,19 +123,22 @@ export type OtherStateTax =
   | 'oh-city-income-tax'
   | 'oh-school-district-income-tax'
   | 'pa-local-income-tax'
+  | 'ny-new-york-city-income-tax'
+  | 'ny-yonkers-income-tax-surcharge'
+  | 'ny-commuter-district-tax'
+  | 'ny-new-york-city-business-tax'
 
 const people = (status: FilingStatus) => (status === 'joint' ? 2 : 1)
 
 // Pennsylvania taxes each class of income by itself: a loss in one cannot
 // lower another. A barber has two, profit and wages. Nothing comes off.
-function pennsylvania(f: Figures, rate: number): Worked {
+function pennsylvania(f: Figures): Worked {
   const taxableIncome = atLeastZero(f.netProfit) + f.wages
-  return { taxableIncome, incomeTax: taxableIncome * rate }
+  return { taxableIncome, incomeTax: taxableIncome * 0.0307 }
 }
 
 // Ohio IT 1040 with its Schedule of Business Income, line by line.
-// The rate is the one on income that is not business income.
-function ohio(f: Figures, rate: number): Worked {
+function ohio(f: Figures): Worked {
   // Schedule of Business Income line 11: the profit, held to federal adjusted
   // gross income. Line 13: the deduction, one limit for a couple.
   const businessIncome = atLeastZero(Math.min(f.netProfit, f.adjustedGrossIncome))
@@ -122,9 +152,181 @@ function ohio(f: Figures, rate: number): Worked {
 
   const business = Math.min(businessIncome - deduction, taxBase) // line 6
   const other = taxBase - business // line 7
-  const onOther = inCents(other) > inCents(26_050) ? 332 + rate * (other - 26_050) : 0 // line 8a
+  const onOther = inCents(other) > inCents(26_050) ? 332 + 0.0275 * (other - 26_050) : 0 // line 8a
 
   return { taxableIncome: taxBase, incomeTax: onOther + 0.03 * business }
+}
+
+// California Form 540. Tax Rate Schedules X, Y and Z for 2026.
+const CALIFORNIA = {
+  standardDeduction: { single: 5_900, joint: 11_800, head: 11_800 },
+  brackets: {
+    single: [
+      [0, 0, 0.01],
+      [11_456, 114.56, 0.02],
+      [27_157, 428.58, 0.04],
+      [42_861, 1_056.74, 0.06],
+      [59_498, 2_054.96, 0.08],
+      [75_197, 3_310.88, 0.093],
+      [384_109, 32_039.7, 0.103],
+      [460_927, 39_951.95, 0.113],
+      [768_213, 74_675.27, 0.123],
+    ],
+    joint: [
+      [0, 0, 0.01],
+      [22_912, 229.12, 0.02],
+      [54_314, 857.16, 0.04],
+      [85_722, 2_113.48, 0.06],
+      [118_996, 4_109.92, 0.08],
+      [150_394, 6_621.76, 0.093],
+      [768_218, 64_079.39, 0.103],
+      [921_854, 79_903.9, 0.113],
+      [1_536_426, 149_350.54, 0.123],
+    ],
+    head: [
+      [0, 0, 0.01],
+      [22_927, 229.27, 0.02],
+      [54_316, 857.05, 0.04],
+      [70_018, 1_485.13, 0.06],
+      [86_654, 2_483.29, 0.08],
+      [102_356, 3_739.45, 0.093],
+      [522_385, 42_802.15, 0.103],
+      [626_864, 53_563.49, 0.113],
+      [1_044_771, 100_786.98, 0.123],
+    ],
+  },
+  // The exemption credit, one for the filer and one for a spouse. It loses
+  // $6 for each $2,500, or part of $2,500, of federal adjusted gross income
+  // above a line. The line is the 2025 one until the state prints 2026's.
+  credit: 158,
+  creditShrinksOver: { single: 252_203, joint: 504_411, head: 378_310 },
+  creditStep: 2_500,
+  creditLossPerStep: 6,
+  // Behavioral Health Services Tax.
+  extraRate: 0.01,
+  extraOver: 1_000_000,
+} satisfies Record<string, unknown> & { brackets: Record<FilingStatus, readonly Bracket[]> }
+
+function california(f: Figures): Worked {
+  const rules = CALIFORNIA
+  const taxableIncome = atLeastZero(f.adjustedGrossIncome - rules.standardDeduction[f.status]) // line 19
+  const tax = fromSchedule(taxableIncome, rules.brackets[f.status]) // line 31
+
+  const over = atLeastZero(inCents(f.adjustedGrossIncome) - inCents(rules.creditShrinksOver[f.status])) / 100
+  const steps = Math.ceil(over / rules.creditStep)
+  const credits = atLeastZero(rules.credit - rules.creditLossPerStep * steps) * people(f.status) // line 32
+
+  const extra = rules.extraRate * atLeastZero(taxableIncome - rules.extraOver) // line 62
+
+  return { taxableIncome, incomeTax: atLeastZero(tax - credits) + extra }
+}
+
+// New York Form IT-201 for 2026. Above $107,650 of New York adjusted gross
+// income, a worksheet takes back the benefit of the lower rates: first by
+// moving toward one rate on all taxable income, then, bracket by bracket, by
+// a fixed amount ("recapture base") plus a share of the next ("incremental
+// benefit"). Each row below is one worksheet: the income it starts above,
+// then those two amounts.
+type TakeBack = readonly [over: number, base: number, benefit: number]
+
+const NEW_YORK = {
+  standardDeduction: { single: 8_000, joint: 16_050, head: 11_200 },
+  tipsUpTo: 25_000,
+  brackets: {
+    single: [
+      [0, 0, 0.039],
+      [8_500, 332, 0.044],
+      [11_700, 473, 0.0515],
+      [13_900, 586, 0.054],
+      [80_650, 4_191, 0.059],
+      [215_400, 12_141, 0.0685],
+      [1_077_550, 71_198, 0.0965],
+      [5_000_000, 449_714, 0.103],
+      [25_000_000, 2_509_714, 0.109],
+    ],
+    joint: [
+      [0, 0, 0.039],
+      [17_150, 669, 0.044],
+      [23_600, 953, 0.0515],
+      [27_900, 1_174, 0.054],
+      [161_550, 8_391, 0.059],
+      [323_200, 17_928, 0.0685],
+      [2_155_350, 143_430, 0.0965],
+      [5_000_000, 417_939, 0.103],
+      [25_000_000, 2_477_939, 0.109],
+    ],
+    head: [
+      [0, 0, 0.039],
+      [12_800, 499, 0.044],
+      [17_650, 712, 0.0515],
+      [20_900, 879, 0.054],
+      [107_650, 5_564, 0.059],
+      [269_300, 15_101, 0.0685],
+      [1_616_450, 107_381, 0.0965],
+      [5_000_000, 433_894, 0.103],
+      [25_000_000, 2_493_894, 0.109],
+    ],
+  },
+  takeBackStarts: 107_650,
+  takeBackOver: 50_000,
+  // Worksheets 1, 7 and 12: the one rate the first worksheet moves toward.
+  firstRate: { single: 0.059, joint: 0.054, head: 0.059 },
+  // Worksheets 2 to 5, 8 to 10 and 13 to 15.
+  takeBacks: {
+    single: [
+      [215_400, 567, 2_047],
+      [1_077_550, 2_614, 30_172],
+      [5_000_000, 32_786, 32_500],
+    ],
+    joint: [
+      [161_550, 333, 807],
+      [323_200, 1_140, 3_071],
+      [2_155_350, 4_211, 60_350],
+      [5_000_000, 64_561, 32_500],
+    ],
+    head: [
+      [269_300, 787, 2_559],
+      [1_616_450, 3_346, 45_260],
+      [5_000_000, 48_606, 32_500],
+    ],
+  },
+  // Worksheets 6, 11 and 16.
+  topRate: 0.109,
+  topRateOver: 25_000_000,
+} satisfies Record<string, unknown> & {
+  brackets: Record<FilingStatus, readonly Bracket[]>
+  takeBacks: Record<FilingStatus, readonly TakeBack[]>
+}
+
+function newYork(f: Figures): Worked {
+  const rules = NEW_YORK
+  // Line 33, New York adjusted gross income; line 38, taxable income.
+  const income = f.adjustedGrossIncome - Math.min(f.federalTips, rules.tipsUpTo)
+  const taxableIncome = atLeastZero(income - rules.standardDeduction[f.status])
+  const bySchedule = fromSchedule(taxableIncome, rules.brackets[f.status])
+
+  // "Divide ... by $50,000 and round the result to the fourth decimal place."
+  const share = (over: number) => Math.round((Math.min(income - over, rules.takeBackOver) / rules.takeBackOver) * 10_000) / 10_000
+
+  let incomeTax = bySchedule
+  if (income > rules.topRateOver) {
+    incomeTax = taxableIncome * rules.topRate
+  } else if (income > rules.takeBackStarts) {
+    // The last worksheet that both incomes are above, if any.
+    let takeBack: TakeBack | undefined
+    for (const row of rules.takeBacks[f.status]) {
+      if (income > row[0] && taxableIncome > row[0]) takeBack = row
+    }
+    if (takeBack) {
+      const [over, base, benefit] = takeBack
+      incomeTax = bySchedule + base + benefit * share(over)
+    } else {
+      const atOneRate = taxableIncome * rules.firstRate[f.status]
+      incomeTax = bySchedule + (atOneRate - bySchedule) * share(rules.takeBackStarts)
+    }
+  }
+
+  return { taxableIncome, incomeTax }
 }
 
 const NO_INCOME_TAX: StateRules = { rate: 0 }
@@ -137,6 +339,7 @@ const STATE_RULES = {
       standardDeduction: { single: 16_100, joint: 32_200, head: 24_150 },
       subtractsFederalTips: true,
     },
+    CA: { ownWay: california },
     FL: NO_INCOME_TAX,
     GA: {
       rate: 0.0499,
@@ -162,10 +365,22 @@ const STATE_RULES = {
     // Business Profits Tax, once receipts pass the filing threshold.
     NH: { rate: 0, notInThisEstimate: ['nh-business-profits-tax'] },
     NV: NO_INCOME_TAX,
+    // New York City and Yonkers tax their residents' income; the transit
+    // district taxes self-employment earnings over $150,000; New York City
+    // also taxes an unincorporated business once its profit is large enough.
+    NY: {
+      ownWay: newYork,
+      notInThisEstimate: [
+        'ny-new-york-city-income-tax',
+        'ny-yonkers-income-tax-surcharge',
+        'ny-commuter-district-tax',
+        'ny-new-york-city-business-tax',
+      ],
+    },
     // Most cities tax the profit, and about a third of school districts do.
-    OH: { rate: 0.0275, ownWay: ohio, notInThisEstimate: ['oh-city-income-tax', 'oh-school-district-income-tax'] },
+    OH: { ownWay: ohio, notInThisEstimate: ['oh-city-income-tax', 'oh-school-district-income-tax'] },
     // A local earned income tax nearly everywhere; Philadelphia has its own.
-    PA: { rate: 0.0307, ownWay: pennsylvania, notInThisEstimate: ['pa-local-income-tax'] },
+    PA: { ownWay: pennsylvania, notInThisEstimate: ['pa-local-income-tax'] },
     SD: NO_INCOME_TAX,
     // Business tax, from $100,000 of receipts in a county or city.
     TN: { rate: 0, notInThisEstimate: ['tn-business-tax'] },
@@ -233,13 +448,13 @@ export function estimateState(input: StateInput): StateEstimate {
     halfOfSelfEmploymentTax: atLeastZero(amount('halfOfSelfEmploymentTax', input.halfOfSelfEmploymentTax)),
   }
 
-  const worked = rules.ownWay ? rules.ownWay(figures, rules.rate) : oneRate(rules, figures)
+  const worked = 'ownWay' in rules ? rules.ownWay(figures) : oneRate(rules, figures)
 
   return { ...worked, notInThisEstimate: rules.notInThisEstimate ?? [] }
 }
 
 // One income figure, built on federal adjusted gross income, at one rate.
-function oneRate(rules: StateRules, f: Figures): Worked {
+function oneRate(rules: OneRate, f: Figures): Worked {
   if (rules.rate === 0) return { taxableIncome: 0, incomeTax: 0 }
 
   const income = f.adjustedGrossIncome + (rules.addsBackHalfOfSelfEmploymentTax ? f.halfOfSelfEmploymentTax : 0)
