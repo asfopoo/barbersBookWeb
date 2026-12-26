@@ -50,6 +50,37 @@ describe('the invite page', () => {
   test('shows the store badges in the page language', () => {
     expect(appAt('/es/r/MARCUS7K4')).toContain(DICTS.es.badges.playAlt)
   })
+
+  // A link is shared between barbers who may not read the same language, so
+  // the reader can change it on the page. Each language is named in itself.
+  const choice = (html: string, name: string) =>
+    new RegExp(`<button[^>]*aria-pressed="(true|false)"[^>]*>${name}</button>`).exec(html)?.[1]
+
+  test('offers English and Spanish, and marks the one showing', () => {
+    browserSpeaks('en-US')
+    const english = appAt('/r/MARCUS7K4')
+
+    expect(choice(english, 'English')).toBe('true')
+    expect(choice(english, 'Español')).toBe('false')
+    expect(english).toContain(`aria-label="${DICTS.en.referral.language}"`)
+  })
+
+  test('marks Spanish at the Spanish address, with English one tap away', () => {
+    const spanish = appAt('/es/r/MARCUS7K4')
+
+    expect(choice(spanish, 'Español')).toBe('true')
+    expect(choice(spanish, 'English')).toBe('false')
+    expect(spanish).toContain(`aria-label="${DICTS.es.referral.language}"`)
+  })
+
+  // Looking the code up notes the visit on the server and counts a page
+  // view. Changing the language is not a second visit.
+  test('does not look the code up again when the reader changes the language', async () => {
+    const source = (await import('./pages/Referral.tsx?raw')).default
+    const lookup = /fetch\(`\$\{API_URL\}\/api\/referrals\/lookup[\s\S]*?\n {2}\}, \[([^\]]*)\]\)/.exec(source)
+
+    expect(lookup?.[1]).toBe('code')
+  })
 })
 
 describe('the share preview of an invite link', () => {

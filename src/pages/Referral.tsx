@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
-import { DICTS, type Lang } from '../i18n'
+import { DICTS, LANGS, type Lang } from '../i18n'
 import { track } from '../lib/analytics'
 import { browserLang } from '../lib/lang'
 import { inviteLinks } from '../lib/storeLinks'
@@ -8,6 +8,10 @@ import { inviteLinks } from '../lib/storeLinks'
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000'
 // The app deep link only does anything on a phone.
 const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent)
+
+// Each language under its own name, so a reader finds theirs whatever the
+// page is showing.
+const LANG_NAME: Record<Lang, string> = { en: 'English', es: 'Español' }
 
 const fill = (text: string, values: Record<string, string | number>) =>
   text.replace(/\{(\w+)\}/g, (whole, key: string) => (key in values ? String(values[key]) : whole))
@@ -22,9 +26,12 @@ const fill = (text: string, values: Record<string, string | number>) =>
 //
 // /es/r/CODE is the same page in Spanish, with a Spanish share preview. The
 // plain address follows the phone's language, because that is the address
-// the app shares today.
+// the app shares today. Either way the reader can change the language on the
+// page: the barber who sent the link may not read the same one.
 export default function Referral({ lang: fixedLang }: { lang?: Lang }) {
-  const lang = fixedLang ?? browserLang(navigator.language)
+  const [lang, setLang] = useState<Lang>(() => fixedLang ?? browserLang(navigator.language))
+  // The language the page opened in, for the one view event.
+  const openedIn = useRef(lang)
   const t = DICTS[lang].referral
   const badges = DICTS[lang].badges
   const { code: rawCode = '' } = useParams()
@@ -53,7 +60,12 @@ export default function Referral({ lang: fixedLang }: { lang?: Lang }) {
         setIsAffiliate(body?.kind === 'affiliate')
         const months = Number(body?.rewardMonths) >= 1 ? Math.round(Number(body.rewardMonths)) : 1
         setRewardMonths(months)
-        track('referral_landing_viewed', { valid: !!body, kind: body?.kind ?? null, reward_months: months, lang })
+        track('referral_landing_viewed', {
+          valid: !!body,
+          kind: body?.kind ?? null,
+          reward_months: months,
+          lang: openedIn.current,
+        })
       })
       .catch(() => {
         if (!cancelled) setValid(null)
@@ -61,7 +73,13 @@ export default function Referral({ lang: fixedLang }: { lang?: Lang }) {
     return () => {
       cancelled = true
     }
-  }, [code, lang])
+  }, [code])
+
+  const chooseLang = (next: Lang) => {
+    if (next === lang) return
+    setLang(next)
+    track('referral_language_changed', { lang: next })
+  }
 
   const copyCode = async () => {
     try {
@@ -80,10 +98,30 @@ export default function Referral({ lang: fixedLang }: { lang?: Lang }) {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-950 via-gray-900 to-blue-950 text-white">
-      <nav className="container mx-auto px-4 sm:px-6 py-6">
-        <a href={lang === 'es' ? '/es' : '/'} className="text-2xl font-bold">
+      <nav className="container mx-auto px-4 sm:px-6 py-6 flex flex-wrap items-center justify-between gap-x-3 gap-y-3">
+        <a href={lang === 'es' ? '/es' : '/'} className="text-lg sm:text-2xl font-bold whitespace-nowrap">
           ✂️ Barber's Book
         </a>
+        <div
+          role="group"
+          aria-label={t.language}
+          className="flex shrink-0 rounded-full bg-white/10 p-1 text-[13px] sm:text-sm font-semibold"
+        >
+          {LANGS.map((l) => (
+            <button
+              key={l}
+              type="button"
+              lang={l}
+              aria-pressed={l === lang}
+              onClick={() => chooseLang(l)}
+              className={`rounded-full px-2.5 sm:px-3 py-2 transition ${
+                l === lang ? 'bg-white text-gray-900' : 'text-gray-300 hover:text-white'
+              }`}
+            >
+              {LANG_NAME[l]}
+            </button>
+          ))}
+        </div>
       </nav>
 
       <main className="container mx-auto px-4 sm:px-6 pb-20 pt-6 max-w-xl">

@@ -362,6 +362,8 @@ const en = {
     step3You: 'You get {reward}, added automatically.',
     step3Both: 'You both get {reward}, added automatically.',
     openApp: 'Already have the app installed? Open it',
+    // names the English / Español choice for screen readers
+    language: 'Language',
   },
 }
 
