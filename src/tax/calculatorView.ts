@@ -1,0 +1,137 @@
+// From the calculator page's form to the lines the page shows. The form holds
+// what was typed, as text; this reads it, asks the engine (estimate.ts) and
+// lays the answer out. Wording lives with the page's copy (i18n/tax.*.ts):
+// nothing here is in a language.
+
+import { estimateTaxes } from './estimate'
+import type { FilingStatus } from './federal'
+import { statePage } from './pages'
+import type { OtherStateTax, StateCode } from './state'
+
+export type Answers = {
+  filingStatus: FilingStatus
+  // What the barber kept from cutting hair, tips included.
+  profit: string
+  // The part of it that is tips shown on a Form 1099.
+  tips: string
+  // "Someone at home also gets a paycheck". The four fields under it count
+  // only while this is ticked.
+  hasJob: boolean
+  wages: string
+  spouseWages: string
+  federalWithheld: string
+  stateWithheld: string
+}
+
+export const STARTING_ANSWERS: Answers = {
+  filingStatus: 'single',
+  profit: '60,000',
+  tips: '0',
+  hasJob: false,
+  wages: '0',
+  spouseWages: '0',
+  federalWithheld: '0',
+  stateWithheld: '0',
+}
+
+// A typed amount in dollars. Anything that is not a digit or a point is
+// passed over, so "$60,000" and "60000" read the same.
+export function typed(text: string): number {
+  const value = parseFloat(text.replace(/[^0-9.]/g, ''))
+  return Number.isFinite(value) ? value : 0
+}
+
+// A payment is shown as the next whole dollar up, so paying what the page
+// shows is never a few cents short. Nothing due stays a plain 0, not the
+// minus zero that rounding up leaves.
+const wholeDollarsUp = (amount: number) => Math.ceil(amount - 1e-9) || 0
+
+export type PlanRow = { due: string; federal: number; state: number; together: number }
+
+export type CalculatorView = {
+  // False where the state has no income tax on what a barber earns.
+  incomeTaxState: boolean
+  // More tips were typed than the barber kept; the estimate counts them up to
+  // that amount.
+  tipsHeldToProfit: boolean
+  profit: number
+  totalTax: number
+  selfEmploymentTax: number
+  federalIncomeTax: number
+  // 0 except on high earnings.
+  additionalMedicareTax: number
+  stateIncomeTax: number
+  // Income tax already taken out of paychecks, federal and state together.
+  withheld: number
+  // What is left of the year's tax after that. Below zero is a refund.
+  leftToPay: { federal: number; state: number }
+  // The share of each dollar kept to put away, as a whole percent rounded up,
+  // and the tax it stands for. Null when the business adds no tax.
+  putAway: { percent: number; tax: number } | null
+  // The federal deduction for tips. 0 when there is none.
+  tipsDeduction: number
+  plan: {
+    // One row for each date a payment is due, in whole dollars.
+    rows: PlanRow[]
+    federal: 'fourParts' | 'fourPartsPlusTenth' | 'none'
+    // sameWay: last year's tax in parts, like the IRS. ownYear: the state
+    // goes only by the new year's tax, so the amounts assume the year repeats.
+    state: 'sameWay' | 'ownYear' | 'none'
+  }
+  // Local and other taxes the estimate names but does not work out.
+  notInThisEstimate: readonly OtherStateTax[]
+}
+
+export function calculatorView(state: StateCode, answers: Answers): CalculatorView {
+  const incomeTaxState = statePage(state).incomeTax
+  const joint = answers.filingStatus === 'joint'
+  const profit = typed(answers.profit)
+  const typedTips = typed(answers.tips)
+  const tips = Math.min(typedTips, profit)
+  const federalWithheld = answers.hasJob ? typed(answers.federalWithheld) : 0
+  const stateWithheld = answers.hasJob && incomeTaxState ? typed(answers.stateWithheld) : 0
+
+  const estimate = estimateTaxes({
+    year: 2026,
+    state,
+    filingStatus: answers.filingStatus,
+    netProfit: profit,
+    reportedTips: tips,
+    ownWages: answers.hasJob ? typed(answers.wages) : 0,
+    spouseWages: answers.hasJob && joint ? typed(answers.spouseWages) : 0,
+    federalWithheld,
+    stateWithheld,
+  })
+
+  const share = estimate.fromTheBusiness.shareOfProfit
+  const federalPlan = estimate.nextYear.federal
+  const statePlan = estimate.nextYear.state
+  const dueOn = (payments: { due: string; amount: number }[], due: string) =>
+    wholeDollarsUp(payments.find((payment) => payment.due === due)?.amount ?? 0)
+  const dates = [...new Set([...federalPlan.payments, ...statePlan.payments].map((payment) => payment.due))].sort()
+
+  return {
+    incomeTaxState,
+    tipsHeldToProfit: typedTips > tips,
+    profit,
+    totalTax: estimate.totalTax,
+    selfEmploymentTax: estimate.federal.selfEmploymentTax,
+    federalIncomeTax: estimate.federal.incomeTax,
+    additionalMedicareTax: estimate.federal.additionalMedicareTax > 0.005 ? estimate.federal.additionalMedicareTax : 0,
+    stateIncomeTax: estimate.state.incomeTax,
+    withheld: federalWithheld + stateWithheld,
+    leftToPay: estimate.leftToPay,
+    putAway: share > 0 ? { percent: Math.ceil(share * 100 - 1e-9), tax: estimate.fromTheBusiness.tax } : null,
+    tipsDeduction: estimate.federal.tipsDeduction,
+    plan: {
+      rows: dates.map((due) => {
+        const federal = dueOn(federalPlan.payments, due)
+        const stateDue = dueOn(statePlan.payments, due)
+        return { due, federal, state: stateDue, together: federal + stateDue }
+      }),
+      federal: !federalPlan.required ? 'none' : estimate.federal.adjustedGrossIncome > 150_000 ? 'fourPartsPlusTenth' : 'fourParts',
+      state: !statePlan.required ? 'none' : statePlan.coversARise ? 'sameWay' : 'ownYear',
+    },
+    notInThisEstimate: estimate.state.notInThisEstimate,
+  }
+}

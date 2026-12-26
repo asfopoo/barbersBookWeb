@@ -2,6 +2,7 @@ import { DICTS, GUIDES, type Lang } from './i18n'
 import { GUIDE_IDS, type Block, type Guide } from './i18n/guides'
 import { SITE_URL } from './seo'
 import { appStoreLink, playLink } from './lib/storeLinks'
+import { TAX_HUB_PATH, taxPageMeta, type TaxLang } from './tax/pages'
 
 // Plain-text summaries of the site for AI assistants, written at build time
 // to /llms.txt (short, with links) and /llms-full.txt (the guides in full).
@@ -44,6 +45,13 @@ function guideLinks(lang: Lang): string[] {
   })
 }
 
+// The tax calculator: one line for the page that lists the states, which
+// links to each state's own.
+function taxLink(lang: TaxLang): string {
+  const meta = taxPageMeta({ lang, code: null })
+  return `- [${meta.heading}](${abs(TAX_HUB_PATH[lang])}): ${meta.description}`
+}
+
 export function llmsTxt(): string {
   return [
     ...summary(),
@@ -51,11 +59,13 @@ export function llmsTxt(): string {
     '## Guides',
     '',
     ...guideLinks('en'),
+    taxLink('en'),
     '',
     '## En español',
     '',
     `- [Barber's Book en español](${abs('/es')}): ${GUIDES.es.guides.faq.lede}`,
     ...guideLinks('es'),
+    taxLink('es'),
     '',
     '## Site',
     '',

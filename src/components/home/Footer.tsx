@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { useGuides, useLang, useT } from '../../i18n'
 import { GUIDE_IDS } from '../../i18n/guides'
+import { TAX_HUB_PATH } from '../../tax/pages'
 import { Logo, StoreBadges } from './shared'
 
 const SOCIAL = [
@@ -68,6 +69,9 @@ export default function Footer({ subpage = false }: { subpage?: boolean }) {
                     <Link to={g.guides[id].path} className="transition hover:text-white">{g.guides[id].navLabel}</Link>
                   </li>
                 ))}
+                <li>
+                  <Link to={TAX_HUB_PATH[lang]} className="transition hover:text-white">{f.taxCalculator}</Link>
+                </li>
               </ul>
             </div>
             <div>
