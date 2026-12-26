@@ -46,6 +46,9 @@ export type TaxCopy = {
     // Shown to a filer who picked single and counted a child.
     singleParent: string
     // What the two buttons beside a count do, for a screen reader.
+    // Asked only where a state credit turns on a younger age.
+    youngChildren: (age: number) => string
+    youngChildrenHint: (state: string) => string
     oneFewer: (label: string) => string
     oneMore: (label: string) => string
   }
@@ -67,6 +70,9 @@ export type TaxCopy = {
     additionalMedicareNote: string
     stateIncome: (state: string) => string
     noIncomeTax: (state: string) => string
+    // What the state gives on top of its return, with the credits by name.
+    stateCredits: (state: string) => string
+    stateCreditsNote: (credits: string) => string
     sum: string
     withheld: string
     // What is left for the return. `back` is a refund. No state part where
@@ -104,12 +110,14 @@ export type TaxCopy = {
 
   notIn: {
     heading: string
-    // Without children, and with them.
+    // Without children, in a state with no income tax and in one with it,
+    // and with children.
     noChildren: string
+    noChildrenWithState: string
     withChildren: string
     otherDependents: string
-    // The state's own credits for parents, named as facts.ts names them.
-    stateParentCredits: (credits: string, state: string) => string
+    // The state's credits that are left out, named as facts.ts names them.
+    stateCreditsLeftOut: (credits: string, state: string) => string
     itemized: string
     penalty: string
     payments: string

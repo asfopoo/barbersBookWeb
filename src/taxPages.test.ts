@@ -84,6 +84,17 @@ describe("a state's page", () => {
     expect(massachusetts).toContain('$100,000 $22,365 $4,680 $27,045 28%')
   })
 
+  test('shows the tax of a parent at three incomes, after the credits of the state', () => {
+    // Illinois at $30,000: $946 of tax less $1,295 of credits paid out.
+    const illinois = page('/tax-calculator/illinois')
+
+    expect(illinois).toContain('What a single parent with two children under 17 owes in Illinois')
+    expect(illinois).toContain('$30,000 $5,637 back $349 back $5,986 back 0%')
+    // No credit is left at $100,000: 4.95% of 92,935.22 less three
+    // exemptions of 2,925 is 4,165.93.
+    expect(illinois).toMatch(/\$100,000 \$[\d,]+ \$4,166 \$[\d,]+ \d+%/)
+  })
+
   test('ends on what the page is and is not', () => {
     expect(massachusetts).toContain('This page estimates and organizes. It is not tax advice, and it does not replace a tax professional or the forms themselves.')
   })

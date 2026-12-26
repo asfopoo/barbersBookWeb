@@ -41,6 +41,8 @@ const en: TaxCopy = {
     olderChildren: 'Children 17 or 18, or students under 24',
     olderChildrenHint: 'They bring a smaller credit.',
     singleParent: 'An unmarried parent who pays most of the cost of the home usually files as head of household, which has lower rates.',
+    youngChildren: (age) => `How many of them are under ${age}?`,
+    youngChildrenHint: (state) => `${state} gives more for a younger child.`,
     oneFewer: (label) => `One fewer: ${label}`,
     oneMore: (label) => `One more: ${label}`,
   },
@@ -60,6 +62,8 @@ const en: TaxCopy = {
     additionalMedicareNote: 'On high earnings',
     stateIncome: (state) => `${state} income tax`,
     noIncomeTax: (state) => `${state} has no income tax on earnings`,
+    stateCredits: (state) => `${state} credits`,
+    stateCreditsNote: (credits) => `${credits[0].toUpperCase()}${credits.slice(1)}`,
     sum: 'Total',
     withheld: 'Already taken out of paychecks',
     left: (federal, state) => {
@@ -108,11 +112,13 @@ const en: TaxCopy = {
   notIn: {
     heading: 'Not in this estimate',
     noChildren: 'The earned income credit for a filer with no children, which depends on your age. On a low income you may owe less than this.',
+    noChildrenWithState:
+      'The earned income credit for a filer with no children, which depends on your age, and any state credit built on it. On a low income you may owe less than this.',
     withChildren:
       'The credits for children are worked as if you and each child have a Social Security number. Without one, some or all of them do not apply.',
     otherDependents: 'Dependents who are not your children, and the credit for child care costs.',
-    stateParentCredits: (credits, state) =>
-      `${credits[0].toUpperCase()}${credits.slice(1)}. A parent on a low or middle income may owe ${state} less than this.`,
+    stateCreditsLeftOut: (credits, state) =>
+      `${credits[0].toUpperCase()}${credits.slice(1)}. On a low or middle income you may owe ${state} less than this.`,
     itemized: 'Itemized deductions and other tax credits.',
     penalty: 'Any penalty for not paying ahead during 2026.',
     payments: 'Estimated payments you already sent in for 2026.',

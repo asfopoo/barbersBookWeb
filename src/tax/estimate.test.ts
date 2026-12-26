@@ -182,6 +182,46 @@ describe('the plan for the year after', () => {
   })
 })
 
+// A head of household with two children under 17 who kept $30,000 (the
+// figures are worked in stateCredits.test.ts): Michigan's tax is 522.75 and
+// its earned income credit 1,942.68.
+describe("the state's credits on top of its return", () => {
+  const parent = { year: 2026, filingStatus: 'head', netProfit: 30_000, children: 2 } as const
+
+  test("come off the year's tax and what is left for the return, below zero when more is paid out", () => {
+    const e = estimateTaxes({ ...parent, state: 'MI' })
+
+    expect(cents(e.state.totalTax)).toBe(-1419.93)
+    expect(cents(e.totalTax)).toBe(cents(e.federal.totalTax + e.state.totalTax))
+    expect(cents(e.leftToPay.state)).toBe(-1419.93)
+  })
+
+  test('count the young children the state asks about', () => {
+    const georgia = (youngChildren: number) => estimateTaxes({ ...parent, netProfit: 60_000, state: 'GA', youngChildren }).state.credits
+
+    expect(georgia(0)).toBe(0)
+    expect(georgia(2)).toBe(500)
+  })
+
+  test('lower the payments for the year after', () => {
+    // Missouri at $45,000: tax of more than the $100 from which it asks for
+    // payments, all of it taken off by its working family credit.
+    const e = estimateTaxes({ ...parent, netProfit: 45_000, state: 'MO' })
+
+    expect(e.state.incomeTax).toBeGreaterThan(100)
+    expect(cents(e.state.totalTax)).toBe(0)
+    expect(e.nextYear.state.required).toBe(false)
+  })
+
+  test('are part of what the business adds', () => {
+    // Without the business there is no earned income, so no credit either:
+    // the business adds the tax less the credit.
+    const e = estimateTaxes({ ...parent, state: 'MI' })
+
+    expect(cents(e.fromTheBusiness.tax)).toBe(cents(e.totalTax))
+  })
+})
+
 test('refuses a state that has not been checked', () => {
   expect(() => estimateTaxes({ year: 2026, state: 'ZZ' as StateCode, filingStatus: 'single', netProfit: 60_000 })).toThrow(RangeError)
 })

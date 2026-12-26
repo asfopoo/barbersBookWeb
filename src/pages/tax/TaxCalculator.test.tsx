@@ -192,12 +192,53 @@ describe('children', () => {
   })
 
   test('say who is owed and who pays back when the IRS part comes back and the state part is owed', () => {
-    const page = drawn('IL', { filingStatus: 'head', profit: '30,000', children: 2 })
+    // North Carolina has no credit on top of its return: $110 of tax.
+    const page = drawn('NC', { filingStatus: 'head', profit: '30,000', children: 2 })
 
-    expect(page).toContain('Estimated for 2026: money back $4,691')
-    expect(page).toContain('Left for the 2026 return, due April 15, 2027: about $5,637 back from the IRS and $946 to Illinois.')
+    expect(page).toContain('Estimated for 2026: money back $5,527')
+    expect(page).toContain('Left for the 2026 return, due April 15, 2027: about $5,637 back from the IRS and $110 to North Carolina.')
     // With tax to pay on both sides and no paychecks, the lines say it all.
     expect(drawn('IL', { filingStatus: 'head', children: 2 })).not.toContain('Left for the 2026 return')
+  })
+
+  test("show the state's own credits as a line, named, and what comes back from the state", () => {
+    // Illinois: $946 of tax, and 20% of the federal earned income credit of
+    // $6,476 is $1,295, paid out past the tax.
+    const page = drawn('IL', { filingStatus: 'head', profit: '30,000', children: 2 })
+
+    expect(page).toContain('Illinois income tax $946')
+    expect(page).toContain('Illinois credits Earned income tax credit and child tax credit \u2212$1,295')
+    expect(page).toContain('Estimated for 2026: money back $5,986')
+    expect(page).toContain('Left for the 2026 return, due April 15, 2027: about $5,637 back from the IRS and about $349 back from Illinois.')
+  })
+
+  test('show no line for state credits where there are none', () => {
+    expect(drawn('NC', { filingStatus: 'head', profit: '30,000', children: 2 })).not.toContain('North Carolina credits')
+    expect(drawn('TX', { filingStatus: 'head', profit: '30,000', children: 2 })).not.toContain('Texas credits')
+    expect(drawn('IL')).not.toContain('Illinois credits')
+  })
+
+  test('ask how many are under an age where the state gives more for a younger child', () => {
+    const georgia = drawn('GA', { filingStatus: 'head', children: 2 })
+    expect(georgia).toContain('How many of them are under 6?')
+    expect(georgia).toContain('Georgia gives more for a younger child.')
+    expect(drawn('VT', { filingStatus: 'head', children: 1 })).toContain('How many of them are under 7?')
+    expect(drawn('NY', { filingStatus: 'head', children: 1 })).toContain('How many of them are under 4?')
+
+    // Not before there is a child under 17, and not where no credit turns on it.
+    expect(drawn('GA')).not.toContain('How many of them')
+    expect(drawn('GA', { filingStatus: 'head', olderChildren: 1 })).not.toContain('How many of them')
+    expect(drawn('MI', { filingStatus: 'head', children: 2 })).not.toContain('How many of them')
+    expect(drawn('TX', { filingStatus: 'head', children: 2 })).not.toContain('How many of them')
+  })
+
+  test('count the young children in the estimate', () => {
+    // Georgia: $250 off the tax for each child under 6.
+    const none = drawn('GA', { filingStatus: 'head', children: 2 })
+    const two = drawn('GA', { filingStatus: 'head', children: 2, youngChildren: 2 })
+
+    expect(none).not.toContain('Georgia credits')
+    expect(two).toContain('Georgia credits Credit for children under 6 \u2212$500')
   })
 
   test('leave the state out of that sentence when nothing is owed to it or back from it', () => {
@@ -210,22 +251,29 @@ describe('children', () => {
 
   test('change what the estimate says it leaves out', () => {
     const alone = drawn('MA')
-    expect(alone).toContain('The earned income credit for a filer with no children, which depends on your age. On a low income you may owe less than this.')
+    expect(alone).toContain(
+      'The earned income credit for a filer with no children, which depends on your age, and any state credit built on it. On a low income you may owe less than this.',
+    )
     expect(alone).toContain('Dependents who are not your children, and the credit for child care costs.')
-    expect(alone).not.toContain('may owe Massachusetts less')
     expect(alone).not.toContain('Social Security number that')
 
     const parent = drawn('MA', { filingStatus: 'head', children: 1 })
-    expect(parent).toContain(
-      'The Massachusetts earned income credit and child and family tax credit. A parent on a low or middle income may owe Massachusetts less than this.',
-    )
     expect(parent).toContain('Dependents who are not your children, and the credit for child care costs.')
     expect(parent).toContain('The credits for children are worked as if you and each child have a Social Security number. Without one, some or all of them do not apply.')
     expect(parent).not.toContain('a filer with no children')
 
-    // North Carolina has no credit of its own for parents, and Texas no income tax.
-    expect(drawn('NC', { filingStatus: 'head', children: 1 })).not.toContain('A parent on a low or middle income')
-    expect(drawn('TX', { filingStatus: 'head', children: 1 })).not.toContain('A parent on a low or middle income')
+    // Texas has no income tax, so no state credit to speak of.
+    expect(drawn('TX')).toContain('The earned income credit for a filer with no children, which depends on your age. On a low income you may owe less than this.')
+  })
+
+  test('name the state credits that are still left out, to a parent or not', () => {
+    const line = 'The Colorado child tax credit. On a low or middle income you may owe Colorado less than this.'
+    expect(drawn('CO', { filingStatus: 'head', children: 1 })).toContain(line)
+    expect(drawn('CO')).toContain(line)
+    expect(drawn('MI')).toContain("Michigan's home heating credit, for low incomes. On a low or middle income you may owe Michigan less than this.")
+
+    // Massachusetts and North Carolina have none left out, and Texas no income tax.
+    for (const code of ['MA', 'NC', 'TX'] as const) expect(drawn(code, { filingStatus: 'head', children: 1 })).not.toContain('On a low or middle income you may owe')
   })
 
   test('read the same in Spanish', () => {
@@ -235,5 +283,11 @@ describe('children', () => {
     expect(page).toContain('Hijos de 17 o 18 años, o estudiantes menores de 24')
     expect(page).toContain('Crédito tributario por hijos')
     expect(page).toContain('Crédito por ingreso del trabajo')
+
+    const georgia = drawn('GA', { filingStatus: 'head', children: 2, youngChildren: 1 }, 'es')
+    expect(georgia).toContain('¿Cuántos de ellos son menores de 6 años?')
+    expect(georgia).toContain('Georgia da más por un hijo más pequeño.')
+    expect(georgia).toContain('Créditos de Georgia Crédito por hijos menores de 6 años \u2212$250')
+    expect(drawn('CO', {}, 'es')).toContain('El crédito por hijos de Colorado. Con ingresos bajos o medios, podrías deberle a Colorado menos que esto.')
   })
 })

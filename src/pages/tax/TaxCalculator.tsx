@@ -63,6 +63,7 @@ function CountField({
   value,
   fewer,
   more,
+  most = MOST_CHILDREN,
   onChange,
 }: {
   label: string
@@ -70,6 +71,8 @@ function CountField({
   value: number
   fewer: string
   more: string
+  // The count stops here. Without it, at MOST_CHILDREN.
+  most?: number
   onChange: (value: number) => void
 }) {
   const id = useId()
@@ -90,7 +93,7 @@ function CountField({
         <output className="w-7 text-center font-display text-lg font-semibold tabular-nums text-white" aria-live="polite">
           {value}
         </output>
-        <button type="button" className={button} aria-label={more} disabled={value >= MOST_CHILDREN} onClick={() => onChange(value + 1)}>
+        <button type="button" className={button} aria-label={more} disabled={value >= most} onClick={() => onChange(value + 1)}>
           +
         </button>
       </div>
@@ -135,7 +138,7 @@ export default function TaxCalculator({ code, lang, initial = STARTING_ANSWERS }
   // Who is owed what is spelled out when paychecks covered part of the tax,
   // and when the IRS part comes back, with or without tax owed to the state.
   const saysWhatIsLeft = view.withheld > 0 || view.leftToPay.federal < -0.5
-  const parentCredits = view.dependents > 0 ? stateFacts(code, lang).parentCredits : undefined
+  const { creditsCounted, creditsLeftOut } = stateFacts(code, lang)
 
   const planNotes: string[] = [t.plan.federal[view.plan.federal]]
   if (view.incomeTaxState) planNotes.push(t.plan.state[view.plan.state](name))
@@ -191,6 +194,17 @@ export default function TaxCalculator({ code, lang, initial = STARTING_ANSWERS }
             more={t.form.oneMore(t.form.children)}
             onChange={set('children')}
           />
+          {view.youngChildUnder !== null && answers.children > 0 && (
+            <CountField
+              label={t.form.youngChildren(view.youngChildUnder)}
+              hint={t.form.youngChildrenHint(name)}
+              value={view.youngChildren}
+              fewer={t.form.oneFewer(t.form.youngChildren(view.youngChildUnder))}
+              more={t.form.oneMore(t.form.youngChildren(view.youngChildUnder))}
+              most={answers.children}
+              onChange={set('youngChildren')}
+            />
+          )}
           <CountField
             label={t.form.olderChildren}
             hint={t.form.olderChildrenHint}
@@ -248,6 +262,14 @@ export default function TaxCalculator({ code, lang, initial = STARTING_ANSWERS }
             )}
             {view.additionalMedicareTax > 0 && <Line label={t.result.additionalMedicare} note={t.result.additionalMedicareNote} amount={view.additionalMedicareTax} />}
             <Line label={t.result.stateIncome(name)} note={view.incomeTaxState ? undefined : t.result.noIncomeTax(name)} amount={view.stateIncomeTax} />
+            {view.stateCredits > 0 && (
+              <Line
+                label={t.result.stateCredits(name)}
+                note={creditsCounted ? t.result.stateCreditsNote(creditsCounted) : undefined}
+                amount={view.stateCredits}
+                minus
+              />
+            )}
             {view.withheld > 0 && (
               <>
                 <Line label={t.result.sum} amount={view.totalTax} minus={back} strong />
@@ -340,8 +362,8 @@ export default function TaxCalculator({ code, lang, initial = STARTING_ANSWERS }
         <div className={CARD}>
           <h2 className={CARD_HEADING}>{t.notIn.heading}</h2>
           <ul className="mt-4 list-disc space-y-2 pl-5 text-[15px] leading-relaxed text-zinc-400 marker:text-zinc-600">
-            <li>{view.dependents > 0 ? t.notIn.withChildren : t.notIn.noChildren}</li>
-            {parentCredits && <li>{t.notIn.stateParentCredits(parentCredits, name)}</li>}
+            <li>{view.dependents > 0 ? t.notIn.withChildren : view.incomeTaxState ? t.notIn.noChildrenWithState : t.notIn.noChildren}</li>
+            {creditsLeftOut && <li>{t.notIn.stateCreditsLeftOut(creditsLeftOut, name)}</li>}
             <li>{t.notIn.otherDependents}</li>
             <li>{t.notIn.itemized}</li>
             {view.notInThisEstimate.map((tax) => (

@@ -157,10 +157,11 @@ describe('what a state gives for a dependent', () => {
 
   test('is said for every state with an income tax, the same in both languages', () => {
     for (const code of WITH_INCOME_TAX) {
-      const { text, leftOut } = FACTS[code]!.dependents
+      const { text, leftOut, counted } = FACTS[code]!.dependents
 
       expect(figures(text.es), code).toEqual(figures(text.en))
       if (leftOut) expect(figures(leftOut.es), code).toEqual(figures(leftOut.en))
+      if (counted) expect(figures(counted.text.es), code).toEqual(figures(counted.text.en))
     }
   })
 
@@ -188,25 +189,77 @@ describe('what a state gives for a dependent', () => {
     }
   })
 
-  test("is on the state's page, with the credits for parents that are left out", () => {
+  test("is on the state's page, with the credits counted on top and the ones left out", () => {
     expect(stateFacts('IL', 'en').how).toContain(
-      'Each dependent brings one more exemption of $2,925. Left out of this estimate: the Illinois earned income tax credit and child tax credit.',
+      "Each dependent brings one more exemption of $2,925. With children, this estimate also counts the Illinois earned income tax credit, 20% of the federal one, and its child tax credit, 40% of that amount more when a child is under 12. Both are paid out even when they are more than the tax. This part follows the state's law and its 2025 forms, and is read again when the 2026 forms are out.",
     )
     expect(stateFacts('IL', 'es').how).toContain(
-      'Cada dependiente suma otra exención de $2,925. Fuera de este estimado: el crédito por ingreso del trabajo y el crédito por hijos de Illinois.',
+      'Cada dependiente suma otra exención de $2,925. Con hijos, este estimado también cuenta el crédito por ingreso del trabajo de Illinois, el 20% del federal, y su crédito por hijos, un 40% más de esa cantidad cuando un hijo es menor de 12 años. Los dos se pagan aunque superen el impuesto. Esta parte sigue la ley del estado y sus formularios de 2025, y se vuelve a revisar cuando salgan los de 2026.',
     )
+    expect(stateFacts('CO', 'en').how.join(' ')).toContain('paid out even when it is more than the tax. Left out of this estimate: the Colorado child tax credit.')
     expect(stateFacts('NC', 'en').how.join(' ')).not.toContain('Left out of this estimate')
+    expect(stateFacts('NC', 'en').how.join(' ')).not.toContain('also counts')
     expect(stateFacts('TX', 'en').how.join(' ')).not.toMatch(/\bdependent/)
   })
 
-  test('hands the calculator the credits for parents to name', () => {
-    expect(stateFacts('IL', 'en').parentCredits).toBe('the Illinois earned income tax credit and child tax credit')
-    expect(stateFacts('NC', 'en').parentCredits).toBeUndefined()
-    expect(stateFacts('TX', 'en').parentCredits).toBeUndefined()
+  test('hands the calculator the credits it counts and the ones it leaves out, to name', () => {
+    expect(stateFacts('IL', 'en').creditsCounted).toBe('earned income tax credit and child tax credit')
+    expect(stateFacts('IL', 'es').creditsCounted).toBe('crédito por ingreso del trabajo y crédito por hijos')
+    expect(stateFacts('IL', 'en').creditsLeftOut).toBeUndefined()
+    expect(stateFacts('CO', 'en').creditsLeftOut).toBe('the Colorado child tax credit')
+    expect(stateFacts('NC', 'en').creditsCounted).toBeUndefined()
+    expect(stateFacts('NC', 'en').creditsLeftOut).toBeUndefined()
+    expect(stateFacts('TX', 'en').creditsCounted).toBeUndefined()
+  })
+
+  // Enough kinds of filer to reach every credit the engine has: parents on a
+  // low and a middle income, with young children where a state asks, a parent
+  // with wages, and filers without children on a low income.
+  const FILERS = [
+    { filingStatus: 'head', netProfit: 30_000, children: 2, youngChildren: 2 },
+    { filingStatus: 'head', netProfit: 60_000, children: 2, youngChildren: 2 },
+    { filingStatus: 'head', netProfit: 5_000, ownWages: 40_000, children: 2 },
+    { filingStatus: 'single', netProfit: 14_000 },
+    { filingStatus: 'joint', netProfit: 13_000 },
+  ] as const
+
+  test('says a credit is counted on top exactly where the engine counts one', () => {
+    for (const code of WITH_INCOME_TAX) {
+      const counts = FILERS.some((filer) => estimateTaxes({ year: 2026, state: code, ...filer }).state.credits > 0.005)
+
+      expect(Boolean(FACTS[code]!.dependents.counted), code).toBe(counts)
+    }
+  })
+
+  test('names the share of the federal earned income credit the engine gives', () => {
+    const withAShare = WITH_INCOME_TAX.filter((code) => FACTS[code]!.dependents.counted?.share)
+    expect(withAShare.length).toBeGreaterThanOrEqual(12)
+
+    for (const code of withAShare) {
+      const { share, text } = FACTS[code]!.dependents.counted!
+      // $60,000 kept: enough state tax everywhere for a credit that only
+      // takes tax off to be used whole.
+      const e = estimateTaxes({ year: 2026, state: code, filingStatus: 'head', netProfit: 60_000, children: 2 })
+      const expected = (share!.percent / 100) * e.federal.earnedIncomeCredit
+
+      expect(Math.round(e.state.credits * 100), code).toBe(Math.round(expected * 100))
+      expect(e.state.creditsPaidOut > 0.005, code).toBe(share!.paidOut)
+      expect(text.en, code).toContain(`${share!.percent}% of the federal`)
+      expect(text.es, code).toContain(`el ${share!.percent}% del `)
+    }
+  })
+
+  test('says so where a credit rests on the 2025 forms', () => {
+    expect(stateFacts('MI', 'en').how.join(' ')).toContain("This part follows the state's law and its 2025 forms, and is read again when the 2026 forms are out.")
+    expect(stateFacts('CT', 'en').how.join(' ')).not.toContain('2025 forms')
   })
 
   test('says the check covered families too', () => {
-    expect(stateFacts('IL', 'en').checked).toContain('What a dependent changes was checked the same way, on 59 family cases')
+    expect(stateFacts('IL', 'en').checked).toContain(
+      'Those cases are filers without children, compared before any credit that is paid out. What a family changes was checked the same way on 59 family cases, credits included: any difference is one named on this page, or a credit this page names as left out. So was what a young child changes, on 48 more.',
+    )
+    expect(stateFacts('MI', 'en').checked).toContain('credits included')
+    expect(stateFacts('MI', 'en').checked).not.toContain('young child')
     expect(stateFacts('TX', 'en').checked).not.toContain('family cases')
   })
 })

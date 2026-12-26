@@ -36,6 +36,7 @@ describe('the page as it opens', () => {
       stateWithheld: '0',
       children: 0,
       olderChildren: 0,
+      youngChildren: 0,
     })
   })
 
@@ -253,5 +254,48 @@ describe('children', () => {
 
     expect(cents(view.childTaxCredit)).toBe(4400)
     expect(view.dependents).toBe(2)
+  })
+})
+
+// The same parent at $30,000 in Michigan: 522.75 of tax, 1,942.68 of credit.
+describe("the state's credits", () => {
+  const parent = answers({ filingStatus: 'head', profit: '30,000', children: 2 })
+
+  test('are a line of their own, next to the tax before them', () => {
+    const view = calculatorView('MI', parent)
+
+    expect(cents(view.stateIncomeTax)).toBe(522.75)
+    expect(cents(view.stateCredits)).toBe(1942.68)
+    expect(cents(view.totalTax)).toBe(cents(calculatorView('TX', parent).totalTax + 522.75 - 1942.68))
+  })
+
+  test('are 0 where the state has none', () => {
+    expect(calculatorView('NC', parent).stateCredits).toBe(0)
+    expect(calculatorView('TX', parent).stateCredits).toBe(0)
+  })
+
+  test('ask how many children are under an age only where a credit turns on it', () => {
+    expect(calculatorView('GA', parent).youngChildUnder).toBe(6)
+    expect(calculatorView('NY', parent).youngChildUnder).toBe(4)
+    expect(calculatorView('MI', parent).youngChildUnder).toBeNull()
+    expect(calculatorView('TX', parent).youngChildUnder).toBeNull()
+  })
+
+  test('count the young children, never more than the children under 17', () => {
+    const georgia = (youngChildren: number, children = 2) => calculatorView('GA', answers({ filingStatus: 'head', children, youngChildren }))
+
+    expect(georgia(0).stateCredits).toBe(0)
+    expect(georgia(1).stateCredits).toBe(250)
+    expect(georgia(1).youngChildren).toBe(1)
+    expect(georgia(5).stateCredits).toBe(500)
+    expect(georgia(5).youngChildren).toBe(2)
+    expect(georgia(2, 0).youngChildren).toBe(0)
+  })
+
+  test('leave the young children out where the state does not ask', () => {
+    const asked = calculatorView('MI', answers({ filingStatus: 'head', profit: '30,000', children: 2, youngChildren: 2 }))
+
+    expect(asked.youngChildren).toBe(0)
+    expect(cents(asked.totalTax)).toBe(cents(calculatorView('MI', parent).totalTax))
   })
 })
