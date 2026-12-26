@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { useGuides, useLang, useT } from '../../i18n'
 import { GUIDE_IDS } from '../../i18n/guides'
+import { EXAM_PATH } from '../../exam/pages'
 import { TAX_HUB_PATH } from '../../tax/pages'
 import { Logo, StoreBadges } from './shared'
 
@@ -71,6 +72,9 @@ export default function Footer({ subpage = false }: { subpage?: boolean }) {
                 ))}
                 <li>
                   <Link to={TAX_HUB_PATH[lang]} className="transition hover:text-white">{f.taxCalculator}</Link>
+                </li>
+                <li>
+                  <Link to={EXAM_PATH[lang]} className="transition hover:text-white">{f.examPractice}</Link>
                 </li>
               </ul>
             </div>

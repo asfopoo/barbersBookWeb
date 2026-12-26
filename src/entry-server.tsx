@@ -9,8 +9,10 @@ import TermsOfService from './pages/TermsOfService'
 import CookiePolicy from './pages/CookiePolicy'
 import NotFound from './pages/NotFound'
 import TaxPage from './pages/tax/TaxPage'
+import ExamPage from './pages/exam/ExamPage'
 import { DICTS, GUIDE_PAGES } from './i18n'
 import { TAX_PAGES } from './tax/pages'
+import { EXAM_PAGES } from './exam/pages'
 import { NOT_FOUND_ES_ID, NOT_FOUND_WAIT_CLASS, holdForSpanish, showSpanishNotFound } from './lib/notFoundSwap'
 
 // Build-time renderer for the public pages (see scripts/prerender.mjs). It
@@ -35,6 +37,17 @@ const PAGES: Record<string, () => React.JSX.Element> = {
       () => (
         <Suspense fallback={null}>
           <TaxPage lang={lang} code={code} />
+        </Suspense>
+      ),
+    ]),
+  ),
+  // Exam practice is fetched the same way, so it gets the same boundary.
+  ...Object.fromEntries(
+    EXAM_PAGES.map(({ path, lang, code }) => [
+      path,
+      () => (
+        <Suspense fallback={null}>
+          <ExamPage lang={lang} code={code} />
         </Suspense>
       ),
     ]),

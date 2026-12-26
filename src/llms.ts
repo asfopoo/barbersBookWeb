@@ -2,6 +2,7 @@ import { DICTS, GUIDES, type Lang } from './i18n'
 import { GUIDE_IDS, type Block, type Guide } from './i18n/guides'
 import { SITE_URL } from './seo'
 import { appStoreLink, playLink } from './lib/storeLinks'
+import { EXAM_PATH, examPageMeta, type ExamLang } from './exam/pages'
 import { TAX_HUB_PATH, taxPageMeta, type TaxLang } from './tax/pages'
 
 // Plain-text summaries of the site for AI assistants, written at build time
@@ -53,6 +54,12 @@ function taxLink(lang: TaxLang): string {
   return `- [${meta.heading}](${abs(TAX_HUB_PATH[lang])}): ${meta.summary ?? meta.description}`
 }
 
+// Exam practice: the state's page.
+function examLink(lang: ExamLang): string {
+  const meta = examPageMeta({ lang, code: 'TX' })
+  return `- [${meta.heading}](${abs(EXAM_PATH[lang])}): ${meta.description}`
+}
+
 export function llmsTxt(): string {
   return [
     ...summary(),
@@ -61,12 +68,14 @@ export function llmsTxt(): string {
     '',
     ...guideLinks('en'),
     taxLink('en'),
+    examLink('en'),
     '',
     '## En español',
     '',
     `- [Barber's Book en español](${abs('/es')}): ${GUIDES.es.guides.faq.lede}`,
     ...guideLinks('es'),
     taxLink('es'),
+    examLink('es'),
     '',
     '## Site',
     '',
