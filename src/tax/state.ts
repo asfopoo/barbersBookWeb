@@ -241,20 +241,20 @@ import {
 // exemption, a deduction or a credit depending on the state (read from the
 // same documents; Minnesota's worksheet for line 5, South Carolina's Schedule
 // ADJ line b, New Mexico's line 13 and Arizona's line 49 are quoted in the
-// research notes). Not counted: amounts that depend on a child's exact age
-// (South Carolina's second deduction and Maine's doubled credit under 6,
-// Indiana's larger exemption in a child's first year, New Jersey's for a
-// child at college), Maine's dependent exemption tax credit, and every credit
-// a state gives parents on top of its main return, such as a state earned
-// income credit or child credit.
+// research notes). Where an amount turns on a younger age that the page asks
+// about (youngChildUnder), it is counted: South Carolina's second deduction
+// under 6 is the one on a main return. Not counted: Indiana's larger
+// exemption in a child's first year and New Jersey's for a child at college.
+// What a state gives parents on top of its main return, such as a state
+// earned income credit or child credit, is worked out apart from the return
+// (CREDITS, further down, with what is counted and what is not).
 //
 // Left out on purpose, for every state: itemized deductions, age and
 // blindness amounts, anything that needs to know about the home (New
 // Jersey's property tax deduction, Indiana's renter's deduction,
 // Massachusetts's rent deduction, Connecticut's property tax credit), credits
-// (among them Pennsylvania's tax forgiveness, Ohio's joint filing credit, New
-// York's household credit, California's renter's credit, Virginia's credit
-// for low-income individuals and Kentucky's family size credit), and the
+// other than the ones listed at CREDITS (among those left out: Ohio's joint
+// filing credit and California's renter's credit), and the
 // whole-dollar rounding of a return, tax tables included: California, New
 // York, New Jersey, Minnesota, Wisconsin, Oklahoma, Connecticut, Colorado and
 // Kansas read the tax from a table at lower incomes, which can differ from
@@ -294,9 +294,14 @@ type Figures = {
   children: number
   olderChildren: number
   dependents: number
+  // How many of the children under 17 are under the age a credit of this
+  // state turns on (youngChildUnder). 0 where no credit does.
+  youngChildren: number
   // What the federal return took off its income tax for them (Form 1040
-  // line 19), and the federal earned income credit (line 27a).
+  // line 19), what it paid out besides (line 28), and the federal earned
+  // income credit (line 27a).
   federalChildTaxCredit: number
+  federalAdditionalChildTaxCredit: number
   federalEarnedIncomeCredit: number
 }
 
@@ -1361,7 +1366,8 @@ const SOUTH_CAROLINA = {
     head: { whole: 22_500, over: 60_000, across: 82_500 },
   },
   cutStep: 10,
-  dependentExemption: 5_040, // Schedule ADJ line b
+  // Schedule ADJ line b, and again on line c for a dependent under 6.
+  dependentExemption: 5_040,
   // Printed as 5.21% of taxable income less 966 from 30,000.
   brackets: [
     [0, 0, 0.0199],
@@ -1375,7 +1381,7 @@ function southCarolina(f: Figures): Worked {
   const income = f.adjustedGrossIncome
   const { whole, over, across } = rules.deduction[f.status]
   const cut = Math.min(whole, Math.floor((whole * atLeastZero(income - over)) / across / rules.cutStep + 1e-9) * rules.cutStep)
-  const taxableIncome = atLeastZero(income - (whole - cut) - rules.dependentExemption * f.dependents)
+  const taxableIncome = atLeastZero(income - (whole - cut) - rules.dependentExemption * (f.dependents + f.youngChildren))
   const tax = fromSchedule(taxableIncome, rules.brackets)
 
   // Each spouse's earned income, the barber's after the deduction for half
@@ -1510,6 +1516,280 @@ export type StateCode = keyof (typeof STATE_RULES)[2026]
 
 export const COVERED_STATES = Object.keys(STATE_RULES[2026]) as StateCode[]
 
+// Credits a state gives on top of its main return, for parents and, in a few
+// states, by family size or for small incomes. Each row follows the state's
+// own words for 2026, quoted in big-bets-research/job1-tax/state-facts/
+// parent-credits-2026.md:
+//   A share of the federal earned income credit, paid out past the tax:
+//     Colorado 25% (the Department: "reduced to 25% in Tax Year 2026"),
+//     Connecticut 40% and $250 more with a child (2026 Form CT-1040
+//     instructions, line 20a), Hawaii 40%, Illinois 20% (Publication 132),
+//     Indiana 10% (2026 IT-40 booklet), Iowa 15%, Kansas 17% (2026 booklet,
+//     line 17), Louisiana 5%, Maine 25% (36 M.R.S. 5219-S), Massachusetts
+//     40%, Michigan 30%, Montana 20% (Publication 1 for 2026: House Bill 337),
+//     Nebraska 10% (2026 booklet, line 44), New Jersey 40% (2026 NJ-1040
+//     instructions, line 58), New Mexico 25%, New York 30% less the household
+//     credit used (2026 Form IT-215, lines 11 to 16), Oklahoma 5% of the
+//     credit as it stood for 2020 (2026 Form 511-EIC, with the amounts of
+//     Rev. Proc. 2019-44), Pennsylvania 10%, Rhode Island 16% (draft 2026
+//     Schedule EIC), Vermont 38% (32 V.S.A. 5828b), Virginia 20% (2026 Form
+//     760 instructions), Wisconsin 4%, 11% or 34% by the number of children
+//     (2026 Form 1 instructions, line 31).
+//   The same, but only against the tax: Missouri 20% (2026 Form MO-WFTC),
+//     Ohio 30% (draft 2026 booklet), South Carolina 125% up to $200 (2026
+//     SC1040 instructions: "now limited to a maximum credit amount of $200").
+//     Delaware gives the choice: 20% against the tax or 4.5% paid out (30
+//     Del. C. 1117).
+//   For children: Georgia $250 for each child under 6 against the tax (2026
+//     IT-511, IND-CR 215); Illinois 40% of its earned income credit with a
+//     child under 12 (2026 IL-1040 instructions, line 30); Maine $305 a
+//     dependent, doubled under 6 (36 M.R.S. 5219-SS, at the amount of the
+//     2025 instructions); Massachusetts $440 for
+//     each child under 13 (M.G.L. c. 62, s. 6(x)); Minnesota's child and
+//     working family credits (2026 Schedule M1CWFC, lines 1 to 15); New
+//     Jersey by taxable income for each child under 6 (2026 instructions,
+//     line 65); New York's Empire State child credit (2026 Form IT-213-I);
+//     Oklahoma 5% of the federal child tax credit against the tax (2026
+//     packet, line 15); Vermont $1,000 for each child of 6 or under (32
+//     V.S.A. 5830f).
+//   By family size or for small incomes: Kentucky's family size credit (KRS
+//     141.066, with the 2026 thresholds of the Department's e-file handbook);
+//     Pennsylvania's tax forgiveness (Schedule SP); Virginia's credit for
+//     low-income individuals, in place of its earned income credit where that
+//     is worth more (2026 Schedule ADJ, lines 10 to 17); New York's household
+//     credit (2026 IT-201 instructions, line 40).
+// A share of the federal earned income credit needs a child here, because the
+// federal estimate leaves out the credit for filers without one (it depends
+// on age). Minnesota's working family credit is left out without a child for
+// the same reason.
+// Not counted, and named on the state's page: California's earned income and
+// young child credits, Colorado's child tax credit, New Mexico's child income
+// tax credit and low income rebate, and West Virginia's family tax credit
+// (the 2026 amounts are not printed yet); Georgia's low income credit,
+// Hawaii's food/excise credit, Oklahoma's sales tax relief; and anything that
+// needs child care costs. Arizona's family income tax credit only reaches
+// incomes where its tax is already zero.
+type OnTop = { offTax?: number; paidOut?: number }
+
+// The age under which a child counts for a credit of the state (in South
+// Carolina, for a second deduction on its return). The page asks how many of
+// the children are under it.
+const YOUNG_CHILD_UNDER: Partial<Record<StateCode, number>> = { GA: 6, IL: 12, MA: 13, ME: 6, NJ: 6, NY: 4, SC: 6, VT: 7 }
+
+export const youngChildUnder = (state: StateCode): number | undefined => YOUNG_CHILD_UNDER[state]
+
+const shareOfFederal =
+  (share: number) =>
+  (f: Figures): OnTop => ({ paidOut: share * f.federalEarnedIncomeCredit })
+
+// Earned income as the federal earned income credit counts it.
+const earnedIncome = (f: Figures) => atLeastZero(f.wages + f.netProfit - f.halfOfSelfEmploymentTax)
+
+// Oklahoma Form 511-EIC: the federal earned income credit "in effect for the
+// 2020 income tax year", on this year's income. The amounts are those of
+// Rev. Proc. 2019-44, section 3.07, which the form's own limits repeat.
+const EARNED_INCOME_CREDIT_2020 = {
+  rows: [
+    { rate: 0.34, most: 3_584, lost: 0.1598 },
+    { rate: 0.4, most: 5_920, lost: 0.2106 },
+    { rate: 0.45, most: 6_660, lost: 0.2106 },
+  ],
+  lostOver: { single: 19_330, joint: 25_220, head: 19_330 },
+} as const
+
+function earnedIncomeCreditOf2020(f: Figures): number {
+  if (f.dependents === 0) return 0
+  const { rows, lostOver } = EARNED_INCOME_CREDIT_2020
+  const row = rows[Math.min(f.dependents, 3) - 1]
+  const earned = earnedIncome(f)
+  return atLeastZero(Math.min(row.most, row.rate * earned) - row.lost * atLeastZero(Math.max(f.adjustedGrossIncome, earned) - lostOver[f.status]))
+}
+
+// Kentucky's family size credit: the share of the tax taken off, by modified
+// gross income as a share of the threshold for the family's size.
+const KENTUCKY_FAMILY = {
+  threshold: [15_960, 21_640, 27_320, 33_000],
+  // [income up to this share of the threshold, share of the tax taken off]
+  steps: [
+    [1, 1],
+    [1.04, 0.9],
+    [1.08, 0.8],
+    [1.12, 0.7],
+    [1.16, 0.6],
+    [1.2, 0.5],
+    [1.24, 0.4],
+    [1.27, 0.3],
+    [1.3, 0.2],
+    [1.33, 0.1],
+  ],
+} as const
+
+function kentuckyFamilyShare(f: Figures): number {
+  const threshold = KENTUCKY_FAMILY.threshold[Math.min(persons(f), 4) - 1]
+  return KENTUCKY_FAMILY.steps.find(([upTo]) => f.adjustedGrossIncome <= upTo * threshold)?.[1] ?? 0
+}
+
+// Pennsylvania Schedule SP: all of the tax is forgiven up to an income, and
+// ten points less for each $250, or part of it, above.
+function pennsylvaniaForgivenShare(f: Figures): number {
+  const income = atLeastZero(f.netProfit) + f.wages
+  const full = (f.status === 'joint' ? 13_000 : 6_500) + 9_500 * f.dependents
+  const steps = Math.ceil(atLeastZero(inCents(income) - inCents(full)) / inCents(250))
+  return atLeastZero(10 - steps) / 10
+}
+
+// Minnesota Schedule M1CWFC, lines 1 to 15.
+const MINNESOTA_FAMILY = {
+  workingRate: 0.04,
+  earnedUpTo: 9_690,
+  olderChildren: [0, 1_020, 2_330, 2_770],
+  child: 1_800,
+  over: { single: 32_680, joint: 38_770, head: 32_680 },
+  lost: 0.12,
+  lostWithOlderOnly: 0.09,
+} as const
+
+function minnesotaFamilyCredits(f: Figures): number {
+  if (f.dependents === 0) return 0
+  const rules = MINNESOTA_FAMILY
+  const earned = earnedIncome(f)
+  const before = rules.workingRate * Math.min(earned, rules.earnedUpTo) + rules.olderChildren[Math.min(f.olderChildren, 3)] + rules.child * f.children // 9
+  const over = atLeastZero(Math.max(f.adjustedGrossIncome, earned) - rules.over[f.status]) // 12
+  return atLeastZero(before - (f.children === 0 ? rules.lostWithOlderOnly : rules.lost) * over) // 15
+}
+
+// New Jersey's child tax credit: an amount for each child under 6, by
+// taxable income (NJ-1040 line 42).
+const NEW_JERSEY_CHILD = [
+  [30_000, 1_250],
+  [40_000, 1_000],
+  [50_000, 750],
+  [60_000, 500],
+  [80_000, 250],
+] as const
+
+// New York's household credit (IT-201 line 40): by federal adjusted gross
+// income, and for a couple or a head of household by the number of people.
+const NEW_YORK_HOUSEHOLD = {
+  single: [
+    [5_000, 75],
+    [6_000, 60],
+    [7_000, 50],
+    [20_000, 45],
+    [25_000, 40],
+    [28_000, 20],
+  ],
+  // [income up to, for one person, for each person more up to seven, for each
+  // person past seven]
+  others: [
+    [5_000, 90, 15, 15],
+    [6_000, 75, 15, 15],
+    [7_000, 65, 15, 15],
+    [20_000, 60, 15, 15],
+    [22_000, 60, 10, 10],
+    [25_000, 50, 10, 10],
+    [28_000, 40, 5, 5],
+    [32_000, 20, 5, 5],
+  ],
+} as const
+
+function newYorkHouseholdCredit(f: Figures): number {
+  const income = inCents(f.adjustedGrossIncome)
+  if (f.status === 'single') return NEW_YORK_HOUSEHOLD.single.find(([upTo]) => income <= inCents(upTo))?.[1] ?? 0
+  const row = NEW_YORK_HOUSEHOLD.others.find(([upTo]) => income <= inCents(upTo))
+  if (!row) return 0
+  const [, one, eachMore, pastSeven] = row
+  const size = persons(f)
+  return one + eachMore * (Math.min(size, 7) - 1) + pastSeven * atLeastZero(size - 7)
+}
+
+// New York Form IT-215 and Form IT-213.
+function newYorkOnTop(f: Figures, worked: Worked): OnTop {
+  const household = newYorkHouseholdCredit(f)
+  const used = Math.min(worked.incomeTax, household) // IT-215 line 15
+  const earned = atLeastZero(0.3 * f.federalEarnedIncomeCredit - used) // line 16
+  // $1,000 for a child under 4 and $500 from 4 to 16, less $16.50 for each
+  // whole $1,000 of income over the line.
+  const over = atLeastZero(Math.floor(f.adjustedGrossIncome / 1_000) * 1_000 - (f.status === 'joint' ? 110_000 : 75_000))
+  const child = atLeastZero(1_000 * f.youngChildren + 500 * (f.children - f.youngChildren) - 16.5 * (over / 1_000))
+  return { offTax: household, paidOut: earned + child }
+}
+
+// Virginia Schedule ADJ, lines 10 to 17: $300 a person against the tax when
+// the family's income is at or under the poverty guideline, or 20% of the
+// federal earned income credit paid out, whichever is worth more.
+function virginiaOnTop(f: Figures, worked: Worked): OnTop {
+  const size = persons(f)
+  const guideline = 15_960 + 5_680 * (size - 1)
+  const lowIncome = inCents(f.adjustedGrossIncome) <= inCents(guideline) ? Math.min(worked.incomeTax, 300 * size) : 0
+  const earned = 0.2 * f.federalEarnedIncomeCredit
+  return lowIncome > earned ? { offTax: lowIncome } : { paidOut: earned }
+}
+
+// Each child's $1,000 loses $20 for each $1,000, or part of it, of income
+// over $125,000.
+function vermontChildCredit(f: Figures): number {
+  const steps = Math.ceil(atLeastZero(inCents(f.adjustedGrossIncome) - inCents(125_000)) / inCents(1_000))
+  return f.youngChildren * atLeastZero(1_000 - 20 * steps)
+}
+
+// An amount for each dependent and as much again for a child under 6, less
+// $20 for each $500, or part of it, of income over a line. The amount and the
+// lines rise with prices from the $300 and the incomes of the law. Maine has
+// not printed them for 2026, so these are the ones of its 2025 instructions
+// ("up to $305 for each qualifying child or dependent"), which can only be
+// lower.
+const MAINE_DEPENDENT_CREDIT = { each: 305, over: { single: 100_000, joint: 150_000, head: 125_000 }, lost: 20, step: 500 } as const
+
+function maineDependentCredit(f: Figures): number {
+  const rules = MAINE_DEPENDENT_CREDIT
+  const steps = Math.ceil(atLeastZero(inCents(f.adjustedGrossIncome) - inCents(rules.over[f.status])) / inCents(rules.step))
+  return atLeastZero(rules.each * (f.dependents + f.youngChildren) - rules.lost * steps)
+}
+
+const CREDITS: Partial<Record<StateCode, (f: Figures, worked: Worked) => OnTop>> = {
+  CO: shareOfFederal(0.25),
+  CT: (f) => ({ paidOut: f.federalEarnedIncomeCredit > 0 ? 0.4 * f.federalEarnedIncomeCredit + 250 : 0 }),
+  DE: (f, worked) => {
+    const offTax = Math.min(worked.incomeTax, 0.2 * f.federalEarnedIncomeCredit)
+    const paidOut = 0.045 * f.federalEarnedIncomeCredit
+    return paidOut > offTax ? { paidOut } : { offTax }
+  },
+  GA: (f) => ({ offTax: 250 * f.youngChildren }),
+  HI: shareOfFederal(0.4),
+  IA: shareOfFederal(0.15),
+  IL: (f) => ({ paidOut: 0.2 * f.federalEarnedIncomeCredit * (f.youngChildren > 0 ? 1.4 : 1) }),
+  IN: shareOfFederal(0.1),
+  KS: shareOfFederal(0.17),
+  KY: (f, worked) => ({ offTax: kentuckyFamilyShare(f) * worked.incomeTax }),
+  LA: shareOfFederal(0.05),
+  MA: (f) => ({ paidOut: 0.4 * f.federalEarnedIncomeCredit + 440 * f.youngChildren }),
+  ME: (f) => ({ paidOut: 0.25 * f.federalEarnedIncomeCredit + maineDependentCredit(f) }),
+  MI: shareOfFederal(0.3),
+  MN: (f) => ({ paidOut: minnesotaFamilyCredits(f) }),
+  MO: (f) => ({ offTax: 0.2 * f.federalEarnedIncomeCredit }),
+  MT: shareOfFederal(0.2),
+  NE: shareOfFederal(0.1),
+  NJ: (f, worked) => ({
+    paidOut:
+      0.4 * f.federalEarnedIncomeCredit +
+      f.youngChildren * (NEW_JERSEY_CHILD.find(([upTo]) => inCents(worked.taxableIncome) <= inCents(upTo))?.[1] ?? 0),
+  }),
+  NM: shareOfFederal(0.25),
+  NY: newYorkOnTop,
+  OH: (f) => ({ offTax: 0.3 * f.federalEarnedIncomeCredit }),
+  OK: (f) => ({
+    offTax: inCents(f.adjustedGrossIncome) <= inCents(100_000) ? 0.05 * (f.federalChildTaxCredit + f.federalAdditionalChildTaxCredit) : 0,
+    paidOut: 0.05 * earnedIncomeCreditOf2020(f),
+  }),
+  PA: (f, worked) => ({ offTax: pennsylvaniaForgivenShare(f) * worked.incomeTax, paidOut: 0.1 * f.federalEarnedIncomeCredit }),
+  RI: shareOfFederal(0.16),
+  SC: (f) => ({ offTax: Math.min(1.25 * f.federalEarnedIncomeCredit, 200) }),
+  VA: virginiaOnTop,
+  VT: (f) => ({ paidOut: 0.38 * f.federalEarnedIncomeCredit + vermontChildCredit(f) }),
+  WI: (f) => ({ paidOut: f.dependents > 0 ? [0.04, 0.11, 0.34][Math.min(f.dependents, 3) - 1] * f.federalEarnedIncomeCredit : 0 }),
+}
+
 export type StateInput = {
   year: 2026
   state: StateCode
@@ -1538,15 +1818,18 @@ export type StateInput = {
   // Children under 17, and older ones (17 or 18, or students under 24).
   children?: number
   olderChildren?: number
-  // What the federal return took off its income tax for them, and the
-  // federal earned income credit.
+  // How many of the children under 17 are under youngChildUnder(state).
+  youngChildren?: number
+  // What the federal return took off its income tax for them, what it paid
+  // out besides, and the federal earned income credit.
   federalChildTaxCredit?: number
+  federalAdditionalChildTaxCredit?: number
   federalEarnedIncomeCredit?: number
 }
 
 // The figures above, from one person's federal input and estimate, so a page
 // cannot pair a state with figures that do not belong together.
-export function stateInputFrom(state: StateCode, input: FederalInput, federal: FederalEstimate): StateInput {
+export function stateInputFrom(state: StateCode, input: FederalInput & { youngChildren?: number }, federal: FederalEstimate): StateInput {
   const spouseWages = input.filingStatus === 'joint' ? atLeastZero(input.spouseWages ?? 0) : 0
   return {
     year: input.year,
@@ -1565,14 +1848,25 @@ export function stateInputFrom(state: StateCode, input: FederalInput, federal: F
     reportedTips: atLeastZero(input.reportedTips ?? 0),
     children: input.children,
     olderChildren: input.olderChildren,
+    youngChildren: input.youngChildren,
     federalChildTaxCredit: federal.childTaxCredit,
+    federalAdditionalChildTaxCredit: federal.additionalChildTaxCredit,
     federalEarnedIncomeCredit: federal.earnedIncomeCredit,
   }
 }
 
 export type StateEstimate = {
   taxableIncome: number
+  // The tax on the state's main return, before the credits below.
   incomeTax: number
+  // What the state gives on top of that return (CREDITS above): the part
+  // that took tax off and the part paid out, together.
+  credits: number
+  // The part of those credits that is paid out whatever the tax is.
+  creditsPaidOut: number
+  // The income tax less those credits. Below zero when the state pays out
+  // more than the tax.
+  totalTax: number
   notInThisEstimate: readonly OtherStateTax[]
 }
 
@@ -1598,13 +1892,22 @@ export function estimateState(input: StateInput): StateEstimate {
     children,
     olderChildren,
     dependents: children + olderChildren,
+    youngChildren: YOUNG_CHILD_UNDER[input.state] === undefined ? 0 : Math.min(count('youngChildren', input.youngChildren), children),
     federalChildTaxCredit: atLeastZero(amount('federalChildTaxCredit', input.federalChildTaxCredit)),
+    federalAdditionalChildTaxCredit: atLeastZero(amount('federalAdditionalChildTaxCredit', input.federalAdditionalChildTaxCredit)),
     federalEarnedIncomeCredit: atLeastZero(amount('federalEarnedIncomeCredit', input.federalEarnedIncomeCredit)),
   }
 
   const worked = 'ownWay' in rules ? rules.ownWay(figures) : oneRate(rules, figures)
 
-  return { ...worked, notInThisEstimate: rules.notInThisEstimate ?? [] }
+  // The credits on top: what only takes tax off stops at the tax, and what
+  // is paid out does not.
+  const onTop = CREDITS[input.state]?.(figures, worked) ?? {}
+  const offTax = Math.min(worked.incomeTax, atLeastZero(onTop.offTax ?? 0))
+  const creditsPaidOut = atLeastZero(onTop.paidOut ?? 0)
+  const credits = offTax + creditsPaidOut
+
+  return { ...worked, credits, creditsPaidOut, totalTax: worked.incomeTax - credits, notInThisEstimate: rules.notInThisEstimate ?? [] }
 }
 
 // One income figure, built on federal adjusted gross income, at one rate.

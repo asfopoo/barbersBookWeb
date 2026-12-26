@@ -43,6 +43,8 @@ const es: TaxCopy = {
     olderChildren: 'Hijos de 17 o 18 años, o estudiantes menores de 24',
     olderChildrenHint: 'Dan un crédito menor.',
     singleParent: 'Una madre o un padre sin pareja que paga la mayor parte de los gastos del hogar suele declarar como cabeza de familia, que tiene tasas más bajas.',
+    youngChildren: (age) => `¿Cuántos de ellos son menores de ${age} años?`,
+    youngChildrenHint: (state) => `${state} da más por un hijo más pequeño.`,
     oneFewer: (label) => `Uno menos: ${label}`,
     oneMore: (label) => `Uno más: ${label}`,
   },
@@ -62,6 +64,8 @@ const es: TaxCopy = {
     additionalMedicareNote: 'Sobre ingresos altos',
     stateIncome: (state) => `Impuesto estatal de ${state}`,
     noIncomeTax: (state) => `${state} no cobra impuesto sobre lo que ganas`,
+    stateCredits: (state) => `Créditos de ${state}`,
+    stateCreditsNote: (credits) => `${credits[0].toUpperCase()}${credits.slice(1)}`,
     sum: 'Total',
     withheld: 'Ya descontado de la nómina',
     left: (federal, state) => {
@@ -111,10 +115,12 @@ const es: TaxCopy = {
   notIn: {
     heading: 'Lo que no entra en este estimado',
     noChildren: 'El crédito por ingreso del trabajo para quien no tiene hijos, que depende de tu edad. Con ingresos bajos podrías deber menos que esto.',
+    noChildrenWithState:
+      'El crédito por ingreso del trabajo para quien no tiene hijos, que depende de tu edad, y cualquier crédito estatal que se base en él. Con ingresos bajos podrías deber menos que esto.',
     withChildren: 'Los créditos por hijos se calculan como si tú y cada hijo tuvieran número de Seguro Social. Sin él, algunos o todos no aplican.',
     otherDependents: 'Dependientes que no son tus hijos, y el crédito por gastos de cuidado de hijos.',
-    stateParentCredits: (credits, state) =>
-      `${credits[0].toUpperCase()}${credits.slice(1)}. Con hijos e ingresos bajos o medios, podrías deberle a ${state} menos que esto.`,
+    stateCreditsLeftOut: (credits, state) =>
+      `${credits[0].toUpperCase()}${credits.slice(1)}. Con ingresos bajos o medios, podrías deberle a ${state} menos que esto.`,
     itemized: 'Deducciones detalladas y otros créditos fiscales.',
     penalty: 'Cualquier multa por no pagar por adelantado durante 2026.',
     payments: 'Los pagos estimados que ya hayas enviado para 2026.',

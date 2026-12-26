@@ -10,6 +10,9 @@ import { stateNextYearPayments } from './statePayments'
 
 export type Answers = FederalInput & {
   state: StateCode
+  // How many of the children under 17 are under the age a credit of the
+  // state turns on (youngChildUnder in state.ts). Counted only there.
+  youngChildren?: number
   // Income tax employers take out of wages in a year.
   federalWithheld?: number
   stateWithheld?: number
@@ -19,7 +22,7 @@ export type TaxEstimate = {
   federal: FederalEstimate
   state: StateEstimate
   // The year's tax: self-employment tax, federal income tax and state income
-  // tax.
+  // tax, each after its credits.
   totalTax: number
   // What is left of it after what employers took out of wages. Below zero
   // when more was taken out than the tax comes to. Payments already sent in
@@ -34,10 +37,10 @@ export type TaxEstimate = {
 
 type Both = { federal: FederalEstimate; state: StateEstimate; totalTax: number }
 
-function both(state: StateCode, input: FederalInput): Both {
+function both(state: StateCode, input: FederalInput & { youngChildren?: number }): Both {
   const federal = estimateFederal(input)
   const stateEstimate = estimateState(stateInputFrom(state, input, federal))
-  return { federal, state: stateEstimate, totalTax: federal.totalTax + stateEstimate.incomeTax }
+  return { federal, state: stateEstimate, totalTax: federal.totalTax + stateEstimate.totalTax }
 }
 
 export function estimateTaxes(answers: Answers): TaxEstimate {
@@ -53,7 +56,7 @@ export function estimateTaxes(answers: Answers): TaxEstimate {
     federal: year.federal,
     state: year.state,
     totalTax: year.totalTax,
-    leftToPay: { federal: year.federal.totalTax - federalPaid, state: year.state.incomeTax - statePaid },
+    leftToPay: { federal: year.federal.totalTax - federalPaid, state: year.state.totalTax - statePaid },
     fromTheBusiness: { tax, shareOfProfit: input.netProfit > 0 ? atLeastZero(tax) / input.netProfit : 0 },
     nextYear: {
       federal: nextYearPayments({
@@ -66,7 +69,7 @@ export function estimateTaxes(answers: Answers): TaxEstimate {
         year: input.year,
         state,
         filingStatus: input.filingStatus,
-        stateTax: year.state.incomeTax,
+        stateTax: atLeastZero(year.state.totalTax),
         adjustedGrossIncome: year.federal.adjustedGrossIncome,
         withheld: statePaid,
       }),

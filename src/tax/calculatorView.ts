@@ -6,7 +6,7 @@
 import { estimateTaxes } from './estimate'
 import type { FilingStatus } from './federal'
 import { statePage } from './pages'
-import type { OtherStateTax, StateCode } from './state'
+import { youngChildUnder, type OtherStateTax, type StateCode } from './state'
 
 export type Answers = {
   filingStatus: FilingStatus
@@ -25,6 +25,9 @@ export type Answers = {
   // full-time students under 24.
   children: number
   olderChildren: number
+  // How many of the children under 17 are under the age the state asks
+  // about. Counted only where it asks, and up to the children under 17.
+  youngChildren: number
 }
 
 export const STARTING_ANSWERS: Answers = {
@@ -38,6 +41,7 @@ export const STARTING_ANSWERS: Answers = {
   stateWithheld: '0',
   children: 0,
   olderChildren: 0,
+  youngChildren: 0,
 }
 
 // A typed amount in dollars. Anything that is not a digit or a point is
@@ -77,9 +81,17 @@ export type CalculatorView = {
   earnedIncomeCredit: number
   // Children of both age groups.
   dependents: number
+  // The age under which the state's credits count a child apart, where one
+  // does, and how many of the children under 17 are counted under it.
+  youngChildUnder: number | null
+  youngChildren: number
   // 0 except on high earnings.
   additionalMedicareTax: number
+  // Before the state's credits under it.
   stateIncomeTax: number
+  // What the state gives on top of its return: the part that takes tax off
+  // and the part it pays out, together. 0 where there is none.
+  stateCredits: number
   // Income tax already taken out of paychecks, federal and state together.
   withheld: number
   // What is left of the year's tax after that. Below zero is a refund.
@@ -111,6 +123,8 @@ export function calculatorView(state: StateCode, answers: Answers): CalculatorVi
   const stateWithheld = answers.hasJob && incomeTaxState ? typed(answers.stateWithheld) : 0
   const children = counted(answers.children)
   const olderChildren = counted(answers.olderChildren)
+  const youngUnder = youngChildUnder(state) ?? null
+  const youngChildren = youngUnder === null ? 0 : Math.min(counted(answers.youngChildren), children)
 
   const estimate = estimateTaxes({
     year: 2026,
@@ -122,6 +136,7 @@ export function calculatorView(state: StateCode, answers: Answers): CalculatorVi
     spouseWages: answers.hasJob && joint ? typed(answers.spouseWages) : 0,
     children,
     olderChildren,
+    youngChildren,
     federalWithheld,
     stateWithheld,
   })
@@ -143,8 +158,11 @@ export function calculatorView(state: StateCode, answers: Answers): CalculatorVi
     childTaxCredit: estimate.federal.childTaxCredit + estimate.federal.additionalChildTaxCredit,
     earnedIncomeCredit: estimate.federal.earnedIncomeCredit,
     dependents: children + olderChildren,
+    youngChildUnder: youngUnder,
+    youngChildren,
     additionalMedicareTax: estimate.federal.additionalMedicareTax > 0.005 ? estimate.federal.additionalMedicareTax : 0,
     stateIncomeTax: estimate.state.incomeTax,
+    stateCredits: estimate.state.credits > 0.005 ? estimate.state.credits : 0,
     withheld: federalWithheld + stateWithheld,
     leftToPay: estimate.leftToPay,
     putAway: share > 0 ? { percent: Math.ceil(share * 100 - 1e-9), tax: estimate.fromTheBusiness.tax } : null,

@@ -65,13 +65,16 @@ function Examples({ code, lang, parent = false }: { code: StateCode; lang: TaxLa
           <tbody>
             {EXAMPLE_PROFITS.map((profit) => {
               const view = calculatorView(code, { ...STARTING_ANSWERS, ...(parent ? PARENT : {}), profit })
+              // The state's part after its own credits: below zero when it
+              // pays out more than its tax.
+              const stateTax = view.stateIncomeTax - view.stateCredits
               return (
                 <tr key={profit} className="border-t border-white/[0.07]">
                   <th scope="row" className="py-3 pl-3 sm:pl-4 pr-1.5 sm:pr-3 font-medium tabular-nums text-zinc-200">
                     {dollars(view.profit)}
                   </th>
-                  <td className={cell}>{signed(view.totalTax - view.stateIncomeTax)}</td>
-                  {page.incomeTax && <td className={cell}>{dollars(view.stateIncomeTax)}</td>}
+                  <td className={cell}>{signed(view.totalTax - stateTax)}</td>
+                  {page.incomeTax && <td className={cell}>{signed(stateTax)}</td>}
                   <td className="px-1.5 sm:px-3 py-3 text-right font-semibold tabular-nums text-white">{signed(view.totalTax)}</td>
                   <td className="py-3 pl-1.5 sm:pl-3 pr-3 sm:pr-4 text-right tabular-nums text-zinc-300">{`${view.putAway?.percent ?? 0}%`}</td>
                 </tr>
