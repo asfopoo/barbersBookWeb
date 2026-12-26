@@ -60,8 +60,11 @@ describe("a state's page", () => {
 
   test('says what the estimate leaves out', () => {
     expect(massachusetts).toContain('Not in this estimate')
-    expect(massachusetts).toContain('Children and other dependents. Parents usually owe less than this.')
-    expect(massachusetts).toContain('Itemized deductions and tax credits.')
+    expect(massachusetts).toContain('Dependents who are not your children, and the credit for child care costs.')
+    expect(massachusetts).toContain('Children under 17')
+    expect(massachusetts).toContain('For each dependent, $1,000 more comes off income.')
+    expect(massachusetts).toContain('What a single parent with two children under 17 owes in Massachusetts')
+    expect(massachusetts).toContain('Itemized deductions and other tax credits.')
     expect(page('/tax-calculator/michigan')).toContain('City income taxes in Michigan, Detroit among them.')
   })
 

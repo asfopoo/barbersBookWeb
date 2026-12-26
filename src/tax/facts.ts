@@ -6,6 +6,7 @@
 // Every figure here is one the engine uses (state.ts, statePayments.ts, with
 // the documents quoted at the top of each). Two statements are held to the
 // engine by tests: whether tips come off, and the line for paying ahead.
+// So is what a dependent brings: whether it lowers the tax, and the amount.
 // Tax wording stays an estimate: the page explains a rule and never tells a
 // barber what to claim.
 
@@ -18,6 +19,9 @@ type Facts = {
   // The rate, what comes off before it, and anything a barber would not
   // guess. A paragraph each.
   how: Text[]
+  // What the state's return gives for a dependent, and what it gives parents
+  // that the estimate leaves out.
+  dependents: Dependents
   // Whether tips lower the state's tax. With no text, the plain sentence for
   // each case is used.
   tips: { comeOff: boolean; text?: Text }
@@ -30,6 +34,18 @@ type Facts = {
   checked: Text
   // The state's final 2026 return is not out: the page says it is read again.
   awaitsFinalReturn?: true
+}
+
+type Dependents = {
+  // Whether a dependent lowers the state's tax in this estimate.
+  lowersTax: boolean
+  text: Text
+  // Where the text names one amount for each dependent: what comes off, and
+  // whether off income or off the tax. A test holds it to the engine.
+  amount?: { off: 'income' | 'tax'; each: number }
+  // Credits the state gives parents on top of its return, which the estimate
+  // leaves out (state.ts says why): a phrase that names them.
+  leftOut?: Text
 }
 
 const usd = (amount: number) => '$' + amount.toLocaleString('en-US')
@@ -72,12 +88,64 @@ const cases = (count: number, en: string, es: string): Text =>
 
 const allMatch = (count: number): Text => cases(count, `all ${count} match to the cent.`, `los ${count} coinciden al centavo.`)
 
+// What a dependent brings, in the three plain shapes most states use, with
+// anything more to say after it.
+const after = (more?: Text) => ({ en: more ? ' ' + more.en : '', es: more ? ' ' + more.es : '' })
+
+const oneMoreExemption = (amount: number, more?: Text): Dependents => ({
+  lowersTax: true,
+  amount: { off: 'income', each: amount },
+  text: p(`Each dependent brings one more exemption of ${usd(amount)}.${after(more).en}`, `Cada dependiente suma otra exención de ${usd(amount)}.${after(more).es}`),
+})
+
+const offIncome = (amount: number, more?: Text): Dependents => ({
+  lowersTax: true,
+  amount: { off: 'income', each: amount },
+  text: p(
+    `For each dependent, ${usd(amount)} more comes off income.${after(more).en}`,
+    `Por cada dependiente se restan ${usd(amount)} más del ingreso.${after(more).es}`,
+  ),
+})
+
+const creditEach = (amount: number, more?: Text): Dependents => ({
+  lowersTax: true,
+  amount: { off: 'tax', each: amount },
+  text: p(
+    `Each dependent brings a credit of ${usd(amount)} against the tax.${after(more).en}`,
+    `Cada dependiente da un crédito de ${usd(amount)} contra el impuesto.${after(more).es}`,
+  ),
+})
+
+const nothingFor = (code: StateCode, more?: Text): Dependents => ({
+  lowersTax: false,
+  text: p(
+    `${name(code).en}'s return has no exemption, deduction or credit for a dependent.${after(more).en}`,
+    `La declaración de ${name(code).es} no tiene exención, deducción ni crédito por dependiente.${after(more).es}`,
+  ),
+})
+
+// The credits most states build on the federal ones.
+const earnedIncomeCredit = (code: StateCode, tax = true): Text =>
+  p(`the ${name(code).en} earned income ${tax ? 'tax ' : ''}credit`, `el crédito por ingreso del trabajo de ${name(code).es}`)
+
+const earnedIncomeAndChildCredits = (code: StateCode): Text =>
+  p(`the ${name(code).en} earned income tax credit and child tax credit`, `el crédito por ingreso del trabajo y el crédito por hijos de ${name(code).es}`)
+
 const TAXED = { comeOff: false } as const
 const COME_OFF = { comeOff: true } as const
 
 export const FACTS: Partial<Record<StateCode, Facts>> = {
   AZ: {
     how: [oneRate('AZ', '2.5%'), standardDeduction(16_100, 32_200, 24_150)],
+    dependents: {
+      lowersTax: true,
+      amount: { off: 'tax', each: 125 },
+      text: p(
+        `Each dependent brings a credit against the tax: $125 for a child under 17 and $25 for an older one. It shrinks once income passes $200,000 ($400,000 for a couple filing together).`,
+        `Cada dependiente da un crédito contra el impuesto: $125 por un hijo menor de 17 años y $25 por uno mayor. Se reduce cuando el ingreso pasa de $200,000 ($400,000 para una pareja que declara en conjunto).`,
+      ),
+      leftOut: p('the Arizona family income tax credit, for low incomes', 'el crédito tributario por ingreso familiar de Arizona, para ingresos bajos'),
+    },
     tips: COME_OFF,
     payAhead: p(
       'Arizona asks for payments through the year only when your income is over $75,000 ($150,000 for a couple filing together) two years in a row and you expect to owe $1,000 or more.',
@@ -97,6 +165,13 @@ export const FACTS: Partial<Record<StateCode, Facts>> = {
         'Primero se resta una deducción estándar: $5,900 si declaras como soltero, $11,800 para una pareja que declara en conjunto o un cabeza de familia. Después, un crédito de exención de $158 por persona se resta del impuesto mismo.',
       ),
     ],
+    dependents: {
+      ...creditEach(491, p('Like the credit for the filer, it shrinks at high incomes.', 'Como el crédito del contribuyente, se reduce con ingresos altos.')),
+      leftOut: p(
+        'the California earned income tax credit and young child tax credit',
+        'el crédito por ingreso del trabajo y el crédito por hijos pequeños de California',
+      ),
+    },
     tips: TAXED,
     payAhead: {
       from: 500,
@@ -122,6 +197,7 @@ export const FACTS: Partial<Record<StateCode, Facts>> = {
         'A partir de $300,000 de ingreso, Colorado vuelve a sumar la deducción estándar salvo $1,000 ($2,000 para una pareja que declara en conjunto).',
       ),
     ],
+    dependents: { ...nothingFor('CO'), leftOut: earnedIncomeAndChildCredits('CO') },
     tips: {
       comeOff: true,
       text: p(
@@ -154,6 +230,7 @@ export const FACTS: Partial<Record<StateCode, Facts>> = {
         'Con ingresos bajos, un crédito personal quita una parte del impuesto. Con ingresos altos se retira el beneficio de los tramos más bajos.',
       ),
     ],
+    dependents: { ...nothingFor('CT'), leftOut: earnedIncomeCredit('CT') },
     tips: TAXED,
     payAhead: { from: 1_000 },
     sources: ['Connecticut Department of Revenue Services, 2026 Form CT-1040 TCS (Rev. 12/26), Tables A to E', '2026 Form CT-1040ES (estimated payments)'],
@@ -170,6 +247,16 @@ export const FACTS: Partial<Record<StateCode, Facts>> = {
         'Primero se resta una deducción estándar: $3,250, o $6,500 para una pareja que declara en conjunto. Después, un crédito personal de $110 por persona se resta del impuesto.',
       ),
     ],
+    dependents: {
+      ...creditEach(
+        110,
+        p(
+          'When a couple files in two columns, the credit for a dependent goes in either one.',
+          'Cuando una pareja declara en dos columnas, el crédito por un dependiente va en cualquiera de las dos.',
+        ),
+      ),
+      leftOut: earnedIncomeCredit('DE'),
+    },
     tips: TAXED,
     payAhead: { over: 800, more: p('The first one is due April 30, not April 15.', 'El primero vence el 30 de abril, no el 15 de abril.') },
     sources: ['Delaware Division of Revenue, 2026 Form PIT-EST and its instructions', 'Delaware Division of Revenue, 2026 tax table', '2025 Form PIT-RES instructions'],
@@ -188,6 +275,13 @@ export const FACTS: Partial<Record<StateCode, Facts>> = {
         'Primero se resta una deducción estándar: $15,000, o $30,000 para una pareja que declara en conjunto.',
       ),
     ],
+    dependents: {
+      ...offIncome(5_000),
+      leftOut: p(
+        'the Georgia low income credit and its credit for children under 6',
+        'el crédito por ingresos bajos de Georgia y su crédito por hijos menores de 6 años',
+      ),
+    },
     tips: {
       comeOff: true,
       text: p(
@@ -208,6 +302,13 @@ export const FACTS: Partial<Record<StateCode, Facts>> = {
   },
   HI: {
     how: [inSteps('HI', '1.4%', '11%'), standardDeduction(8_000, 16_000, 12_000, exemptionEach(1_144))],
+    dependents: {
+      ...oneMoreExemption(1_144),
+      leftOut: p(
+        'the Hawaii earned income tax credit and food/excise tax credit',
+        'el crédito por ingreso del trabajo y el crédito por alimentos e impuesto al consumo de Hawái',
+      ),
+    },
     tips: {
       comeOff: true,
       text: p(
@@ -233,6 +334,7 @@ export const FACTS: Partial<Record<StateCode, Facts>> = {
         'Del impuesto se resta un crédito de $40, u $80 para una pareja que declara en conjunto o un cabeza de familia.',
       ),
     ],
+    dependents: { ...creditEach(40), leftOut: earnedIncomeCredit('IA') },
     tips: {
       comeOff: true,
       text: p('The federal deduction for tips carries through too: Iowa follows it.', 'La deducción federal por propinas también se mantiene: Iowa la sigue.'),
@@ -259,6 +361,7 @@ export const FACTS: Partial<Record<StateCode, Facts>> = {
         'No hay deducción estándar. Se resta una exención de $2,925 por persona, y ninguna cuando el ingreso pasa de $250,000 ($500,000 para una pareja que declara en conjunto).',
       ),
     ],
+    dependents: { ...oneMoreExemption(2_925), leftOut: earnedIncomeAndChildCredits('IL') },
     tips: TAXED,
     payAhead: { over: 1_000 },
     sources: ['Illinois Department of Revenue, 2026 Form IL-1040-ES', 'Illinois Department of Revenue, Booklet IL-700-T (R-12/25)'],
@@ -266,6 +369,15 @@ export const FACTS: Partial<Record<StateCode, Facts>> = {
   },
   IN: {
     how: [oneRate('IN', '2.95%'), p('An exemption of $1,000 a person comes off first.', 'Primero se resta una exención de $1,000 por persona.')],
+    dependents: {
+      lowersTax: true,
+      amount: { off: 'income', each: 2_500 },
+      text: p(
+        'For each dependent, $1,000 more comes off income, and $1,500 on top of that for a dependent child: $2,500 for a child.',
+        'Por cada dependiente se restan $1,000 más del ingreso, y $1,500 adicionales por un hijo dependiente: $2,500 por un hijo.',
+      ),
+      leftOut: earnedIncomeCredit('IN', false),
+    },
     tips: COME_OFF,
     payAhead: { over: 1_000 },
     sources: ['Indiana Department of Revenue, 2026 Form IT-40', 'Form ES-40 (estimated payments)'],
@@ -280,6 +392,7 @@ export const FACTS: Partial<Record<StateCode, Facts>> = {
       standardDeduction(3_605, 8_240, 6_180),
       p(`Then an exemption allowance: ${each(9_160, 18_320, 11_480).en}.`, `Después, una exención: ${each(9_160, 18_320, 11_480).es}.`),
     ],
+    dependents: { ...offIncome(2_320), leftOut: earnedIncomeCredit('KS') },
     tips: TAXED,
     payAhead: { from: 500 },
     sources: ['Kansas Department of Revenue, 2026 Form K-40 and its booklet', '2026 Form K-40ES (estimated payments)'],
@@ -297,6 +410,13 @@ export const FACTS: Partial<Record<StateCode, Facts>> = {
         'Primero se resta una deducción estándar de $3,360. En una pareja donde los dos tienen ingresos, cada quien puede tomar la suya.',
       ),
     ],
+    dependents: {
+      ...nothingFor('KY'),
+      leftOut: p(
+        'the Kentucky family size tax credit, which reaches higher incomes the larger the family',
+        'el crédito por tamaño de familia de Kentucky, que alcanza ingresos más altos cuanto más grande es la familia',
+      ),
+    },
     tips: {
       comeOff: false,
       text: p(
@@ -321,6 +441,13 @@ export const FACTS: Partial<Record<StateCode, Facts>> = {
         'Primero se resta una deducción estándar: $12,875 si declaras como soltero, $25,750 para una pareja que declara en conjunto o un cabeza de familia.',
       ),
     ],
+    dependents: {
+      ...nothingFor('LA'),
+      leftOut: p(
+        'the Louisiana earned income credit and its child care credits',
+        'el crédito por ingreso del trabajo de Luisiana y sus créditos por cuidado de hijos',
+      ),
+    },
     tips: TAXED,
     payAhead: { over: 1_000, more: p('For a couple filing together the line is $2,000.', 'Para una pareja que declara en conjunto la línea es de $2,000.') },
     sources: ['Louisiana Department of Revenue, 2026 Form IT-540ES and its worksheet'],
@@ -350,6 +477,19 @@ export const FACTS: Partial<Record<StateCode, Facts>> = {
         'No hay impuesto estatal sobre los ingresos hasta $8,000 de ingreso ($16,400 para una pareja, $14,400 para un cabeza de familia), y el impuesto entra poco a poco justo por encima.',
       ),
     ],
+    dependents: {
+      ...offIncome(
+        1_000,
+        p(
+          'Each one also lifts the income under which a couple or a head of household owes no tax.',
+          'Cada uno también sube el ingreso por debajo del cual una pareja o un cabeza de familia no debe impuesto.',
+        ),
+      ),
+      leftOut: p(
+        'the Massachusetts earned income credit and child and family tax credit',
+        'el crédito por ingreso del trabajo y el crédito por hijos y familia de Massachusetts',
+      ),
+    },
     tips: TAXED,
     payAhead: { over: 400 },
     sources: [
@@ -365,6 +505,17 @@ export const FACTS: Partial<Record<StateCode, Facts>> = {
       standardDeduction(15_700, 31_400, 23_550, exemptionEach(5_300)),
       p('Both shrink at higher incomes.', 'Las dos se reducen con ingresos altos.'),
     ],
+    dependents: {
+      lowersTax: false,
+      text: p(
+        "Maine's return has no exemption or deduction for a dependent.",
+        'La declaración de Maine no tiene exención ni deducción por dependiente.',
+      ),
+      leftOut: p(
+        'the Maine dependent exemption tax credit, a credit for each dependent, and its earned income credit',
+        'el crédito tributario de exención por dependiente de Maine, un crédito por cada dependiente, y su crédito por ingreso del trabajo',
+      ),
+    },
     tips: TAXED,
     payAhead: {
       from: 1_000,
@@ -386,6 +537,7 @@ export const FACTS: Partial<Record<StateCode, Facts>> = {
         'Primero se resta una exención de $5,900 por persona. La mitad del impuesto sobre el trabajo por cuenta propia que resta la declaración federal se vuelve a sumar aquí.',
       ),
     ],
+    dependents: { ...oneMoreExemption(5_900), leftOut: earnedIncomeCredit('MI') },
     tips: COME_OFF,
     payAhead: { over: 500 },
     sources: [
@@ -405,6 +557,16 @@ export const FACTS: Partial<Record<StateCode, Facts>> = {
         'Una pareja donde los dos ganan puede recibir el crédito por matrimonio, que este estimado sí calcula.',
       ),
     ],
+    dependents: {
+      ...offIncome(
+        5_300,
+        p(`It shrinks once income passes ${each(244_500, 366_700, 305_600).en}.`, `Se reduce cuando el ingreso pasa de ${each(244_500, 366_700, 305_600).es}.`),
+      ),
+      leftOut: p(
+        'the Minnesota child tax credit and working family credit',
+        'el crédito por hijos y el crédito para familias trabajadoras de Minnesota',
+      ),
+    },
     tips: TAXED,
     payAhead: { from: 500 },
     sources: ['Minnesota Department of Revenue, 2026 Form M1 instructions', 'Schedule M1MA (marriage credit)', 'Minnesota Statutes 289A.25 (estimated payments)'],
@@ -429,6 +591,16 @@ export const FACTS: Partial<Record<StateCode, Facts>> = {
         'Una pareja donde los dos ganan reparte su ingreso entre los dos, y cada parte paga impuesto por separado.',
       ),
     ],
+    dependents: {
+      ...nothingFor(
+        'MO',
+        p(
+          'The share of federal income tax that Missouri takes off income is worked on the tax left after the federal credits for children, so it is smaller for a parent.',
+          `La parte del impuesto federal sobre el ingreso que ${name('MO').es} resta del ingreso se calcula sobre el impuesto que queda después de los créditos federales por hijos, así que es menor para madres y padres.`,
+        ),
+      ),
+      leftOut: p('the Missouri working family tax credit', `el crédito tributario para familias trabajadoras de ${name('MO').es}`),
+    },
     tips: TAXED,
     payAhead: { from: 100 },
     sources: ['Missouri Department of Revenue, 2026 Form MO-1040 booklet and Form MO-A', 'Form MO-1040ES (estimated payments)'],
@@ -449,14 +621,17 @@ export const FACTS: Partial<Record<StateCode, Facts>> = {
         'Primero se resta una deducción estándar: $2,300 si declaras como soltero, $4,600 para una pareja que declara en conjunto, $3,400 para un cabeza de familia. Después, una exención: $6,000, $12,000 para una pareja, $8,000 para un cabeza de familia.',
       ),
       p(
-        'A head of family also gets $1,500 for the dependent that way of filing calls for. This estimate leaves it out with all dependents, so it reads a little high for one.',
-        'Un cabeza de familia también recibe $1,500 por el dependiente que esa forma de declarar exige. Este estimado lo deja fuera junto con todos los dependientes, así que sale un poco alto en ese caso.',
-      ),
-      p(
         'In a couple who both have income, each gets a first $10,000 at no tax.',
         'En una pareja donde los dos tienen ingresos, cada quien tiene sus primeros $10,000 sin impuesto.',
       ),
     ],
+    dependents: offIncome(
+      1_500,
+      p(
+        'A head of family counts the dependent that way of filing calls for.',
+        'Un cabeza de familia cuenta al dependiente que esa forma de declarar exige.',
+      ),
+    ),
     tips: {
       comeOff: false,
       text: p(
@@ -487,6 +662,7 @@ export const FACTS: Partial<Record<StateCode, Facts>> = {
         'Parte del ingreso tributable federal, así que se restan la deducción estándar federal y la mitad de tu impuesto sobre el trabajo por cuenta propia. La deducción federal por ingreso de negocio no.',
       ),
     ],
+    dependents: { ...nothingFor('MT'), leftOut: earnedIncomeCredit('MT', false) },
     tips: COME_OFF,
     payAhead: { from: 500 },
     sources: ['Montana Department of Revenue, Publication 1 for 2026', '2025 Form 2 instructions'],
@@ -495,6 +671,13 @@ export const FACTS: Partial<Record<StateCode, Facts>> = {
   },
   NC: {
     how: [oneRate('NC', '3.99%'), standardDeduction(12_750, 25_500, 19_125)],
+    dependents: {
+      lowersTax: true,
+      text: p(
+        `For each child under 17, an amount comes off income that steps down as income rises, from $3,000 to $500. There is none once income passes ${each(70_000, 140_000, 105_000).en}, and none for an older child.`,
+        `Por cada hijo menor de 17 años se resta del ingreso una cantidad que baja conforme sube el ingreso, de $3,000 a $500. No hay ninguna cuando el ingreso pasa de ${each(70_000, 140_000, 105_000).es}, ni por un hijo mayor.`,
+      ),
+    },
     tips: TAXED,
     payAhead: { from: 1_000 },
     sources: ['North Carolina General Statutes 105-153.7 (rate) and 105-153.5 (standard deduction)', 'Form NC-40 (estimated payments)'],
@@ -509,6 +692,7 @@ export const FACTS: Partial<Record<StateCode, Facts>> = {
       FROM_FEDERAL_TAXABLE_INCOME,
       p('Many barbers owe North Dakota nothing.', 'Muchos barberos no le deben nada a Dakota del Norte.'),
     ],
+    dependents: nothingFor('ND'),
     tips: { comeOff: true, text: p('The federal deduction for tips carries through too.', 'La deducción federal por propinas también se mantiene.') },
     payAhead: {
       from: 1_000,
@@ -530,6 +714,7 @@ export const FACTS: Partial<Record<StateCode, Facts>> = {
       inSteps('NE', '2.46%', '4.55%'),
       standardDeduction(8_850, 17_700, 12_950, p('Then a credit of $176 a person comes off the tax.', 'Después, un crédito de $176 por persona se resta del impuesto.')),
     ],
+    dependents: { ...creditEach(176), leftOut: earnedIncomeCredit('NE', false) },
     tips: TAXED,
     payAhead: { from: 500 },
     sources: ['Nebraska Department of Revenue, 2026 Form 1040N booklet and Tax Calculation Schedule', '2026 Form 1040N-ES (estimated payments)'],
@@ -551,6 +736,13 @@ export const FACTS: Partial<Record<StateCode, Facts>> = {
         'No se debe impuesto con $10,000 de ingreso o menos ($20,000 para una pareja que declara en conjunto o un cabeza de familia).',
       ),
     ],
+    dependents: {
+      ...offIncome(1_500),
+      leftOut: p(
+        'the New Jersey earned income tax credit and its child tax credit for young children',
+        'el crédito por ingreso del trabajo de Nueva Jersey y su crédito por hijos pequeños',
+      ),
+    },
     tips: TAXED,
     payAhead: { over: 400 },
     sources: ['New Jersey Division of Taxation, 2026 NJ-1040 instructions', '2026 Form NJ-1040-ES (rate tables and estimated payments)'],
@@ -564,6 +756,17 @@ export const FACTS: Partial<Record<StateCode, Facts>> = {
         `Primero se resta la deducción estándar federal: ${each(16_100, 32_200, 24_150).es}. Con ingresos bajos también se resta una exención de hasta $2,500 por persona.`,
       ),
     ],
+    dependents: {
+      lowersTax: true,
+      text: p(
+        'A couple or a head of household takes $4,000 off income for each dependent after the first. At lower incomes each dependent also brings the same exemption as the filer, up to $2,500.',
+        'Una pareja o un cabeza de familia resta $4,000 del ingreso por cada dependiente después del primero. Con ingresos bajos, cada dependiente también da la misma exención que el contribuyente, de hasta $2,500.',
+      ),
+      leftOut: p(
+        'the New Mexico working families tax credit, child income tax credit and low income rebate',
+        'el crédito tributario para familias trabajadoras, el crédito por hijos y el reembolso por ingresos bajos de Nuevo México',
+      ),
+    },
     tips: {
       comeOff: false,
       text: p(
@@ -593,6 +796,13 @@ export const FACTS: Partial<Record<StateCode, Facts>> = {
         ),
       ),
     ],
+    dependents: {
+      ...offIncome(1_000),
+      leftOut: p(
+        'the New York earned income credit, Empire State child credit and household credit',
+        'el crédito por ingreso del trabajo, el crédito por hijos Empire State y el crédito por hogar de Nueva York',
+      ),
+    },
     tips: {
       comeOff: true,
       text: p(
@@ -623,6 +833,14 @@ export const FACTS: Partial<Record<StateCode, Facts>> = {
         'El ingreso de negocio por encima de eso paga 3%. Otros ingresos, como el salario, no pagan nada hasta $26,050 y pagan 2.75% por encima, después de una exención de $1,900 a $2,400 por persona según el ingreso.',
       ),
     ],
+    dependents: {
+      lowersTax: true,
+      text: p(
+        'Each dependent brings one more exemption, the same amount the filer has at that income.',
+        'Cada dependiente suma otra exención, de la misma cantidad que tiene el contribuyente con ese ingreso.',
+      ),
+      leftOut: earnedIncomeCredit('OH', false),
+    },
     tips: {
       comeOff: false,
       text: p(
@@ -643,6 +861,13 @@ export const FACTS: Partial<Record<StateCode, Facts>> = {
       ),
       standardDeduction(6_350, 12_700, 9_350, exemptionEach(1_000)),
     ],
+    dependents: {
+      ...oneMoreExemption(1_000),
+      leftOut: p(
+        'the Oklahoma child tax credit, which is a share of the federal one, and its earned income credit',
+        'el crédito por hijos de Oklahoma, que es una parte del federal, y su crédito por ingreso del trabajo',
+      ),
+    },
     tips: TAXED,
     payAhead: p(
       "Oklahoma asks for payments through the year when you expect to owe $500 or more and the year's tax is $1,000 or more.",
@@ -663,6 +888,13 @@ export const FACTS: Partial<Record<StateCode, Facts>> = {
         'Antes no se resta nada. No hay deducción estándar ni exención, y la mitad del impuesto sobre el trabajo por cuenta propia tampoco se resta: la tasa se aplica a toda la ganancia de tu negocio.',
       ),
     ],
+    dependents: {
+      ...nothingFor('PA'),
+      leftOut: p(
+        "Pennsylvania's tax forgiveness, which reaches higher incomes with each dependent, and its Working Pennsylvanians Tax Credit",
+        'el perdón de impuestos de Pensilvania, que alcanza ingresos más altos con cada dependiente, y su crédito tributario para trabajadores de Pensilvania',
+      ),
+    },
     tips: TAXED,
     payAhead: { from: 430 },
     sources: ['Pennsylvania Department of Revenue, REV-413 (I) for 2026', 'Pennsylvania Department of Revenue, REV-414 (I) (estimated payments)'],
@@ -678,6 +910,10 @@ export const FACTS: Partial<Record<StateCode, Facts>> = {
       standardDeduction(11_200, 22_400, 16_800, exemptionEach(5_250)),
       p('Both shrink above $261,000 of income.', 'Las dos se reducen cuando el ingreso pasa de $261,000.'),
     ],
+    dependents: {
+      ...oneMoreExemption(5_250, p("It shrinks at high incomes the same way as the filer's.", 'Se reduce con ingresos altos igual que la del contribuyente.')),
+      leftOut: earnedIncomeCredit('RI', false),
+    },
     tips: {
       comeOff: false,
       text: p(
@@ -709,6 +945,16 @@ export const FACTS: Partial<Record<StateCode, Facts>> = {
         'El dueño de un negocio puede elegir una tasa fija de 3% sobre el ingreso de negocio en lugar de estas tasas. Esta página usa las tasas normales.',
       ),
     ],
+    dependents: {
+      ...offIncome(
+        5_040,
+        p(
+          'South Carolina gives the same amount again for a child under 6, which is not counted here.',
+          'Carolina del Sur da la misma cantidad otra vez por un hijo menor de 6 años, que aquí no se cuenta.',
+        ),
+      ),
+      leftOut: earnedIncomeCredit('SC', false),
+    },
     tips: TAXED,
     payAhead: { from: 100 },
     sources: [
@@ -738,6 +984,13 @@ export const FACTS: Partial<Record<StateCode, Facts>> = {
         'Una pareja donde los dos ganan recibe el Ajuste de Impuesto del Cónyuge (Spouse Tax Adjustment), de hasta $259, que este estimado sí calcula.',
       ),
     ],
+    dependents: {
+      ...oneMoreExemption(930),
+      leftOut: p(
+        "Virginia's credit for low-income individuals and its earned income credit",
+        'el crédito de Virginia para personas de bajos ingresos y su crédito por ingreso del trabajo',
+      ),
+    },
     tips: TAXED,
     payAhead: { over: 1_000, more: p('The first one is due May 1, not April 15.', 'El primero vence el 1 de mayo, no el 15 de abril.') },
     sources: ['Virginia Department of Taxation, 2026 Form 760 instructions', 'Form 760ES (estimated payments)'],
@@ -756,6 +1009,7 @@ export const FACTS: Partial<Record<StateCode, Facts>> = {
         'La cifra aquí incluye la Contribución para el Cuidado Infantil de Vermont (Child Care Contribution), 0.11% de las ganancias del trabajo por cuenta propia.',
       ),
     ],
+    dependents: { ...oneMoreExemption(5_400), leftOut: earnedIncomeAndChildCredits('VT') },
     tips: TAXED,
     payAhead: { from: 500 },
     sources: [
@@ -782,6 +1036,7 @@ export const FACTS: Partial<Record<StateCode, Facts>> = {
         'Una pareja donde los dos ganan recibe el crédito para parejas casadas, 3% de la ganancia menor hasta $16,000.',
       ),
     ],
+    dependents: { ...oneMoreExemption(700), leftOut: earnedIncomeCredit('WI', false) },
     tips: TAXED,
     payAhead: { from: 500 },
     sources: [
@@ -803,6 +1058,13 @@ export const FACTS: Partial<Record<StateCode, Facts>> = {
       p('There is no standard deduction. An exemption of $2,000 a person comes off.', 'No hay deducción estándar. Se resta una exención de $2,000 por persona.'),
       p('With income of $10,000 or less, what you earn is not taxed.', 'Con un ingreso de $10,000 o menos, lo que ganas no paga impuesto.'),
     ],
+    dependents: {
+      ...oneMoreExemption(2_000),
+      leftOut: p(
+        'the West Virginia family tax credit, which takes off all or part of the tax at low incomes',
+        'el crédito fiscal familiar de Virginia Occidental, que quita todo o parte del impuesto con ingresos bajos',
+      ),
+    },
     tips: TAXED,
     payAhead: { from: 600 },
     sources: [
@@ -879,7 +1141,17 @@ function payAheadText(code: StateCode, line: Facts['payAhead']): Text {
   )
 }
 
-export type StateFacts = { how: string[]; sources: string[]; checked: string }
+const LEFT_OUT = p('Left out of this estimate: ', 'Fuera de este estimado: ')
+
+// The check on what children change (2,065 cases across the 35 states).
+const FAMILIES_CHECK = p(
+  ' What a dependent changes was checked the same way, on 59 family cases: any difference is one named here, or a state credit for parents that this estimate leaves out.',
+  ' Lo que cambia un dependiente se comparó de la misma manera, en 59 casos de familias: cualquier diferencia es una de las nombradas aquí, o un crédito estatal para madres y padres que este estimado deja fuera.',
+)
+
+// `parentCredits` names the credits for parents the estimate leaves out,
+// where the state has any, for the calculator's own list.
+export type StateFacts = { how: string[]; sources: string[]; checked: string; parentCredits?: string }
 
 // The facts for one state's page, in one language.
 export function stateFacts(code: StateCode, lang: TaxLang): StateFacts {
@@ -892,9 +1164,12 @@ export function stateFacts(code: StateCode, lang: TaxLang): StateFacts {
       checked: FEDERAL_ONLY_CHECK[lang],
     }
   }
+  const { text, leftOut } = facts.dependents
+  const forDependents = text[lang] + (leftOut ? ` ${LEFT_OUT[lang]}${leftOut[lang]}.` : '')
   return {
-    how: [...facts.how, tipsText(code, facts.tips), payAheadText(code, facts.payAhead)].map((text) => text[lang]),
+    how: [...facts.how.map((paragraph) => paragraph[lang]), forDependents, tipsText(code, facts.tips)[lang], payAheadText(code, facts.payAhead)[lang]],
     sources: facts.sources,
-    checked: facts.checked[lang] + (facts.awaitsFinalReturn ? READ_AGAIN[lang] : ''),
+    checked: facts.checked[lang] + FAMILIES_CHECK[lang] + (facts.awaitsFinalReturn ? READ_AGAIN[lang] : ''),
+    parentCredits: leftOut?.[lang],
   }
 }

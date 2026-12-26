@@ -21,6 +21,10 @@ export type Answers = {
   spouseWages: string
   federalWithheld: string
   stateWithheld: string
+  // Children under 17 at the end of the year, and older ones: 17 or 18, or
+  // full-time students under 24.
+  children: number
+  olderChildren: number
 }
 
 export const STARTING_ANSWERS: Answers = {
@@ -32,6 +36,8 @@ export const STARTING_ANSWERS: Answers = {
   spouseWages: '0',
   federalWithheld: '0',
   stateWithheld: '0',
+  children: 0,
+  olderChildren: 0,
 }
 
 // A typed amount in dollars. Anything that is not a digit or a point is
@@ -40,6 +46,9 @@ export function typed(text: string): number {
   const value = parseFloat(text.replace(/[^0-9.]/g, ''))
   return Number.isFinite(value) ? value : 0
 }
+
+// A count of children: a whole number from zero up, whatever reaches the form.
+const counted = (value: number) => (Number.isFinite(value) && value > 0 ? Math.floor(value) : 0)
 
 // A payment is shown as the next whole dollar up, so paying what the page
 // shows is never a few cents short. Nothing due stays a plain 0, not the
@@ -55,9 +64,19 @@ export type CalculatorView = {
   // that amount.
   tipsHeldToProfit: boolean
   profit: number
+  // Below zero when the credits for children come to more than the tax: the
+  // difference comes back with the return.
   totalTax: number
   selfEmploymentTax: number
+  // Before the credits under it.
   federalIncomeTax: number
+  // The federal credits for children, 0 without any: the child tax credit,
+  // the part taken off the income tax and the part paid out together, and
+  // the earned income credit.
+  childTaxCredit: number
+  earnedIncomeCredit: number
+  // Children of both age groups.
+  dependents: number
   // 0 except on high earnings.
   additionalMedicareTax: number
   stateIncomeTax: number
@@ -90,6 +109,8 @@ export function calculatorView(state: StateCode, answers: Answers): CalculatorVi
   const tips = Math.min(typedTips, profit)
   const federalWithheld = answers.hasJob ? typed(answers.federalWithheld) : 0
   const stateWithheld = answers.hasJob && incomeTaxState ? typed(answers.stateWithheld) : 0
+  const children = counted(answers.children)
+  const olderChildren = counted(answers.olderChildren)
 
   const estimate = estimateTaxes({
     year: 2026,
@@ -99,6 +120,8 @@ export function calculatorView(state: StateCode, answers: Answers): CalculatorVi
     reportedTips: tips,
     ownWages: answers.hasJob ? typed(answers.wages) : 0,
     spouseWages: answers.hasJob && joint ? typed(answers.spouseWages) : 0,
+    children,
+    olderChildren,
     federalWithheld,
     stateWithheld,
   })
@@ -117,6 +140,9 @@ export function calculatorView(state: StateCode, answers: Answers): CalculatorVi
     totalTax: estimate.totalTax,
     selfEmploymentTax: estimate.federal.selfEmploymentTax,
     federalIncomeTax: estimate.federal.incomeTax,
+    childTaxCredit: estimate.federal.childTaxCredit + estimate.federal.additionalChildTaxCredit,
+    earnedIncomeCredit: estimate.federal.earnedIncomeCredit,
+    dependents: children + olderChildren,
     additionalMedicareTax: estimate.federal.additionalMedicareTax > 0.005 ? estimate.federal.additionalMedicareTax : 0,
     stateIncomeTax: estimate.state.incomeTax,
     withheld: federalWithheld + stateWithheld,

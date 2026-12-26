@@ -38,13 +38,27 @@ const es: TaxCopy = {
     federalWithheldHint: 'La casilla 2 del W-2. Suma los dos si declaran en conjunto.',
     stateWithheld: 'Impuesto estatal sobre los ingresos descontado de la nómina',
     stateWithheldHint: 'La casilla 17 del W-2.',
+    children: 'Hijos menores de 17 años',
+    childrenHint: 'Al terminar 2026. Cuenta a los hijos que vivieron contigo más de la mitad del año y tienen número de Seguro Social.',
+    olderChildren: 'Hijos de 17 o 18 años, o estudiantes menores de 24',
+    olderChildrenHint: 'Dan un crédito menor.',
+    singleParent: 'Una madre o un padre sin pareja que paga la mayor parte de los gastos del hogar suele declarar como cabeza de familia, que tiene tasas más bajas.',
+    oneFewer: (label) => `Uno menos: ${label}`,
+    oneMore: (label) => `Uno más: ${label}`,
   },
 
   result: {
     total: 'Impuesto estimado de 2026',
+    totalBack: 'Estimado de 2026: dinero a tu favor',
+    backNote:
+      'Con estos números, tus créditos suman más que tu impuesto del año. La diferencia te llegaría después de presentar tu declaración.',
     selfEmployment: 'Impuesto sobre el trabajo por cuenta propia',
     selfEmploymentNote: 'Seguro Social y Medicare sobre lo que te quedó',
     federalIncome: 'Impuesto federal sobre los ingresos',
+    childTaxCredit: 'Crédito tributario por hijos',
+    childTaxCreditNote: 'Hasta $2,200 por cada hijo menor de 17 años y $500 por uno mayor',
+    earnedIncomeCredit: 'Crédito por ingreso del trabajo',
+    earnedIncomeCreditNote: 'Para madres y padres que trabajan, con ingresos bajos o medios',
     additionalMedicare: 'Impuesto Adicional del Medicare',
     additionalMedicareNote: 'Sobre ingresos altos',
     stateIncome: (state) => `Impuesto estatal de ${state}`,
@@ -66,6 +80,7 @@ const es: TaxCopy = {
     appBefore: "Barber's Book lleva un estimado al día de cuánto apartar, con cada corte que registras. Pon tu tasa para impuestos en ",
     appAfter: ' en la app y el número se mantiene al día todo el año. El estimado de impuestos está en el plan gratis.',
     cta: "Descarga Barber's Book",
+    noneWithChildren: 'Con estos números no hay nada que apartar: los créditos por tus hijos suman más que el impuesto que agrega tu negocio.',
   },
 
   tipsLine: (amount) =>
@@ -96,8 +111,12 @@ const es: TaxCopy = {
 
   notIn: {
     heading: 'Lo que no entra en este estimado',
-    dependents: 'Hijos y otros dependientes. Quien tiene hijos suele deber menos que esto.',
-    itemized: 'Deducciones detalladas y créditos fiscales.',
+    noChildren: 'El crédito por ingreso del trabajo para quien no tiene hijos, que depende de tu edad. Con ingresos bajos podrías deber menos que esto.',
+    withChildren: 'Los créditos por hijos se calculan como si tú y cada hijo tuvieran número de Seguro Social. Sin él, algunos o todos no aplican.',
+    otherDependents: 'Dependientes que no son tus hijos, y el crédito por gastos de cuidado de hijos.',
+    stateParentCredits: (credits, state) =>
+      `${credits[0].toUpperCase()}${credits.slice(1)}. Con hijos e ingresos bajos o medios, podrías deberle a ${state} menos que esto.`,
+    itemized: 'Deducciones detalladas y otros créditos fiscales.',
     penalty: 'Cualquier multa por no pagar por adelantado durante 2026.',
     payments: 'Los pagos estimados que ya hayas enviado para 2026.',
     other: {
@@ -127,11 +146,13 @@ const es: TaxCopy = {
   facts: {
     heading: (state) => `Cómo cobra impuestos ${state} a un barbero por cuenta propia en 2026`,
     examplesHeading: (state) => `Lo que debe en ${state} un barbero soltero sin otros ingresos`,
-    examples: { kept: 'Te quedó', federal: 'Federal', total: 'Total', putAway: 'Aparta' },
+    parentExamplesHeading: (state) => `Lo que debe en ${state} una madre o un padre solo con dos hijos menores de 17 años`,
+    examples: { kept: 'Te quedó', federal: 'Federal', total: 'Total', putAway: 'Aparta', back: (amount) => `${amount} a favor` },
     sourcesHeading: 'De dónde salen los números',
     federalSources: [
       'Formulario 1040-ES del IRS para 2026 y Anexo SE',
-      'Procedimiento Tributario 2025-32 del IRS (tramos y deducciones de 2026)',
+      'Procedimiento Tributario 2025-32 del IRS (tramos, deducciones y créditos de 2026)',
+      'Anexo 8812 del IRS de 2026 y sus instrucciones (créditos por hijos)',
       'Sección 6654 del Código de Impuestos Internos (pagos por adelantado)',
     ],
   },

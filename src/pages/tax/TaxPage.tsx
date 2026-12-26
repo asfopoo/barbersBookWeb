@@ -24,16 +24,21 @@ const H3 = 'font-display text-lg font-semibold tracking-[-0.01em] text-white'
 // The tax at three incomes, from the same engine as the calculator above it.
 const EXAMPLE_PROFITS = ['30,000', '60,000', '100,000']
 
-function Examples({ code, lang }: { code: StateCode; lang: TaxLang }) {
+// The second table: a head of household with two children under 17.
+const PARENT = { filingStatus: 'head', children: 2 } as const
+
+function Examples({ code, lang, parent = false }: { code: StateCode; lang: TaxLang; parent?: boolean }) {
   const t = TAX_COPY[lang].facts
   const page = statePage(code)
   const name = page.name[lang]
+  // An amount that can be below zero: money that comes back.
+  const signed = (amount: number) => (amount < -0.5 ? t.examples.back(dollars(amount)) : dollars(amount))
   const cell = 'px-1.5 sm:px-3 py-3 text-right tabular-nums text-zinc-300'
   const head = 'px-1.5 sm:px-3 py-2.5 text-right font-semibold'
 
   return (
     <div className="mt-10">
-      <h3 className={H3}>{t.examplesHeading(name)}</h3>
+      <h3 className={H3}>{parent ? t.parentExamplesHeading(name) : t.examplesHeading(name)}</h3>
       <div className="card-surface mt-4 overflow-x-auto rounded-2xl">
         <table className="w-full text-left text-[13px] sm:text-[15px]">
           <thead>
@@ -59,16 +64,16 @@ function Examples({ code, lang }: { code: StateCode; lang: TaxLang }) {
           </thead>
           <tbody>
             {EXAMPLE_PROFITS.map((profit) => {
-              const view = calculatorView(code, { ...STARTING_ANSWERS, profit })
+              const view = calculatorView(code, { ...STARTING_ANSWERS, ...(parent ? PARENT : {}), profit })
               return (
                 <tr key={profit} className="border-t border-white/[0.07]">
                   <th scope="row" className="py-3 pl-3 sm:pl-4 pr-1.5 sm:pr-3 font-medium tabular-nums text-zinc-200">
                     {dollars(view.profit)}
                   </th>
-                  <td className={cell}>{dollars(view.totalTax - view.stateIncomeTax)}</td>
+                  <td className={cell}>{signed(view.totalTax - view.stateIncomeTax)}</td>
                   {page.incomeTax && <td className={cell}>{dollars(view.stateIncomeTax)}</td>}
-                  <td className="px-1.5 sm:px-3 py-3 text-right font-semibold tabular-nums text-white">{dollars(view.totalTax)}</td>
-                  <td className="py-3 pl-1.5 sm:pl-3 pr-3 sm:pr-4 text-right tabular-nums text-zinc-300">{view.putAway ? `${view.putAway.percent}%` : ''}</td>
+                  <td className="px-1.5 sm:px-3 py-3 text-right font-semibold tabular-nums text-white">{signed(view.totalTax)}</td>
+                  <td className="py-3 pl-1.5 sm:pl-3 pr-3 sm:pr-4 text-right tabular-nums text-zinc-300">{`${view.putAway?.percent ?? 0}%`}</td>
                 </tr>
               )
             })}
@@ -116,6 +121,7 @@ function StateBody({ code, lang }: { code: StateCode; lang: TaxLang }) {
               ))}
             </div>
             <Examples code={code} lang={lang} />
+            <Examples code={code} lang={lang} parent />
           </div>
           <div className="min-w-0">
             <h3 className={H3}>{t.facts.sourcesHeading}</h3>

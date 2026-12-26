@@ -7,6 +7,7 @@ import { STARTING_ANSWERS, calculatorView, typed, type Answers } from './calcula
 // from its answer to the lines on the page.
 
 const answers = (changes: Partial<Answers> = {}): Answers => ({ ...STARTING_ANSWERS, ...changes })
+const cents = (n: number) => Math.round(n * 100) / 100
 
 describe('what a barber types', () => {
   test('is read as dollars, with or without commas and a dollar sign', () => {
@@ -33,6 +34,8 @@ describe('the page as it opens', () => {
       spouseWages: '0',
       federalWithheld: '0',
       stateWithheld: '0',
+      children: 0,
+      olderChildren: 0,
     })
   })
 
@@ -196,5 +199,59 @@ describe('nothing kept', () => {
 describe('local taxes', () => {
   test('are named so the page can say they are not in the figure', () => {
     expect(calculatorView('MI', STARTING_ANSWERS).notInThisEstimate).toEqual(['mi-city-income-tax'])
+  })
+})
+
+// Head of household, $60,000 kept, two children under 17: federal income tax
+// 2,680.67, of which the child tax credit takes all; 1,719.33 more of it is
+// paid out; earned income credit 603.94 (worked in federal.test.ts).
+describe('children', () => {
+  const parent = answers({ filingStatus: 'head', children: 2 })
+
+  test('bring the child tax credit, as one amount, and the earned income credit', () => {
+    const view = calculatorView('TX', parent)
+
+    expect(cents(view.federalIncomeTax)).toBe(2680.67)
+    expect(cents(view.childTaxCredit)).toBe(4400)
+    expect(cents(view.earnedIncomeCredit)).toBe(603.94)
+    expect(cents(view.totalTax)).toBe(6154.46)
+  })
+
+  test('show no credit when there are none', () => {
+    const view = calculatorView('TX', answers({ filingStatus: 'head' }))
+
+    expect(view.childTaxCredit).toBe(0)
+    expect(view.earnedIncomeCredit).toBe(0)
+    expect(view.dependents).toBe(0)
+  })
+
+  test("reach the state's tax", () => {
+    // Illinois: 4.95% of 55,761.14 less three exemptions of 2,925
+    expect(cents(calculatorView('IL', parent).stateIncomeTax)).toBe(2325.81)
+    expect(cents(calculatorView('IL', answers({ filingStatus: 'head' })).stateIncomeTax)).toBe(2615.39)
+  })
+
+  test('can bring the year below zero: money back, nothing to put away and no payments ahead', () => {
+    const view = calculatorView('TX', answers({ filingStatus: 'head', profit: '30,000', children: 2 }))
+
+    // 4,238.86 of self-employment tax less 3,400 and 6,475.59 paid out
+    expect(cents(view.totalTax)).toBe(-5636.72)
+    expect(view.putAway).toBeNull()
+    expect(view.plan.rows).toEqual([])
+    expect(view.plan.federal).toBe('none')
+  })
+
+  test('count an older child for the smaller credit', () => {
+    const view = calculatorView('TX', answers({ filingStatus: 'head', olderChildren: 1 }))
+
+    expect(cents(view.childTaxCredit)).toBe(500)
+    expect(view.dependents).toBe(1)
+  })
+
+  test('are read as whole numbers from zero up, whatever reaches the form', () => {
+    const view = calculatorView('TX', answers({ filingStatus: 'head', children: 2.7, olderChildren: -1 }))
+
+    expect(cents(view.childTaxCredit)).toBe(4400)
+    expect(view.dependents).toBe(2)
   })
 })

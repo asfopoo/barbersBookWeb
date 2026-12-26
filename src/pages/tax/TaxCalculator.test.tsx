@@ -148,3 +148,74 @@ describe('the payment plan', () => {
     expect(drawn('TX')).not.toContain('Texas does not ask')
   })
 })
+
+describe('children', () => {
+  test('are asked about in two groups, by the credit each brings', () => {
+    const page = drawn('MA')
+
+    expect(page).toContain('Children under 17')
+    expect(page).toContain('At the end of 2026. Count children who lived with you for more than half the year and have a Social Security number.')
+    expect(page).toContain('Children 17 or 18, or students under 24')
+    expect(page).toContain('They bring a smaller credit.')
+  })
+
+  test('remind a parent who files single that there is a status for a single parent', () => {
+    const note = 'An unmarried parent who pays most of the cost of the home usually files as head of household, which has lower rates.'
+
+    expect(drawn('TX', { children: 1 })).toContain(note)
+    expect(drawn('TX')).not.toContain(note)
+    expect(drawn('TX', { filingStatus: 'head', children: 1 })).not.toContain(note)
+    expect(drawn('TX', { filingStatus: 'joint', olderChildren: 1 })).not.toContain(note)
+  })
+
+  test('add a line for each credit, and none without them', () => {
+    const parent = drawn('TX', { filingStatus: 'head', children: 2 })
+    expect(parent).toContain('Child tax credit')
+    expect(parent).toContain('\u2212$4,400')
+    expect(parent).toContain('Earned income credit')
+    expect(parent).toContain('\u2212$604')
+    expect(parent).toContain('Estimated tax for 2026 $6,154')
+
+    const alone = drawn('TX', { filingStatus: 'head' })
+    expect(alone).not.toContain('Child tax credit')
+    expect(alone).not.toContain('Earned income credit')
+  })
+
+  test('say so when more comes back than is owed', () => {
+    const page = drawn('TX', { filingStatus: 'head', profit: '30,000', children: 2 })
+
+    expect(page).toContain('Estimated for 2026: money back $5,637')
+    expect(page).toContain('On these numbers your credits come to more than your tax for the year. The difference would come back to you after you file your return.')
+    expect(page).toContain('Nothing to put away on these numbers: the credits for your children come to more than the tax your business adds.')
+    expect(page).not.toContain('Put away about')
+  })
+
+  test('change what the estimate says it leaves out', () => {
+    const alone = drawn('MA')
+    expect(alone).toContain('The earned income credit for a filer with no children, which depends on your age. On a low income you may owe less than this.')
+    expect(alone).toContain('Dependents who are not your children, and the credit for child care costs.')
+    expect(alone).not.toContain('may owe Massachusetts less')
+    expect(alone).not.toContain('Social Security number that')
+
+    const parent = drawn('MA', { filingStatus: 'head', children: 1 })
+    expect(parent).toContain(
+      'The Massachusetts earned income credit and child and family tax credit. A parent on a low or middle income may owe Massachusetts less than this.',
+    )
+    expect(parent).toContain('Dependents who are not your children, and the credit for child care costs.')
+    expect(parent).toContain('The credits for children are worked as if you and each child have a Social Security number. Without one, some or all of them do not apply.')
+    expect(parent).not.toContain('a filer with no children')
+
+    // North Carolina has no credit of its own for parents, and Texas no income tax.
+    expect(drawn('NC', { filingStatus: 'head', children: 1 })).not.toContain('A parent on a low or middle income')
+    expect(drawn('TX', { filingStatus: 'head', children: 1 })).not.toContain('A parent on a low or middle income')
+  })
+
+  test('read the same in Spanish', () => {
+    const page = drawn('TX', { filingStatus: 'head', children: 2 }, 'es')
+
+    expect(page).toContain('Hijos menores de 17 años')
+    expect(page).toContain('Hijos de 17 o 18 años, o estudiantes menores de 24')
+    expect(page).toContain('Crédito tributario por hijos')
+    expect(page).toContain('Crédito por ingreso del trabajo')
+  })
+})
