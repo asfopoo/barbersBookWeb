@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect } from 'react'
 import { Routes, Route, useLocation, useNavigationType } from 'react-router-dom'
 import { useRouteMeta } from './seo'
 import { GUIDE_PAGES } from './i18n'
+import { TAX_PAGES } from './tax/pages'
 import HomePage from './pages/Home'
 import GuidePage from './pages/Guide'
 import PrivacyPolicy from './pages/PrivacyPolicy'
@@ -21,6 +22,11 @@ import { pageSeen } from './lib/analytics'
 // The admin console is fetched only when an /admin address is opened, so the
 // public pages do not carry it.
 const AdminRoutes = lazy(() => import('./pages/admin/AdminRoutes'))
+
+// The tax calculator comes with its engine, every state's rules and its own
+// copy. It is fetched only when a tax page is opened; until it arrives the
+// prerendered page stays on screen.
+const TaxPage = lazy(() => import('./pages/tax/TaxPage'))
 
 // A link to another page opens it at the top. Back and forward keep the
 // browser's own scroll position, and so does the first load.
@@ -60,6 +66,18 @@ function App() {
         <Route caseSensitive path="/cookies" element={<CookiePolicy />} />
         {GUIDE_PAGES.map(({ path, id, lang }) => (
           <Route key={path} caseSensitive path={path} element={<GuidePage id={id} lang={lang} />} />
+        ))}
+        {TAX_PAGES.map(({ path, lang, code }) => (
+          <Route
+            key={path}
+            caseSensitive
+            path={path}
+            element={
+              <Suspense fallback={null}>
+                <TaxPage lang={lang} code={code} />
+              </Suspense>
+            }
+          />
         ))}
         {/* Browser-only pages. Each also needs its line in vercel.json (see routes.ts). */}
         <Route caseSensitive path={PATHS.invite} element={<Referral />} />

@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components -- build-time entry, never hot reloaded */
-import { StrictMode } from 'react'
+import { StrictMode, Suspense } from 'react'
 import { renderToString } from 'react-dom/server'
 import { StaticRouter } from 'react-router-dom'
 import HomePage from './pages/Home'
@@ -8,7 +8,9 @@ import PrivacyPolicy from './pages/PrivacyPolicy'
 import TermsOfService from './pages/TermsOfService'
 import CookiePolicy from './pages/CookiePolicy'
 import NotFound from './pages/NotFound'
+import TaxPage from './pages/tax/TaxPage'
 import { DICTS, GUIDE_PAGES } from './i18n'
+import { TAX_PAGES } from './tax/pages'
 import { NOT_FOUND_ES_ID, NOT_FOUND_WAIT_CLASS, holdForSpanish, showSpanishNotFound } from './lib/notFoundSwap'
 
 // Build-time renderer for the public pages (see scripts/prerender.mjs). It
@@ -24,6 +26,19 @@ const PAGES: Record<string, () => React.JSX.Element> = {
   // the same page in Spanish, carried inside 404.html (see notFoundSpanish)
   '/es/404': NotFound,
   ...Object.fromEntries(GUIDE_PAGES.map(({ path, id, lang }) => [path, () => <GuidePage id={id} lang={lang} />])),
+  // The browser fetches the tax calculator separately and waits for it
+  // inside a Suspense (see App.tsx). The same boundary is drawn here, or the
+  // browser would not take this markup as its own.
+  ...Object.fromEntries(
+    TAX_PAGES.map(({ path, lang, code }) => [
+      path,
+      () => (
+        <Suspense fallback={null}>
+          <TaxPage lang={lang} code={code} />
+        </Suspense>
+      ),
+    ]),
+  ),
 }
 
 export function render(path: string): string {

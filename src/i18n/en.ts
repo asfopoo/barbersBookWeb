@@ -317,6 +317,7 @@ const en = {
     features: 'Features',
     calculator: 'Calculator',
     pricing: 'Pricing',
+    taxCalculator: 'Tax calculator by state',
     downloadHeading: 'Download',
     legal: 'Legal',
     privacy: 'Privacy Policy',

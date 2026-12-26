@@ -1,0 +1,200 @@
+import { describe, expect, test } from 'vitest'
+import { estimateTaxes } from './estimate'
+import { STARTING_ANSWERS, calculatorView, typed, type Answers } from './calculatorView'
+
+// What the calculator page shows for what a barber typed. The tax itself is
+// tested with the engine; this is the step from the form to the engine and
+// from its answer to the lines on the page.
+
+const answers = (changes: Partial<Answers> = {}): Answers => ({ ...STARTING_ANSWERS, ...changes })
+
+describe('what a barber types', () => {
+  test('is read as dollars, with or without commas and a dollar sign', () => {
+    expect(typed('60,000')).toBe(60_000)
+    expect(typed('$1,234.50')).toBe(1_234.5)
+    expect(typed(' 42 ')).toBe(42)
+  })
+
+  test('counts as nothing when it is empty or not a number', () => {
+    expect(typed('')).toBe(0)
+    expect(typed('abc')).toBe(0)
+    expect(typed('.')).toBe(0)
+  })
+})
+
+describe('the page as it opens', () => {
+  test('starts from $60,000 kept by a single filer with no other income', () => {
+    expect(STARTING_ANSWERS).toEqual({
+      filingStatus: 'single',
+      profit: '60,000',
+      tips: '0',
+      hasJob: false,
+      wages: '0',
+      spouseWages: '0',
+      federalWithheld: '0',
+      stateWithheld: '0',
+    })
+  })
+
+  test('shows the three taxes and their total', () => {
+    const view = calculatorView('MA', STARTING_ANSWERS)
+
+    expect(view.selfEmploymentTax).toBeCloseTo(8_477.73, 2)
+    expect(view.federalIncomeTax).toBeCloseTo(3_559.47, 2)
+    expect(view.stateIncomeTax).toBeCloseTo(2_680, 2)
+    expect(view.totalTax).toBeCloseTo(14_717.2, 2)
+    expect(view.additionalMedicareTax).toBe(0)
+    expect(view.incomeTaxState).toBe(true)
+    expect(view.withheld).toBe(0)
+    expect(view.tipsDeduction).toBe(0)
+  })
+
+  test('says what share of each dollar to put away, rounded up to a whole percent', () => {
+    const view = calculatorView('MA', STARTING_ANSWERS)
+
+    expect(view.putAway).toEqual({ percent: 25, tax: expect.closeTo(14_717.2, 2) })
+    expect(calculatorView('TX', STARTING_ANSWERS).putAway?.percent).toBe(21)
+  })
+})
+
+describe('a state with no income tax on earnings', () => {
+  test('shows nothing for the state', () => {
+    const view = calculatorView('TX', STARTING_ANSWERS)
+
+    expect(view.incomeTaxState).toBe(false)
+    expect(view.stateIncomeTax).toBe(0)
+    expect(view.totalTax).toBeCloseTo(12_037.2, 2)
+  })
+
+  test('ignores state tax taken out of a paycheck, which the page does not ask for there', () => {
+    const view = calculatorView('TX', answers({ hasJob: true, wages: '30,000', federalWithheld: '2,000', stateWithheld: '900' }))
+
+    expect(view.withheld).toBe(2_000)
+    expect(view.leftToPay.state).toBe(0)
+  })
+
+  test('names a business tax the state does charge', () => {
+    expect(calculatorView('WA', STARTING_ANSWERS).notInThisEstimate).toEqual(['wa-business-and-occupation-tax'])
+    expect(calculatorView('TX', STARTING_ANSWERS).notInThisEstimate).toEqual([])
+  })
+})
+
+describe('tips', () => {
+  test('come off the income the federal income tax is worked on', () => {
+    expect(calculatorView('TX', answers({ tips: '10,000' })).tipsDeduction).toBeCloseTo(10_000, 2)
+  })
+
+  test('are held to what the barber kept, and the page says so', () => {
+    const view = calculatorView('TX', answers({ profit: '10,000', tips: '15,000' }))
+    const held = estimateTaxes({ year: 2026, state: 'TX', filingStatus: 'single', netProfit: 10_000, reportedTips: 10_000 })
+
+    expect(view.tipsHeldToProfit).toBe(true)
+    expect(view.totalTax).toBeCloseTo(held.totalTax, 2)
+    expect(calculatorView('TX', answers({ profit: '10,000', tips: '10,000' })).tipsHeldToProfit).toBe(false)
+  })
+})
+
+describe('a paycheck at home', () => {
+  const withJob = answers({ filingStatus: 'joint', hasJob: true, spouseWages: '40,000', federalWithheld: '3,000', stateWithheld: '1,500' })
+
+  test('adds the wages, and takes off what was already taken out', () => {
+    const view = calculatorView('MA', withJob)
+
+    expect(view.totalTax).toBeCloseTo(18_630.8, 2)
+    expect(view.withheld).toBe(4_500)
+    expect(view.leftToPay.federal).toBeCloseTo(11_270.8, 2)
+    expect(view.leftToPay.state).toBeCloseTo(2_860, 2)
+  })
+
+  test('puts away only what the business adds to the tax', () => {
+    expect(calculatorView('MA', withJob).putAway).toEqual({ percent: 28, tax: expect.closeTo(16_390.8, 2) })
+  })
+
+  test('counts for nothing while its box is not ticked, whatever is left in the fields', () => {
+    const view = calculatorView('MA', { ...withJob, hasJob: false })
+    const alone = calculatorView('MA', answers({ filingStatus: 'joint' }))
+
+    expect(view).toEqual(alone)
+  })
+
+  test("leaves out a spouse's wages unless the couple files together", () => {
+    const view = calculatorView('MA', { ...withJob, filingStatus: 'single' })
+    const single = calculatorView('MA', answers({ hasJob: true, federalWithheld: '3,000', stateWithheld: '1,500' }))
+
+    expect(view).toEqual(single)
+  })
+
+  test('can leave a refund, shown as an amount below zero', () => {
+    const view = calculatorView('MA', answers({ profit: '2,000', hasJob: true, wages: '30,000', federalWithheld: '6,000', stateWithheld: '0' }))
+
+    expect(view.leftToPay.federal).toBeLessThan(0)
+  })
+})
+
+describe('the 2027 payment plan', () => {
+  test('is four payments, each rounded up to a whole dollar', () => {
+    const { plan } = calculatorView('MA', STARTING_ANSWERS)
+
+    expect(plan.rows).toEqual([
+      { due: '2027-04-15', federal: 3_010, state: 670, together: 3_680 },
+      { due: '2027-06-15', federal: 3_010, state: 670, together: 3_680 },
+      { due: '2027-09-15', federal: 3_010, state: 670, together: 3_680 },
+      { due: '2028-01-18', federal: 3_010, state: 670, together: 3_680 },
+    ])
+    expect(plan.federal).toBe('fourParts')
+    expect(plan.state).toBe('sameWay')
+  })
+
+  test('has a row for each date when the state keeps dates of its own', () => {
+    const { rows } = calculatorView('IA', STARTING_ANSWERS).plan
+
+    expect(rows.map((row) => row.due)).toEqual(['2027-04-15', '2027-04-30', '2027-06-15', '2027-06-30', '2027-09-15', '2027-09-30', '2028-01-18', '2028-01-31'])
+    expect(rows[0]).toEqual({ due: '2027-04-15', federal: 3_010, state: 0, together: 3_010 })
+    expect(rows[1]).toEqual({ due: '2027-04-30', federal: 0, state: 292, together: 292 })
+  })
+
+  test('has no state amounts where the state asks for none', () => {
+    const { plan } = calculatorView('TX', STARTING_ANSWERS)
+
+    expect(plan.rows.every((row) => row.state === 0 && row.together === row.federal)).toBe(true)
+    expect(plan.state).toBe('none')
+  })
+
+  test('is empty on an income too low for payments ahead', () => {
+    const { plan } = calculatorView('TX', answers({ profit: '3,000' }))
+
+    expect(plan.rows).toEqual([])
+    expect(plan.federal).toBe('none')
+  })
+
+  test('says when the IRS asks for a tenth more, over $150,000 of income', () => {
+    expect(calculatorView('MA', answers({ profit: '400,000' })).plan.federal).toBe('fourPartsPlusTenth')
+    expect(calculatorView('MA', answers({ profit: '150,000' })).plan.federal).toBe('fourParts')
+  })
+
+  test('says when a state goes only by the new year, so its amounts assume the year repeats', () => {
+    expect(calculatorView('CA', answers({ profit: '1,500,000' })).plan.state).toBe('ownYear')
+    expect(calculatorView('CA', STARTING_ANSWERS).plan.state).toBe('sameWay')
+  })
+})
+
+describe('high earnings', () => {
+  test('show the Additional Medicare tax on a line of its own', () => {
+    expect(calculatorView('MA', answers({ profit: '400,000' })).additionalMedicareTax).toBeCloseTo(1_524.6, 2)
+  })
+})
+
+describe('nothing kept', () => {
+  test('gives no share to put away', () => {
+    const view = calculatorView('MA', answers({ profit: '0' }))
+
+    expect(view.totalTax).toBe(0)
+    expect(view.putAway).toBeNull()
+  })
+})
+
+describe('local taxes', () => {
+  test('are named so the page can say they are not in the figure', () => {
+    expect(calculatorView('MI', STARTING_ANSWERS).notInThisEstimate).toEqual(['mi-city-income-tax'])
+  })
+})

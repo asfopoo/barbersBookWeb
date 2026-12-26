@@ -294,6 +294,7 @@ const es: Dict = {
     features: 'Funciones',
     calculator: 'Calculadora',
     pricing: 'Precio',
+    taxCalculator: 'Calculadora de impuestos por estado',
     downloadHeading: 'Descarga',
     legal: 'Legal',
     privacy: 'Política de privacidad',

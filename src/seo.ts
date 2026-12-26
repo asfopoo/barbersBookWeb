@@ -4,6 +4,8 @@ import { DICTS, GUIDE_PAGES, GUIDES } from './i18n'
 import type { GuideId } from './i18n/guides'
 import { APP_STORE_URL, PLAY_URL } from './lib/storeLinks'
 import { isClientRoute, setsOwnTitle } from './routes'
+import { TAX_HUB_PATH, TAX_PAGES, taxPageMeta } from './tax/pages'
+import type { StateCode } from './tax/state'
 
 export const SITE_URL = 'https://www.thebarbersbook.com'
 export const OG_IMAGE = `${SITE_URL}/og.png`
@@ -19,6 +21,9 @@ export type RouteMeta = {
   alternates?: Record<string, string>
   // set on guide pages (see src/i18n/guides.ts)
   guide?: GuideId
+  // set on the tax calculator's pages (see src/tax/pages.ts); no state on the
+  // page that lists them
+  tax?: { code: StateCode | null }
 }
 
 const HOME_ALTERNATES = { en: '/', es: '/es', 'x-default': '/' }
@@ -37,6 +42,20 @@ const GUIDE_ROUTES: RouteMeta[] = GUIDE_PAGES.map(({ lang, id, path }) => ({
   },
   guide: id,
 }))
+
+// The tax calculator: a page that lists the states and a page for each.
+const TAX_ROUTES: RouteMeta[] = TAX_PAGES.map(({ lang, code, path }) => {
+  const meta = taxPageMeta({ lang, code })
+  return {
+    path,
+    title: meta.title,
+    description: meta.description,
+    indexable: true,
+    lang,
+    alternates: { ...meta.alternates, 'x-default': meta.alternates.en },
+    tax: { code },
+  }
+})
 
 // Public pages that get prerendered to static HTML at build time.
 export const ROUTES: RouteMeta[] = [
@@ -59,6 +78,7 @@ export const ROUTES: RouteMeta[] = [
     alternates: HOME_ALTERNATES,
   },
   ...GUIDE_ROUTES,
+  ...TAX_ROUTES,
   {
     path: '/privacy',
     title: "Privacy Policy | Barber's Book",
@@ -261,9 +281,43 @@ const guideJsonLd = (route: RouteMeta, id: GuideId) => {
   return data
 }
 
+// Structured data for a tax calculator page: a free calculator, when it is
+// a state's page, and where the page sits in the site.
+const taxJsonLd = (route: RouteMeta, code: StateCode | null) => {
+  const meta = taxPageMeta({ lang: route.lang, code })
+  const url = SITE_URL + route.path
+  const crumbs = [
+    { name: "Barber's Book", item: SITE_URL + (route.lang === 'es' ? '/es' : '/') },
+    { name: taxPageMeta({ lang: route.lang, code: null }).heading, item: SITE_URL + TAX_HUB_PATH[route.lang] },
+  ]
+  if (code) crumbs.push({ name: meta.heading, item: url })
+
+  const data: Record<string, unknown>[] = []
+  if (code) {
+    data.push({
+      '@context': 'https://schema.org',
+      '@type': 'WebApplication',
+      name: meta.heading,
+      description: meta.description,
+      inLanguage: route.lang,
+      url,
+      applicationCategory: 'FinanceApplication',
+      operatingSystem: 'Any',
+      offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+    })
+  }
+  data.push({
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: crumbs.map((crumb, i) => ({ '@type': 'ListItem', position: i + 1, ...crumb })),
+  })
+  return data
+}
+
 // Structured data for a prerendered page; none for the legal pages.
 export function jsonLd(route: RouteMeta): Record<string, unknown>[] {
   if (route.guide) return guideJsonLd(route, route.guide)
+  if (route.tax) return taxJsonLd(route, route.tax.code)
   if (route.path === '/' || route.path === '/es') return homeJsonLd(route)
   return []
 }
