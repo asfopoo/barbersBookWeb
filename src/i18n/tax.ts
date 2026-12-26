@@ -39,13 +39,30 @@ export type TaxCopy = {
     federalWithheldHint: string
     stateWithheld: string
     stateWithheldHint: string
+    children: string
+    childrenHint: string
+    olderChildren: string
+    olderChildrenHint: string
+    // Shown to a filer who picked single and counted a child.
+    singleParent: string
+    // What the two buttons beside a count do, for a screen reader.
+    oneFewer: (label: string) => string
+    oneMore: (label: string) => string
   }
 
   result: {
     total: string
+    // In place of `total` when the credits come to more than the tax, and
+    // the sentence under the amount. `left` then says who sends what.
+    totalBack: string
+    backNote: string
     selfEmployment: string
     selfEmploymentNote: string
     federalIncome: string
+    childTaxCredit: string
+    childTaxCreditNote: string
+    earnedIncomeCredit: string
+    earnedIncomeCreditNote: string
     additionalMedicare: string
     additionalMedicareNote: string
     stateIncome: (state: string) => string
@@ -65,6 +82,9 @@ export type TaxCopy = {
     appBefore: string
     appAfter: string
     cta: string
+    // In place of the card, for a parent whose credits cover what the
+    // business adds.
+    noneWithChildren: string
   }
 
   tipsLine: (amount: Money) => string
@@ -84,7 +104,12 @@ export type TaxCopy = {
 
   notIn: {
     heading: string
-    dependents: string
+    // Without children, and with them.
+    noChildren: string
+    withChildren: string
+    otherDependents: string
+    // The state's own credits for parents, named as facts.ts names them.
+    stateParentCredits: (credits: string, state: string) => string
     itemized: string
     penalty: string
     payments: string
@@ -94,7 +119,9 @@ export type TaxCopy = {
   facts: {
     heading: (state: string) => string
     examplesHeading: (state: string) => string
-    examples: { kept: string; federal: string; total: string; putAway: string }
+    parentExamplesHeading: (state: string) => string
+    // `back` is an amount that comes back, in a cell of the table.
+    examples: { kept: string; federal: string; total: string; putAway: string; back: (amount: Money) => string }
     sourcesHeading: string
     federalSources: string[]
   }

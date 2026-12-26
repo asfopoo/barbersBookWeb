@@ -149,3 +149,64 @@ describe('the wording', () => {
     expect(stateFacts('IL', 'en').checked).not.toMatch(/read again/)
   })
 })
+
+describe('what a state gives for a dependent', () => {
+  const usd = (amount: number) => '$' + amount.toLocaleString('en-US')
+  const answer = (code: StateCode, children: number, income: { netProfit: number; ownWages?: number } = { netProfit: 100_000 }) =>
+    estimateTaxes({ year: 2026, state: code, filingStatus: 'head', children, ...income }).state
+
+  test('is said for every state with an income tax, the same in both languages', () => {
+    for (const code of WITH_INCOME_TAX) {
+      const { text, leftOut } = FACTS[code]!.dependents
+
+      expect(figures(text.es), code).toEqual(figures(text.en))
+      if (leftOut) expect(figures(leftOut.es), code).toEqual(figures(leftOut.en))
+    }
+  })
+
+  test('says a dependent lowers the tax only where the engine lowers it', () => {
+    for (const code of WITH_INCOME_TAX) {
+      const lower = [{ netProfit: 60_000 }, { netProfit: 0, ownWages: 80_000 }].some(
+        (income) => answer(code, 2, income).incomeTax < answer(code, 0, income).incomeTax - 0.005,
+      )
+
+      expect(FACTS[code]!.dependents.lowersTax, code).toBe(lower)
+    }
+  })
+
+  test('names the amount the engine takes off, from income or from the tax', () => {
+    const withAnAmount = WITH_INCOME_TAX.filter((code) => FACTS[code]!.dependents.amount)
+    expect(withAnAmount.length).toBeGreaterThanOrEqual(20)
+
+    for (const code of withAnAmount) {
+      const { amount, text } = FACTS[code]!.dependents
+      const [none, one] = [answer(code, 0), answer(code, 1)]
+      const off = amount!.off === 'income' ? none.taxableIncome - one.taxableIncome : none.incomeTax - one.incomeTax
+
+      expect(Math.round(off * 100) / 100, code).toBe(amount!.each)
+      expect(text.en, code).toContain(usd(amount!.each))
+    }
+  })
+
+  test("is on the state's page, with the credits for parents that are left out", () => {
+    expect(stateFacts('IL', 'en').how).toContain(
+      'Each dependent brings one more exemption of $2,925. Left out of this estimate: the Illinois earned income tax credit and child tax credit.',
+    )
+    expect(stateFacts('IL', 'es').how).toContain(
+      'Cada dependiente suma otra exención de $2,925. Fuera de este estimado: el crédito por ingreso del trabajo y el crédito por hijos de Illinois.',
+    )
+    expect(stateFacts('NC', 'en').how.join(' ')).not.toContain('Left out of this estimate')
+    expect(stateFacts('TX', 'en').how.join(' ')).not.toMatch(/\bdependent/)
+  })
+
+  test('hands the calculator the credits for parents to name', () => {
+    expect(stateFacts('IL', 'en').parentCredits).toBe('the Illinois earned income tax credit and child tax credit')
+    expect(stateFacts('NC', 'en').parentCredits).toBeUndefined()
+    expect(stateFacts('TX', 'en').parentCredits).toBeUndefined()
+  })
+
+  test('says the check covered families too', () => {
+    expect(stateFacts('IL', 'en').checked).toContain('What a dependent changes was checked the same way, on 59 family cases')
+    expect(stateFacts('TX', 'en').checked).not.toContain('family cases')
+  })
+})

@@ -1,6 +1,7 @@
 import {
   amount,
   atLeastZero,
+  count,
   fromSchedule,
   inCents,
   type Bracket,
@@ -236,8 +237,18 @@ import {
 //                   Tennessee, Texas, Washington, Wyoming.
 // Sources and quotes: big-bets-research/job1-tax/state-facts.
 //
-// Left out on purpose, for every state: dependents (an exemption, deduction
-// or credit for each, depending on the state), itemized deductions, age and
+// Dependents: what the state's main return gives for each one is counted, an
+// exemption, a deduction or a credit depending on the state (read from the
+// same documents; Minnesota's worksheet for line 5, South Carolina's Schedule
+// ADJ line b, New Mexico's line 13 and Arizona's line 49 are quoted in the
+// research notes). Not counted: amounts that depend on a child's exact age
+// (South Carolina's second deduction and Maine's doubled credit under 6,
+// Indiana's larger exemption in a child's first year, New Jersey's for a
+// child at college), Maine's dependent exemption tax credit, and every credit
+// a state gives parents on top of its main return, such as a state earned
+// income credit or child credit.
+//
+// Left out on purpose, for every state: itemized deductions, age and
 // blindness amounts, anything that needs to know about the home (New
 // Jersey's property tax deduction, Indiana's renter's deduction,
 // Massachusetts's rent deduction, Connecticut's property tax credit), credits
@@ -278,6 +289,15 @@ type Figures = {
   federalTaxableIncome: number
   federalStandardDeduction: number
   federalBusinessIncomeDeduction: number
+  // Children under 17, older children (17 or 18, or students under 24), and
+  // the two together.
+  children: number
+  olderChildren: number
+  dependents: number
+  // What the federal return took off its income tax for them (Form 1040
+  // line 19), and the federal earned income credit (line 27a).
+  federalChildTaxCredit: number
+  federalEarnedIncomeCredit: number
 }
 
 type Worked = { taxableIncome: number; incomeTax: number }
@@ -291,10 +311,20 @@ type OneRate = {
   // The flat rate on taxable income. Zero where earned income is not taxed.
   rate: number
   standardDeduction?: ByStatus
-  // An amount for the filer and one more for a spouse on a joint return. In
-  // some states it is lost whole (no phase-out) above a federal adjusted
-  // gross income.
+  // An amount for the filer, one more for a spouse on a joint return, and one
+  // for each dependent. In some states it is lost whole (no phase-out) above
+  // a federal adjusted gross income.
   exemption?: { each: number; notAbove?: ByStatus }
+  // More off income for dependents: an amount for each one, and one for each
+  // child, of either age group.
+  dependent?: { each?: number; child?: number }
+  // An amount off income for each child under 17, by federal adjusted gross
+  // income: the rows are "up to" an income, and nothing above the last.
+  childDeduction?: Record<FilingStatus, readonly (readonly [upTo: number, each: number])[]>
+  // A credit for each dependent, by age, that loses `lostPerStep` of itself
+  // for each `step`, or part of one, of federal adjusted gross income over a
+  // line. It never pays out more than the tax.
+  dependentCredit?: { under17: number; older: number; over: ByStatus; step: number; lostPerStep: number }
   // The state takes off the tips deducted on the federal return.
   subtractsFederalTips?: boolean
   // The state takes off tips received, up to its own limit, whatever the
@@ -334,6 +364,9 @@ export type OtherStateTax =
 
 const people = (status: FilingStatus) => (status === 'joint' ? 2 : 1)
 
+// The filer, a spouse on a joint return, and each dependent.
+const persons = (f: Figures) => people(f.status) + f.dependents
+
 // Pennsylvania taxes each class of income by itself: a loss in one cannot
 // lower another. A barber has two, profit and wages. Nothing comes off.
 function pennsylvania(f: Figures): Worked {
@@ -352,7 +385,7 @@ function ohio(f: Figures): Worked {
   // The exemption goes by income before that deduction.
   const before = inCents(ohioIncome + deduction)
   const each = before >= inCents(500_000) ? 0 : before > inCents(80_000) ? 1_900 : before > inCents(40_000) ? 2_150 : 2_400
-  const taxBase = atLeastZero(ohioIncome - each * people(f.status)) // line 5
+  const taxBase = atLeastZero(ohioIncome - each * persons(f)) // line 5
 
   const business = Math.min(businessIncome - deduction, taxBase) // line 6
   const other = taxBase - business // line 7
@@ -403,6 +436,7 @@ const CALIFORNIA = {
   // $6 for each $2,500, or part of $2,500, of federal adjusted gross income
   // above a line. The line is the 2025 one until the state prints 2026's.
   credit: 158,
+  dependentCredit: 491,
   creditShrinksOver: { single: 252_203, joint: 504_411, head: 378_310 },
   creditStep: 2_500,
   creditLossPerStep: 6,
@@ -418,7 +452,8 @@ function california(f: Figures): Worked {
 
   const over = atLeastZero(inCents(f.adjustedGrossIncome) - inCents(rules.creditShrinksOver[f.status])) / 100
   const steps = Math.ceil(over / rules.creditStep)
-  const credits = atLeastZero(rules.credit - rules.creditLossPerStep * steps) * people(f.status) // line 32
+  const lost = rules.creditLossPerStep * steps
+  const credits = atLeastZero(rules.credit - lost) * people(f.status) + atLeastZero(rules.dependentCredit - lost) * f.dependents // line 32
 
   const extra = rules.extraRate * atLeastZero(taxableIncome - rules.extraOver) // line 62
 
@@ -435,6 +470,7 @@ type TakeBack = readonly [over: number, base: number, benefit: number]
 
 const NEW_YORK = {
   standardDeduction: { single: 8_000, joint: 16_050, head: 11_200 },
+  dependentExemption: 1_000, // line 36
   tipsUpTo: 25_000,
   brackets: {
     single: [
@@ -506,7 +542,7 @@ function newYork(f: Figures): Worked {
   const rules = NEW_YORK
   // Line 33, New York adjusted gross income; line 38, taxable income.
   const income = f.adjustedGrossIncome - Math.min(f.federalTips, rules.tipsUpTo)
-  const taxableIncome = atLeastZero(income - rules.standardDeduction[f.status])
+  const taxableIncome = atLeastZero(income - rules.standardDeduction[f.status] - rules.dependentExemption * f.dependents)
   const bySchedule = fromSchedule(taxableIncome, rules.brackets[f.status])
 
   // "Divide ... by $50,000 and round the result to the fourth decimal place."
@@ -551,7 +587,7 @@ const VIRGINIA = {
 function virginia(f: Figures): Worked {
   const rules = VIRGINIA
   const income = f.adjustedGrossIncome // line 9
-  const taxableIncome = atLeastZero(income - rules.standardDeduction[f.status] - rules.exemption * people(f.status)) // line 15
+  const taxableIncome = atLeastZero(income - rules.standardDeduction[f.status] - rules.exemption * persons(f)) // line 15
   if (inCents(income) < inCents(rules.noTaxUnder[f.status])) return { taxableIncome, incomeTax: 0 }
 
   const tax = fromSchedule(taxableIncome, rules.brackets) // line 16
@@ -606,6 +642,7 @@ const NEW_JERSEY_TABLE_B: readonly MultiplyAndSubtract[] = [
 
 const NEW_JERSEY = {
   exemption: 1_000,
+  dependentExemption: 1_500, // lines 10 and 11
   // No return is required, and so no tax is owed, at or below this income.
   noTaxUpTo: { single: 10_000, joint: 20_000, head: 20_000 },
   table: { single: NEW_JERSEY_TABLE_A, joint: NEW_JERSEY_TABLE_B, head: NEW_JERSEY_TABLE_B },
@@ -616,7 +653,7 @@ const NEW_JERSEY = {
 function newJersey(f: Figures): Worked {
   const rules = NEW_JERSEY
   const income = atLeastZero(f.netProfit) + f.wages // line 29
-  const taxableIncome = atLeastZero(income - rules.exemption * people(f.status)) // line 42
+  const taxableIncome = atLeastZero(income - rules.exemption * people(f.status) - rules.dependentExemption * f.dependents) // line 42
   if (inCents(income) <= inCents(rules.noTaxUpTo[f.status])) return { taxableIncome, incomeTax: 0 }
 
   let incomeTax = 0
@@ -662,7 +699,10 @@ function missouri(f: Figures): Worked {
   const income = you + spouse
 
   const share = rules.federalTaxShare.find(([upTo]) => inCents(income) <= inCents(upTo))?.[1] ?? 0
-  const federalTax = Math.min(f.federalIncomeTax * share, rules.federalTaxUpTo[f.status])
+  // Line 9: "Line 22 minus ... Lines 27a", the federal tax after the child
+  // tax credit, less the earned income credit.
+  const federalTaxLeft = atLeastZero(f.federalIncomeTax - f.federalChildTaxCredit - f.federalEarnedIncomeCredit)
+  const federalTax = Math.min(federalTaxLeft * share, rules.federalTaxUpTo[f.status])
   const more = f.status === 'head' ? rules.headOfHouseholdExemption : 0
   const taxableIncome = atLeastZero(income - federalTax - rules.standardDeduction[f.status] - more) // line 26
 
@@ -704,6 +744,10 @@ const MINNESOTA = {
   thenRate: 0.1,
   mostCut: 0.8,
   allCutOver: 1_107_750,
+  // The worksheet for line 5: an exemption for each dependent, 2% less for
+  // each step, or part of one, of income over the line, and none once the
+  // income over it is more than `goneOver`.
+  dependentExemption: { each: 5_300, over: { single: 244_500, joint: 366_700, head: 305_600 }, step: 2_500, lostPerStep: 0.02, goneOver: 122_500 },
   brackets: {
     single: [
       [0, 0, 0.0535],
@@ -777,7 +821,12 @@ function minnesota(f: Figures): Worked {
     income > rules.allCutOver
       ? rules.mostCut * full
       : Math.min(rules.firstRate * Math.min(over, rules.firstStep) + rules.thenRate * atLeastZero(over - rules.firstStep), rules.mostCut * full)
-  const taxableIncome = atLeastZero(income - (full - cut))
+  const { each, over: line, step, lostPerStep, goneOver } = rules.dependentExemption
+  const past = atLeastZero(inCents(income) - inCents(line[f.status]))
+  const kept = past > inCents(goneOver) ? 0 : 1 - lostPerStep * Math.ceil(past / inCents(step))
+  const exemptions = each * f.dependents * kept // line 5
+
+  const taxableIncome = atLeastZero(income - (full - cut) - exemptions)
   const tax = fromSchedule(taxableIncome, rules.brackets[f.status])
   return { taxableIncome, incomeTax: atLeastZero(tax - minnesotaMarriageCredit(f, taxableIncome, tax)) }
 }
@@ -830,7 +879,7 @@ function wisconsinStandardDeduction(status: FilingStatus, income: number): numbe
 function wisconsin(f: Figures): Worked {
   const rules = WISCONSIN
   const income = f.adjustedGrossIncome
-  const taxableIncome = atLeastZero(income - wisconsinStandardDeduction(f.status, income) - rules.exemption * people(f.status))
+  const taxableIncome = atLeastZero(income - wisconsinStandardDeduction(f.status, income) - rules.exemption * persons(f))
   const tax = fromSchedule(taxableIncome, rules.brackets[f.status])
 
   // Schedule 2: earned income is wages and the net profit, each spouse's own.
@@ -848,6 +897,7 @@ function wisconsin(f: Figures): Worked {
 const MASSACHUSETTS = {
   rate: 0.05,
   exemption: { single: 4_400, joint: 8_800, head: 6_800 },
+  dependentExemption: 1_000, // line 2b
   // Line 11: what each person paid in Social Security, Medicare and
   // self-employment tax, up to this much, never moved between spouses. On
   // wages that is 7.65% (the cap is reached long before Social Security's
@@ -860,6 +910,8 @@ const MASSACHUSETTS = {
   noTaxUpTo: { single: 8_000, joint: 16_400, head: 14_400 },
   easesUpTo: { single: 14_000, joint: 28_700, head: 25_200 },
   easedShare: 0.1,
+  // Each dependent of a couple or a head of household lifts both lines.
+  moreForEachDependent: { noTaxUpTo: 1_000, easesUpTo: 1_750 },
   surtax: { over: 1_107_750, rate: 0.04 },
 }
 
@@ -870,12 +922,14 @@ function massachusetts(f: Figures): Worked {
   const paidIn = (amount: number) => Math.min(atLeastZero(amount), rules.paidInUpTo)
   const deductions =
     paidIn(2 * f.halfOfSelfEmploymentTax + rules.paidOnWages * (f.wages - spouseWages)) + paidIn(rules.paidOnWages * spouseWages)
-  const taxableIncome = atLeastZero(income - deductions - rules.exemption[f.status])
+  const taxableIncome = atLeastZero(income - deductions - rules.exemption[f.status] - rules.dependentExemption * f.dependents)
 
-  const line = rules.noTaxUpTo[f.status]
+  const counted = f.status === 'single' ? 0 : f.dependents
+  const line = rules.noTaxUpTo[f.status] + rules.moreForEachDependent.noTaxUpTo * counted
+  const eases = rules.easesUpTo[f.status] + rules.moreForEachDependent.easesUpTo * counted
   if (inCents(income) <= inCents(line)) return { taxableIncome, incomeTax: 0 }
   let incomeTax = taxableIncome * rules.rate + atLeastZero(taxableIncome - rules.surtax.over) * rules.surtax.rate
-  if (inCents(income) <= inCents(rules.easesUpTo[f.status])) incomeTax = Math.min(incomeTax, rules.easedShare * (income - line))
+  if (inCents(income) <= inCents(eases)) incomeTax = Math.min(incomeTax, rules.easedShare * (income - line))
   return { taxableIncome, incomeTax }
 }
 
@@ -959,11 +1013,11 @@ function connecticut(f: Figures): Worked {
 // credit for each person, two of them on a joint return and for a head of
 // household. What the federal return took off for tips and for business
 // income stays off.
-const IOWA = { rate: 0.038, credit: { single: 40, joint: 80, head: 80 } }
+const IOWA = { rate: 0.038, credit: { single: 40, joint: 80, head: 80 }, dependentCredit: 40 }
 
 function iowa(f: Figures): Worked {
   const taxableIncome = f.federalTaxableIncome // line 4
-  return { taxableIncome, incomeTax: atLeastZero(taxableIncome * IOWA.rate - IOWA.credit[f.status]) }
+  return { taxableIncome, incomeTax: atLeastZero(taxableIncome * IOWA.rate - IOWA.credit[f.status] - IOWA.dependentCredit * f.dependents) }
 }
 
 // Colorado Form DR 0104 for 2026: federal taxable income at one rate, so what
@@ -993,15 +1047,18 @@ function colorado(f: Figures): Worked {
 const KANSAS = {
   standardDeduction: { single: 3_605, joint: 8_240, head: 6_180 },
   exemption: { single: 9_160, joint: 18_320, head: 11_480 },
+  dependentExemption: 2_320,
   brackets: {
     single: [[0, 0, 0.052], [23_000, 1_196, 0.0558]],
     joint: [[0, 0, 0.052], [46_000, 2_392, 0.0558]],
   },
-} satisfies { standardDeduction: ByStatus; exemption: ByStatus; brackets: Record<'single' | 'joint', readonly Bracket[]> }
+} satisfies { standardDeduction: ByStatus; exemption: ByStatus; dependentExemption: number; brackets: Record<'single' | 'joint', readonly Bracket[]> }
 
 function kansas(f: Figures): Worked {
   const rules = KANSAS
-  const taxableIncome = atLeastZero(f.adjustedGrossIncome - rules.standardDeduction[f.status] - rules.exemption[f.status]) // line 7
+  const taxableIncome = atLeastZero(
+    f.adjustedGrossIncome - rules.standardDeduction[f.status] - rules.exemption[f.status] - rules.dependentExemption * f.dependents, // line 7
+  )
   return { taxableIncome, incomeTax: fromSchedule(taxableIncome, rules.brackets[f.status === 'joint' ? 'joint' : 'single']) }
 }
 
@@ -1022,7 +1079,7 @@ const NEBRASKA = {
 function nebraska(f: Figures): Worked {
   const rules = NEBRASKA
   const taxableIncome = atLeastZero(f.adjustedGrossIncome - rules.standardDeduction[f.status]) // line 14
-  const tax = atLeastZero(fromSchedule(taxableIncome, rules.brackets[f.status]) - rules.credit * people(f.status))
+  const tax = atLeastZero(fromSchedule(taxableIncome, rules.brackets[f.status]) - rules.credit * persons(f))
   return { taxableIncome, incomeTax: Math.min(tax, f.federalIncomeTax) } // line 35
 }
 
@@ -1030,6 +1087,8 @@ function nebraska(f: Figures): Worked {
 // file as two returns on the one form, each spouse with their own income,
 // deduction and $110 credit; a couple takes whichever way comes to less. The
 // credit never pays out, and a spouse's own credit cannot move to the other.
+// The credits for dependents are split between the two columns "in
+// increments of $110", so each goes where it is used.
 const DELAWARE = {
   standardDeduction: { single: 3_250, joint: 6_500, head: 3_250 },
   credit: 110,
@@ -1039,11 +1098,15 @@ const DELAWARE = {
 function delaware(f: Figures): Worked {
   const { standardDeduction, credit, brackets } = DELAWARE
   let taxableIncome = atLeastZero(f.adjustedGrossIncome - standardDeduction[f.status]) // line 23
-  let incomeTax = atLeastZero(fromSchedule(taxableIncome, brackets) - credit * people(f.status))
+  let incomeTax = atLeastZero(fromSchedule(taxableIncome, brackets) - credit * persons(f))
   if (f.status === 'joint' && f.spouseWages > 0) {
     const yours = atLeastZero(f.adjustedGrossIncome - f.spouseWages - standardDeduction.single)
     const theirs = atLeastZero(f.spouseWages - standardDeduction.single)
-    const apart = atLeastZero(fromSchedule(yours, brackets) - credit) + atLeastZero(fromSchedule(theirs, brackets) - credit)
+    const column = (income: number, forDependents: number) => atLeastZero(fromSchedule(income, brackets) - credit * (1 + forDependents))
+    let apart = Infinity
+    for (let inYours = 0; inYours <= f.dependents; inYours++) {
+      apart = Math.min(apart, column(yours, inYours) + column(theirs, f.dependents - inYours))
+    }
     if (apart < incomeTax) {
       taxableIncome = yours + theirs
       incomeTax = apart
@@ -1105,7 +1168,7 @@ function rhodeIsland(f: Figures): Worked {
   const income = f.adjustedGrossIncome // line 3
   const { over, step, kept } = rules.phaseOut
   const steps = Math.ceil(atLeastZero(inCents(income) - inCents(over)) / inCents(step))
-  const allowed = (kept[steps] ?? 0) * (rules.standardDeduction[f.status] + rules.exemption * people(f.status))
+  const allowed = (kept[steps] ?? 0) * (rules.standardDeduction[f.status] + rules.exemption * persons(f))
   const taxableIncome = atLeastZero(income - allowed) // line 7
   return { taxableIncome, incomeTax: fromSchedule(taxableIncome, rules.brackets) }
 }
@@ -1129,7 +1192,7 @@ const VERMONT = {
 
 function vermont(f: Figures): Worked {
   const rules = VERMONT
-  const taxableIncome = atLeastZero(f.adjustedGrossIncome - rules.standardDeduction[f.status] - rules.exemption * people(f.status)) // line 7
+  const taxableIncome = atLeastZero(f.adjustedGrossIncome - rules.standardDeduction[f.status] - rules.exemption * persons(f)) // line 7
   // Line 21. No self-employment tax means no Schedule SE.
   const contribution = f.halfOfSelfEmploymentTax > 0 ? rules.childCare.rate * rules.childCare.ofProfit * f.netProfit : 0
   return { taxableIncome, incomeTax: fromSchedule(taxableIncome, rules.brackets[f.status]) + contribution }
@@ -1150,7 +1213,7 @@ const WEST_VIRGINIA = {
 function westVirginia(f: Figures): Worked {
   const rules = WEST_VIRGINIA
   if (inCents(f.adjustedGrossIncome) <= inCents(rules.nothingUpTo)) return { taxableIncome: 0, incomeTax: 0 }
-  const taxableIncome = atLeastZero(f.adjustedGrossIncome - rules.exemption * people(f.status)) // line 7
+  const taxableIncome = atLeastZero(f.adjustedGrossIncome - rules.exemption * persons(f)) // line 7
   return { taxableIncome, incomeTax: fromSchedule(taxableIncome, rules.brackets) }
 }
 
@@ -1161,19 +1224,19 @@ function westVirginia(f: Figures): Worked {
 // couple who both have income file a combined return: a column each, with an
 // untaxed $10,000 each, and the deduction and the exemption divided between
 // the columns any way they choose. With one income, or a loss in one column,
-// there is one column. A head of family's exemption is $8,000 here: the
-// $1,500 for the dependent the status needs is left out with the other
-// amounts for dependents.
+// there is one column. A head of family's exemption is $8,000 before the
+// $1,500 for each dependent, the one the status needs among them.
 const MISSISSIPPI = {
   standardDeduction: { single: 2_300, joint: 4_600, head: 3_400 },
   exemption: { single: 6_000, joint: 12_000, head: 8_000 },
+  dependentExemption: 1_500,
   untaxed: 10_000,
   rate: 0.04,
-} satisfies { standardDeduction: ByStatus; exemption: ByStatus; untaxed: number; rate: number }
+} satisfies { standardDeduction: ByStatus; exemption: ByStatus; dependentExemption: number; untaxed: number; rate: number }
 
 function mississippi(f: Figures): Worked {
-  const { standardDeduction, exemption, untaxed, rate } = MISSISSIPPI
-  const allowed = standardDeduction[f.status] + exemption[f.status]
+  const { standardDeduction, exemption, dependentExemption, untaxed, rate } = MISSISSIPPI
+  const allowed = standardDeduction[f.status] + exemption[f.status] + dependentExemption * f.dependents
   const taxableIncome = atLeastZero(f.adjustedGrossIncome - allowed) // line 16
   let taxed = atLeastZero(taxableIncome - untaxed)
   const yours = f.adjustedGrossIncome - f.spouseWages
@@ -1221,7 +1284,8 @@ function northDakota(f: Figures): Worked {
 // New Mexico Form PIT-1: federal adjusted gross income less the federal
 // standard deduction and, at lower incomes, an exemption for each person that
 // shrinks as income rises and is gone past `upTo`. A head of household uses
-// the couple's steps and the couple's exemption lines.
+// the couple's steps and the couple's exemption lines. Line 13: a couple or
+// a head of household takes off $4,000 for each dependent after the first.
 const NEW_MEXICO = {
   exemption: {
     each: 2_500,
@@ -1229,6 +1293,7 @@ const NEW_MEXICO = {
     joint: { upTo: 55_000, over: 30_000, rate: 0.1 },
     head: { upTo: 55_000, over: 30_000, rate: 0.1 },
   },
+  dependentDeduction: 4_000,
   brackets: {
     single: [[0, 0, 0.015], [5_500, 82.5, 0.032], [16_500, 434.5, 0.043], [33_500, 1_165.5, 0.047], [66_500, 2_716.5, 0.049], [210_000, 9_748, 0.059]],
     joint: [[0, 0, 0.015], [8_000, 120, 0.032], [25_000, 664, 0.043], [50_000, 1_739, 0.047], [100_000, 4_089, 0.049], [315_000, 14_624, 0.059]],
@@ -1240,7 +1305,8 @@ function newMexico(f: Figures): Worked {
   const income = f.adjustedGrossIncome // line 9
   const { upTo, over, rate } = rules.exemption[f.status]
   const each = inCents(income) <= inCents(upTo) ? atLeastZero(rules.exemption.each - rate * atLeastZero(income - over)) : 0
-  const taxableIncome = atLeastZero(income - f.federalStandardDeduction - each * people(f.status)) // line 17
+  const forDependents = f.status === 'single' ? 0 : rules.dependentDeduction * atLeastZero(f.dependents - 1) // line 13
+  const taxableIncome = atLeastZero(income - f.federalStandardDeduction - each * persons(f) - forDependents) // line 17
   return { taxableIncome, incomeTax: fromSchedule(taxableIncome, rules.brackets[f.status === 'single' ? 'single' : 'joint']) }
 }
 
@@ -1262,7 +1328,7 @@ const HAWAII = {
 function hawaii(f: Figures): Worked {
   const rules = HAWAII
   const taxableIncome = atLeastZero(
-    f.adjustedGrossIncome - rules.standardDeduction[f.status] - rules.exemption * people(f.status) - f.federalTips, // line 28
+    f.adjustedGrossIncome - rules.standardDeduction[f.status] - rules.exemption * persons(f) - f.federalTips, // line 28
   )
   return { taxableIncome, incomeTax: fromSchedule(taxableIncome, rules.brackets[f.status]) }
 }
@@ -1279,7 +1345,7 @@ const OKLAHOMA = {
 
 function oklahoma(f: Figures): Worked {
   const rules = OKLAHOMA
-  const taxableIncome = atLeastZero(f.adjustedGrossIncome - rules.standardDeduction[f.status] - rules.exemption * people(f.status)) // line 13
+  const taxableIncome = atLeastZero(f.adjustedGrossIncome - rules.standardDeduction[f.status] - rules.exemption * persons(f)) // line 13
   return { taxableIncome, incomeTax: fromSchedule(taxableIncome, rules.brackets[f.status === 'single' ? 'single' : 'joint']) }
 }
 
@@ -1295,6 +1361,7 @@ const SOUTH_CAROLINA = {
     head: { whole: 22_500, over: 60_000, across: 82_500 },
   },
   cutStep: 10,
+  dependentExemption: 5_040, // Schedule ADJ line b
   // Printed as 5.21% of taxable income less 966 from 30,000.
   brackets: [
     [0, 0, 0.0199],
@@ -1308,7 +1375,7 @@ function southCarolina(f: Figures): Worked {
   const income = f.adjustedGrossIncome
   const { whole, over, across } = rules.deduction[f.status]
   const cut = Math.min(whole, Math.floor((whole * atLeastZero(income - over)) / across / rules.cutStep + 1e-9) * rules.cutStep)
-  const taxableIncome = atLeastZero(income - (whole - cut))
+  const taxableIncome = atLeastZero(income - (whole - cut) - rules.dependentExemption * f.dependents)
   const tax = fromSchedule(taxableIncome, rules.brackets)
 
   // Each spouse's earned income, the barber's after the deduction for half
@@ -1331,6 +1398,8 @@ const STATE_RULES = {
       rate: 0.025,
       standardDeduction: { single: 16_100, joint: 32_200, head: 24_150 },
       subtractsFederalTips: true,
+      // Form 140 line 49.
+      dependentCredit: { under17: 125, older: 25, over: { single: 200_000, joint: 400_000, head: 200_000 }, step: 1_000, lostPerStep: 0.05 },
     },
     CA: { ownWay: california },
     // Denver and a few other cities charge a flat monthly head tax.
@@ -1343,6 +1412,7 @@ const STATE_RULES = {
       rate: 0.0499,
       standardDeduction: { single: 15_000, joint: 30_000, head: 15_000 },
       subtractsTipsUpTo: 1_750,
+      dependent: { each: 5_000 }, // Form 500 line 14
     },
     // General excise tax on gross receipts, with a county surcharge.
     HI: { ownWay: hawaii, notInThisEstimate: ['hi-general-excise-tax'] },
@@ -1357,6 +1427,8 @@ const STATE_RULES = {
     IN: {
       rate: 0.0295,
       exemption: { each: 1_000 },
+      // "An additional $1,500 exemption is allowed for certain dependent children."
+      dependent: { child: 1_500 },
       subtractsFederalTips: true,
       notInThisEstimate: ['in-county-income-tax'],
     },
@@ -1385,6 +1457,13 @@ const STATE_RULES = {
     NC: {
       rate: 0.0399,
       standardDeduction: { single: 12_750, joint: 25_500, head: 19_125 },
+      // N.C. Gen. Stat. 105-153.5(a1), for each child the federal child tax
+      // credit is allowed for.
+      childDeduction: {
+        single: [[20_000, 3_000], [30_000, 2_500], [40_000, 2_000], [50_000, 1_500], [60_000, 1_000], [70_000, 500]],
+        joint: [[40_000, 3_000], [60_000, 2_500], [80_000, 2_000], [100_000, 1_500], [120_000, 1_000], [140_000, 500]],
+        head: [[30_000, 3_000], [45_000, 2_500], [60_000, 2_000], [75_000, 1_500], [90_000, 1_000], [105_000, 500]],
+      },
     },
     ND: { ownWay: northDakota },
     NE: { ownWay: nebraska },
@@ -1456,6 +1535,13 @@ export type StateInput = {
   wages: number
   spouseWages: number
   reportedTips: number
+  // Children under 17, and older ones (17 or 18, or students under 24).
+  children?: number
+  olderChildren?: number
+  // What the federal return took off its income tax for them, and the
+  // federal earned income credit.
+  federalChildTaxCredit?: number
+  federalEarnedIncomeCredit?: number
 }
 
 // The figures above, from one person's federal input and estimate, so a page
@@ -1477,6 +1563,10 @@ export function stateInputFrom(state: StateCode, input: FederalInput, federal: F
     wages: atLeastZero(input.ownWages ?? 0) + spouseWages,
     spouseWages,
     reportedTips: atLeastZero(input.reportedTips ?? 0),
+    children: input.children,
+    olderChildren: input.olderChildren,
+    federalChildTaxCredit: federal.childTaxCredit,
+    federalEarnedIncomeCredit: federal.earnedIncomeCredit,
   }
 }
 
@@ -1490,6 +1580,8 @@ export function estimateState(input: StateInput): StateEstimate {
   const rules: StateRules | undefined = STATE_RULES[input.year]?.[input.state]
   if (!rules) throw new RangeError(`No checked rules for ${input.state} in ${input.year}`)
 
+  const children = count('children', input.children)
+  const olderChildren = count('olderChildren', input.olderChildren)
   const figures: Figures = {
     status: input.filingStatus,
     adjustedGrossIncome: amount('federalAdjustedGrossIncome', input.federalAdjustedGrossIncome),
@@ -1503,6 +1595,11 @@ export function estimateState(input: StateInput): StateEstimate {
     federalBusinessIncomeDeduction: atLeastZero(amount('federalBusinessIncomeDeduction', input.federalBusinessIncomeDeduction)),
     reportedTips: atLeastZero(amount('reportedTips', input.reportedTips)),
     halfOfSelfEmploymentTax: atLeastZero(amount('halfOfSelfEmploymentTax', input.halfOfSelfEmploymentTax)),
+    children,
+    olderChildren,
+    dependents: children + olderChildren,
+    federalChildTaxCredit: atLeastZero(amount('federalChildTaxCredit', input.federalChildTaxCredit)),
+    federalEarnedIncomeCredit: atLeastZero(amount('federalEarnedIncomeCredit', input.federalEarnedIncomeCredit)),
   }
 
   const worked = 'ownWay' in rules ? rules.ownWay(figures) : oneRate(rules, figures)
@@ -1520,10 +1617,21 @@ function oneRate(rules: OneRate, f: Figures): Worked {
   const limit = rules.exemption?.notAbove?.[f.status]
   const exemptions =
     rules.exemption && (limit === undefined || inCents(f.adjustedGrossIncome) <= inCents(limit))
-      ? rules.exemption.each * people(f.status)
+      ? rules.exemption.each * persons(f)
       : 0
+  const perChild = rules.childDeduction?.[f.status].find(([upTo]) => inCents(f.adjustedGrossIncome) <= inCents(upTo))?.[1] ?? 0
+  const forDependents = (rules.dependent?.each ?? 0) * f.dependents + (rules.dependent?.child ?? 0) * f.dependents + perChild * f.children
 
-  const taxableIncome = atLeastZero(income - tips - standardDeduction - exemptions)
+  const taxableIncome = atLeastZero(income - tips - standardDeduction - exemptions - forDependents)
 
-  return { taxableIncome, incomeTax: taxableIncome * rules.rate }
+  let credit = 0
+  if (rules.dependentCredit) {
+    const { under17, older, over, step, lostPerStep } = rules.dependentCredit
+    const steps = Math.ceil(atLeastZero(inCents(f.adjustedGrossIncome) - inCents(over[f.status])) / inCents(step))
+    // Worked in hundredths, so that 1 less 19 steps of 0.05 is 0.05 exactly.
+    const kept = atLeastZero(100 - Math.round(lostPerStep * 100) * steps) / 100
+    credit = (under17 * f.children + older * f.olderChildren) * kept
+  }
+
+  return { taxableIncome, incomeTax: atLeastZero(taxableIncome * rules.rate - credit) }
 }

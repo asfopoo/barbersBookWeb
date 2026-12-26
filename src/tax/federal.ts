@@ -1,7 +1,19 @@
 // Federal tax estimate for a self-employed barber. An estimate, not tax advice:
 // it follows the worksheet the IRS gives for estimates (Form 1040-ES) and the
 // forms that feed it, and leaves out everything a barber's own return may add
-// (credits, itemized deductions, retirement and health insurance deductions).
+// (itemized deductions, retirement and health insurance deductions, and every
+// credit but the three for children below).
+//
+// Children: the child tax credit, the credit for other dependents and the
+// additional child tax credit follow Schedule 8812 line by line; the earned
+// income credit follows section 32 of the Internal Revenue Code with the
+// year's amounts. Left out: the earned income credit of a filer with no
+// child (it depends on the filer's age, which nothing here knows), the credit
+// for child care costs, and the table the IRS prints for the earned income
+// credit, which goes by $50 steps of income and can differ from the formula
+// by a few dollars. The estimate takes it that each child lived with the
+// filer for more than half the year and has a Social Security number, and
+// that there is no investment income.
 //
 // Every figure below was read from the IRS documents named beside it. The
 // quotes are kept in big-bets-research/job1-tax/notes-part2-federal-facts-2026.md.
@@ -34,6 +46,22 @@ type YearRules = {
   businessIncomePhaseIn: Record<FilingStatus, number>
   businessIncomeMinimum: number
   businessIncomeMinimumNeeds: number
+  // Schedule 8812
+  childTaxCredit: number
+  otherDependentCredit: number
+  childCreditPhaseOutOver: Record<FilingStatus, number>
+  childCreditPhaseOutStep: number
+  childCreditPhaseOutPerStep: number
+  childCreditPaidOutUpTo: number
+  childCreditEarnedIncomeOver: number
+  childCreditEarnedIncomeRate: number
+  // Schedule 8812 Part II-B, for three or more children
+  taxesPaidRouteFromChildren: number
+  employeeSocialSecurityRate: number
+  employeeMedicareRate: number
+  // Section 32: by the number of children, one, two, and three or more
+  earnedIncomeCredit: readonly EarnedIncomeCreditRow[]
+  earnedIncomeCreditPhaseOutOver: Record<FilingStatus, number>
   // Form 1040-ES
   estimateDue: readonly [string, string, string, string]
   estimateNotNeededUnder: number
@@ -41,6 +69,10 @@ type YearRules = {
   estimateHigherIncomeOver: number
   estimateHigherIncomeShare: number
 }
+
+// The credit is `rate` times earned income, `most` at the top, and loses
+// `lost` of each dollar of income over the line for the filing status.
+type EarnedIncomeCreditRow = { rate: number; most: number; lost: number }
 
 const RULES: Record<2026, YearRules> = {
   2026: {
@@ -93,6 +125,26 @@ const RULES: Record<2026, YearRules> = {
     businessIncomePhaseIn: { single: 75_000, joint: 150_000, head: 75_000 },
     businessIncomeMinimum: 400, // Form 8995 line 16, new for 2026
     businessIncomeMinimumNeeds: 1_000,
+    childTaxCredit: 2_200, // Schedule 8812 line 5; Rev. Proc. 2025-32, 4.05(1)
+    otherDependentCredit: 500, // line 7
+    childCreditPhaseOutOver: { single: 200_000, joint: 400_000, head: 200_000 }, // line 9
+    childCreditPhaseOutStep: 1_000, // line 10
+    childCreditPhaseOutPerStep: 50, // line 11: 5%
+    childCreditPaidOutUpTo: 1_700, // line 16b; Rev. Proc. 2025-32, 4.05(2)
+    childCreditEarnedIncomeOver: 2_500, // line 19
+    childCreditEarnedIncomeRate: 0.15, // line 20
+    taxesPaidRouteFromChildren: 3, // "On line 16b, is the amount $5,100 or more?"
+    employeeSocialSecurityRate: 0.062, // Form W-2 box 4
+    employeeMedicareRate: 0.0145, // Form W-2 box 6
+    // Rev. Proc. 2025-32, 4.06(1): the maximum credits (reached at 13,020 of
+    // earned income with one child, 18,290 with more) and the threshold
+    // phaseout amounts. The rates are section 32(b)(1).
+    earnedIncomeCredit: [
+      { rate: 0.34, most: 4_427, lost: 0.1598 },
+      { rate: 0.4, most: 7_316, lost: 0.2106 },
+      { rate: 0.45, most: 8_231, lost: 0.2106 },
+    ],
+    earnedIncomeCreditPhaseOutOver: { single: 23_890, joint: 31_160, head: 23_890 },
     estimateDue: ['2026-04-15', '2026-06-15', '2026-09-15', '2027-01-15'],
     estimateNotNeededUnder: 1_000,
     estimateShareOfThisYear: 0.9,
@@ -119,6 +171,12 @@ export type FederalInput = {
   // A spouse's wages on a joint return. The Social Security limit is per
   // person, so these do not touch the barber's.
   spouseWages?: number
+  // Children under 17 at the end of the year: the child tax credit.
+  children?: number
+  // Children who are 17 or 18, or full-time students under 24: the smaller
+  // credit for other dependents. Both kinds count for the earned income
+  // credit.
+  olderChildren?: number
 }
 
 export type FederalEstimate = {
@@ -131,7 +189,17 @@ export type FederalEstimate = {
   tipsDeduction: number
   businessIncomeDeduction: number
   taxableIncome: number
+  // The tax on taxable income, before any credit (Form 1040 line 16).
   incomeTax: number
+  // What the child tax credit and the credit for other dependents take off
+  // that tax (line 19). Never more than the tax.
+  childTaxCredit: number
+  // The part of the child tax credit that is paid even with no income tax to
+  // take it from (line 28), and the earned income credit (line 27a).
+  additionalChildTaxCredit: number
+  earnedIncomeCredit: number
+  // Self-employment tax and income tax, less the three credits. Below zero
+  // when the credits that are paid out come to more than the tax.
   totalTax: number
 }
 
@@ -147,6 +215,13 @@ export const inCents = (n: number) => Math.round(n * 100)
 export function amount(name: string, value: number | undefined): number {
   if (value === undefined) return 0
   if (!Number.isFinite(value)) throw new RangeError(`${name} must be a number`)
+  return value
+}
+
+// A count of people: a whole number from zero up. A missing count is zero.
+export function count(name: string, value: number | undefined): number {
+  if (value === undefined) return 0
+  if (!Number.isInteger(value) || value < 0) throw new RangeError(`${name} must be a whole number, zero or more`)
   return value
 }
 
@@ -169,6 +244,8 @@ export function estimateFederal(input: FederalInput): FederalEstimate {
   const spouseWages = status === 'joint' ? givenSpouseWages : 0
   const wages = ownWages + spouseWages
   const reportedTips = atLeastZero(amount('reportedTips', input.reportedTips))
+  const children = count('children', input.children)
+  const olderChildren = count('olderChildren', input.olderChildren)
 
   // Schedule SE. Tips stay in: the deduction for tips comes later and does not
   // lower this tax.
@@ -218,6 +295,48 @@ export function estimateFederal(input: FederalInput): FederalEstimate {
   const taxableIncome = atLeastZero(beforeBusinessIncomeDeduction - businessIncomeDeduction)
   const incomeTax = fromSchedule(taxableIncome, rules.brackets[status])
 
+  // Schedule 8812 Part I. Line 13, the limit, is the income tax: this estimate
+  // has no other credit to take off first.
+  const overLimit = atLeastZero(adjustedGrossIncome - rules.childCreditPhaseOutOver[status])
+  const childCreditBeforeLimit = atLeastZero(
+    rules.childTaxCredit * children +
+      rules.otherDependentCredit * olderChildren -
+      rules.childCreditPhaseOutPerStep * Math.ceil(inCents(overLimit) / inCents(rules.childCreditPhaseOutStep)),
+  )
+  const childTaxCredit = Math.min(childCreditBeforeLimit, incomeTax)
+
+  // The Earned Income Worksheet of Schedule 8812 and Worksheet B of the
+  // earned income credit come to the same figure for a barber: wages and the
+  // business's profit or loss, less the deduction for half of
+  // self-employment tax. Deducted tips stay in.
+  const earnedIncome = atLeastZero(wages + netProfit - halfOfSelfEmploymentTax)
+
+  // Section 32, for a filer with a child. The income that shrinks the credit
+  // is adjusted gross income or earned income, whichever is more.
+  const row = rules.earnedIncomeCredit[Math.min(children + olderChildren, rules.earnedIncomeCredit.length) - 1]
+  const earnedIncomeCredit = row
+    ? atLeastZero(
+        Math.min(row.most, row.rate * earnedIncome) -
+          row.lost * atLeastZero(Math.max(adjustedGrossIncome, earnedIncome) - rules.earnedIncomeCreditPhaseOutOver[status]),
+      )
+    : 0
+
+  // Schedule 8812 Part II-A: what the income tax did not take up, to $1,700 a
+  // child, held to 15% of earned income over $2,500. Part II-B: with three or
+  // more children, Social Security and Medicare taxes paid less the earned
+  // income credit count in place of the 15% when they come to more. Additional
+  // Medicare Tax taken from wages is left out of line 21.
+  const leftOver = childCreditBeforeLimit - childTaxCredit
+  const paidOutAtMost = Math.min(leftOver, rules.childCreditPaidOutUpTo * children)
+  let allowedByIncome = rules.childCreditEarnedIncomeRate * atLeastZero(earnedIncome - rules.childCreditEarnedIncomeOver)
+  if (children >= rules.taxesPaidRouteFromChildren && allowedByIncome < paidOutAtMost) {
+    const fromWages = (pay: number) =>
+      rules.employeeSocialSecurityRate * Math.min(pay, rules.socialSecurityWageBase) + rules.employeeMedicareRate * pay
+    const taxesPaid = fromWages(ownWages) + fromWages(spouseWages) + halfOfSelfEmploymentTax
+    allowedByIncome = Math.max(allowedByIncome, atLeastZero(taxesPaid - earnedIncomeCredit))
+  }
+  const additionalChildTaxCredit = Math.min(paidOutAtMost, allowedByIncome)
+
   return {
     socialSecurityTax,
     medicareTax,
@@ -229,7 +348,11 @@ export function estimateFederal(input: FederalInput): FederalEstimate {
     businessIncomeDeduction,
     taxableIncome,
     incomeTax,
-    totalTax: incomeTax + selfEmploymentTax + additionalMedicareTax,
+    childTaxCredit,
+    additionalChildTaxCredit,
+    earnedIncomeCredit,
+    totalTax:
+      incomeTax - childTaxCredit + selfEmploymentTax + additionalMedicareTax - additionalChildTaxCredit - earnedIncomeCredit,
   }
 }
 

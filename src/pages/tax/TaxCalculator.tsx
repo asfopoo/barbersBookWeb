@@ -4,6 +4,7 @@ import { TAX_COPY } from '../../i18n/tax'
 import { track } from '../../lib/analytics'
 import { STARTING_ANSWERS, calculatorView, type Answers } from '../../tax/calculatorView'
 import type { FilingStatus } from '../../tax/federal'
+import { stateFacts } from '../../tax/facts'
 import { statePage, type TaxLang } from '../../tax/pages'
 import type { StateCode } from '../../tax/state'
 import { dollars } from './money'
@@ -19,6 +20,9 @@ const HINT = 'mt-2 text-[13px] leading-relaxed text-zinc-400'
 const NOTE = 'mt-5 text-sm leading-relaxed text-zinc-400'
 
 const STATUSES: FilingStatus[] = ['single', 'joint', 'head']
+
+// More children than this and the page stops counting up.
+const MOST_CHILDREN = 12
 
 function MoneyField({ label, hint, note, value, onChange }: { label: string; hint?: string; note?: string; value: string; onChange: (value: string) => void }) {
   const id = useId()
@@ -48,6 +52,48 @@ function MoneyField({ label, hint, note, value, onChange }: { label: string; hin
         </p>
       )}
       {note && <p className={`${HINT} text-[#ffd591]`}>{note}</p>}
+    </div>
+  )
+}
+
+// A count set with two buttons, so nothing is typed.
+function CountField({
+  label,
+  hint,
+  value,
+  fewer,
+  more,
+  onChange,
+}: {
+  label: string
+  hint: string
+  value: number
+  fewer: string
+  more: string
+  onChange: (value: number) => void
+}) {
+  const id = useId()
+  const button =
+    'flex h-11 w-11 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04] font-display text-xl font-semibold text-white transition hover:bg-white/[0.1] disabled:opacity-30 disabled:hover:bg-white/[0.04]'
+  return (
+    <div className="flex items-start justify-between gap-4">
+      <div className="min-w-0">
+        <p id={id} className="text-sm font-medium text-zinc-200">
+          {label}
+        </p>
+        <p className="mt-1 text-[13px] leading-relaxed text-zinc-400">{hint}</p>
+      </div>
+      <div className="flex shrink-0 items-center gap-2" role="group" aria-labelledby={id}>
+        <button type="button" className={button} aria-label={fewer} disabled={value <= 0} onClick={() => onChange(value - 1)}>
+          {'\u2212'}
+        </button>
+        <output className="w-7 text-center font-display text-lg font-semibold tabular-nums text-white" aria-live="polite">
+          {value}
+        </output>
+        <button type="button" className={button} aria-label={more} disabled={value >= MOST_CHILDREN} onClick={() => onChange(value + 1)}>
+          +
+        </button>
+      </div>
     </div>
   )
 }
@@ -85,6 +131,11 @@ export default function TaxCalculator({ code, lang, initial = STARTING_ANSWERS }
 
   const view = calculatorView(code, answers)
   const joint = answers.filingStatus === 'joint'
+  const back = view.totalTax < -0.5
+  // Who is owed what is spelled out when paychecks covered part of the tax,
+  // and when the IRS part comes back, with or without tax owed to the state.
+  const saysWhatIsLeft = view.withheld > 0 || view.leftToPay.federal < -0.5
+  const parentCredits = view.dependents > 0 ? stateFacts(code, lang).parentCredits : undefined
 
   const planNotes: string[] = [t.plan.federal[view.plan.federal]]
   if (view.incomeTaxState) planNotes.push(t.plan.state[view.plan.state](name))
@@ -131,6 +182,26 @@ export default function TaxCalculator({ code, lang, initial = STARTING_ANSWERS }
           onChange={set('tips')}
         />
 
+        <div className="space-y-6 border-t border-white/[0.07] pt-6">
+          <CountField
+            label={t.form.children}
+            hint={t.form.childrenHint}
+            value={answers.children}
+            fewer={t.form.oneFewer(t.form.children)}
+            more={t.form.oneMore(t.form.children)}
+            onChange={set('children')}
+          />
+          <CountField
+            label={t.form.olderChildren}
+            hint={t.form.olderChildrenHint}
+            value={answers.olderChildren}
+            fewer={t.form.oneFewer(t.form.olderChildren)}
+            more={t.form.oneMore(t.form.olderChildren)}
+            onChange={set('olderChildren')}
+          />
+          {answers.filingStatus === 'single' && view.dependents > 0 && <p className="text-[13px] leading-relaxed text-[#ffd591]">{t.form.singleParent}</p>}
+        </div>
+
         <div className="border-t border-white/[0.07] pt-6">
           <label htmlFor={jobId} className="flex cursor-pointer items-start gap-3">
             <input
@@ -161,23 +232,32 @@ export default function TaxCalculator({ code, lang, initial = STARTING_ANSWERS }
 
       <div className="min-w-0 space-y-6" aria-live="polite">
         <div className={CARD}>
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-zinc-500">{t.result.total}</p>
-          <p className="mt-3 font-display text-[clamp(3rem,8vw,4.5rem)] font-extrabold leading-none tracking-[-0.04em] text-white tabular-nums">{dollars(view.totalTax)}</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-zinc-500">{back ? t.result.totalBack : t.result.total}</p>
+          <p
+            className={`mt-3 font-display text-[clamp(3rem,8vw,4.5rem)] font-extrabold leading-none tracking-[-0.04em] tabular-nums ${back ? 'text-[#30d158]' : 'text-white'}`}
+          >
+            {dollars(view.totalTax)}
+          </p>
+          {back && <p className="mt-4 text-[15px] leading-relaxed text-zinc-300">{t.result.backNote}</p>}
           <ul className="mt-6 divide-y divide-white/[0.07] border-t border-white/[0.07]">
             <Line label={t.result.selfEmployment} note={t.result.selfEmploymentNote} amount={view.selfEmploymentTax} />
             <Line label={t.result.federalIncome} amount={view.federalIncomeTax} />
+            {view.childTaxCredit > 0 && <Line label={t.result.childTaxCredit} note={t.result.childTaxCreditNote} amount={view.childTaxCredit} minus />}
+            {view.earnedIncomeCredit > 0 && (
+              <Line label={t.result.earnedIncomeCredit} note={t.result.earnedIncomeCreditNote} amount={view.earnedIncomeCredit} minus />
+            )}
             {view.additionalMedicareTax > 0 && <Line label={t.result.additionalMedicare} note={t.result.additionalMedicareNote} amount={view.additionalMedicareTax} />}
             <Line label={t.result.stateIncome(name)} note={view.incomeTaxState ? undefined : t.result.noIncomeTax(name)} amount={view.stateIncomeTax} />
             {view.withheld > 0 && (
               <>
-                <Line label={t.result.sum} amount={view.totalTax} strong />
+                <Line label={t.result.sum} amount={view.totalTax} minus={back} strong />
                 <Line label={t.result.withheld} amount={view.withheld} minus />
               </>
             )}
           </ul>
-          {view.withheld > 0 && (
+          {saysWhatIsLeft && (
             <p className={NOTE}>
-              {t.result.left(part(view.leftToPay.federal), view.incomeTaxState ? { name, ...part(view.leftToPay.state) } : null)}
+              {t.result.left(part(view.leftToPay.federal), view.incomeTaxState && Math.abs(view.leftToPay.state) >= 0.5 ? { name, ...part(view.leftToPay.state) } : null)}
             </p>
           )}
         </div>
@@ -204,6 +284,10 @@ export default function TaxCalculator({ code, lang, initial = STARTING_ANSWERS }
               <Icon name="arrow" className="h-4 w-4 transition group-hover:translate-x-0.5" />
             </a>
           </div>
+        )}
+
+        {!view.putAway && view.dependents > 0 && view.profit > 0 && (
+          <p className="rounded-2xl border border-white/10 bg-white/[0.04] px-5 py-4 text-[15px] leading-relaxed text-zinc-300">{t.putAway.noneWithChildren}</p>
         )}
 
         {view.tipsDeduction > 0 && (
@@ -256,7 +340,9 @@ export default function TaxCalculator({ code, lang, initial = STARTING_ANSWERS }
         <div className={CARD}>
           <h2 className={CARD_HEADING}>{t.notIn.heading}</h2>
           <ul className="mt-4 list-disc space-y-2 pl-5 text-[15px] leading-relaxed text-zinc-400 marker:text-zinc-600">
-            <li>{t.notIn.dependents}</li>
+            <li>{view.dependents > 0 ? t.notIn.withChildren : t.notIn.noChildren}</li>
+            {parentCredits && <li>{t.notIn.stateParentCredits(parentCredits, name)}</li>}
+            <li>{t.notIn.otherDependents}</li>
             <li>{t.notIn.itemized}</li>
             {view.notInThisEstimate.map((tax) => (
               <li key={tax}>{t.notIn.other[tax]}</li>

@@ -36,13 +36,26 @@ const en: TaxCopy = {
     federalWithheldHint: 'Box 2 of the W-2. Add both of yours if you file together.',
     stateWithheld: 'State income tax taken out of paychecks',
     stateWithheldHint: 'Box 17 of the W-2.',
+    children: 'Children under 17',
+    childrenHint: 'At the end of 2026. Count children who lived with you for more than half the year and have a Social Security number.',
+    olderChildren: 'Children 17 or 18, or students under 24',
+    olderChildrenHint: 'They bring a smaller credit.',
+    singleParent: 'An unmarried parent who pays most of the cost of the home usually files as head of household, which has lower rates.',
+    oneFewer: (label) => `One fewer: ${label}`,
+    oneMore: (label) => `One more: ${label}`,
   },
 
   result: {
     total: 'Estimated tax for 2026',
+    totalBack: 'Estimated for 2026: money back',
+    backNote: 'On these numbers your credits come to more than your tax for the year.',
     selfEmployment: 'Self-employment tax',
     selfEmploymentNote: 'Social Security and Medicare on what you kept',
     federalIncome: 'Federal income tax',
+    childTaxCredit: 'Child tax credit',
+    childTaxCreditNote: 'Up to $2,200 for each child under 17 and $500 for an older one',
+    earnedIncomeCredit: 'Earned income credit',
+    earnedIncomeCreditNote: 'For working parents on a low or middle income',
     additionalMedicare: 'Additional Medicare tax',
     additionalMedicareNote: 'On high earnings',
     stateIncome: (state) => `${state} income tax`,
@@ -63,6 +76,7 @@ const en: TaxCopy = {
     appBefore: "Barber's Book keeps a running estimate of what to put away, from every cut you log. Set your tax rate to ",
     appAfter: ' in the app and the number stays current all year. The tax estimate is on the free plan.',
     cta: "Get Barber's Book",
+    noneWithChildren: 'Nothing to put away on these numbers: the credits for your children come to more than the tax your business adds.',
   },
 
   tipsLine: (amount) =>
@@ -93,8 +107,13 @@ const en: TaxCopy = {
 
   notIn: {
     heading: 'Not in this estimate',
-    dependents: 'Children and other dependents. Parents usually owe less than this.',
-    itemized: 'Itemized deductions and tax credits.',
+    noChildren: 'The earned income credit for a filer with no children, which depends on your age. On a low income you may owe less than this.',
+    withChildren:
+      'The credits for children are worked as if you and each child have a Social Security number. Without one, some or all of them do not apply.',
+    otherDependents: 'Dependents who are not your children, and the credit for child care costs.',
+    stateParentCredits: (credits, state) =>
+      `${credits[0].toUpperCase()}${credits.slice(1)}. A parent on a low or middle income may owe ${state} less than this.`,
+    itemized: 'Itemized deductions and other tax credits.',
     penalty: 'Any penalty for not paying ahead during 2026.',
     payments: 'Estimated payments you already sent in for 2026.',
     other: {
@@ -124,11 +143,13 @@ const en: TaxCopy = {
   facts: {
     heading: (state) => `How ${state} taxes a self-employed barber in 2026`,
     examplesHeading: (state) => `What a single barber with no other income owes in ${state}`,
-    examples: { kept: 'Kept', federal: 'Federal', total: 'Total', putAway: 'Put away' },
+    parentExamplesHeading: (state) => `What a single parent with two children under 17 owes in ${state}`,
+    examples: { kept: 'Kept', federal: 'Federal', total: 'Total', putAway: 'Put away', back: (amount) => `${amount} back` },
     sourcesHeading: 'Where the numbers come from',
     federalSources: [
       'IRS Form 1040-ES for 2026 and Schedule SE',
-      'IRS Revenue Procedure 2025-32 (2026 brackets and deductions)',
+      'IRS Revenue Procedure 2025-32 (2026 brackets, deductions and credits)',
+      'IRS Schedule 8812 for 2026 and its instructions (credits for children)',
       'Internal Revenue Code section 6654 (paying ahead)',
     ],
   },
