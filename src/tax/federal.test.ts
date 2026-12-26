@@ -320,3 +320,148 @@ describe('the payment plan for 2027, from 2026 figures', () => {
     expect(() => nextYearPayments({ year: 2026, totalTax: 5_000, adjustedGrossIncome: NaN })).toThrow(RangeError)
   })
 })
+
+// Children. Worked from the draft 2026 Schedule 8812 ("Created 4/24/26": $2,200
+// a child under 17, $500 for another dependent, 5% of the income over
+// $200,000 or $400,000 taken up to the next $1,000, $1,700 a child paid out
+// at 15% of earned income over $2,500), its draft instructions of August 18,
+// 2026 (the Earned Income Worksheet: wages plus Schedule C profit less
+// Schedule 1 line 15) and Rev. Proc. 2025-32 section .06 (the earned income
+// credit amounts for 2026).
+describe('credits for children, 2026', () => {
+  test('take the child tax credit off the income tax and pay out the rest up to $1,700 a child', () => {
+    // Head of household, 60,000 of profit: income tax 2,680.67. Two children:
+    // 4,400, of which 2,680.67 is used and 1,719.33 is left; 2 x 1,700 allows it.
+    const r = estimateFederal({ year: 2026, filingStatus: 'head', netProfit: 60_000, children: 2 })
+
+    expect(cents(r.incomeTax)).toBe(2680.67)
+    expect(cents(r.childTaxCredit)).toBe(2680.67)
+    expect(cents(r.additionalChildTaxCredit)).toBe(1719.33)
+  })
+
+  test('add the earned income credit, which shrinks as income rises', () => {
+    // Earned income and adjusted gross income are both 55,761.14. Two
+    // children: 7,316 less 21.06% of what is over 23,890.
+    const r = estimateFederal({ year: 2026, filingStatus: 'head', netProfit: 60_000, children: 2 })
+
+    expect(cents(r.earnedIncomeCredit)).toBe(603.94)
+    // 8,477.73 + 2,680.67 - 2,680.67 - 1,719.33 - 603.94
+    expect(cents(r.totalTax)).toBe(6154.46)
+  })
+
+  test('leave the tax as it was for a filer without children', () => {
+    const r = estimateFederal({ year: 2026, filingStatus: 'head', netProfit: 60_000 })
+
+    expect(r.childTaxCredit).toBe(0)
+    expect(r.additionalChildTaxCredit).toBe(0)
+    expect(r.earnedIncomeCredit).toBe(0)
+    expect(cents(r.totalTax)).toBe(11158.4)
+  })
+
+  test('count $500 for an older child, none of it paid out', () => {
+    // One child of 17: 500 off 2,680.67 of income tax. One child's earned
+    // income credit is gone by 51,593 of income.
+    const older = estimateFederal({ year: 2026, filingStatus: 'head', netProfit: 60_000, olderChildren: 1 })
+    expect(cents(older.childTaxCredit)).toBe(500)
+    expect(older.additionalChildTaxCredit).toBe(0)
+    expect(older.earnedIncomeCredit).toBe(0)
+    expect(cents(older.totalTax)).toBe(10658.4)
+
+    // A couple, 80,000 of profit, one of each: 2,200 + 500 against 3,550.23
+    const both = estimateFederal({ year: 2026, filingStatus: 'joint', netProfit: 80_000, children: 1, olderChildren: 1 })
+    expect(cents(both.childTaxCredit)).toBe(2700)
+    expect(cents(both.totalTax)).toBe(12153.87)
+  })
+
+  test('pay out no more than 15% of earned income over $2,500', () => {
+    // 12,000 of profit: earned income 11,152.23, no income tax. One child:
+    // 15% of 8,652.23 is 1,297.83, under the 1,700. Earned income credit: 34%
+    // of 11,152.23.
+    const r = estimateFederal({ year: 2026, filingStatus: 'head', netProfit: 12_000, children: 1 })
+
+    expect(r.childTaxCredit).toBe(0)
+    expect(cents(r.additionalChildTaxCredit)).toBe(1297.83)
+    expect(cents(r.earnedIncomeCredit)).toBe(3791.76)
+    // More comes back than the 1,695.55 of self-employment tax.
+    expect(cents(r.totalTax)).toBe(-3394.05)
+  })
+
+  test('pay out nothing on earned income of $2,500 or less', () => {
+    const r = estimateFederal({ year: 2026, filingStatus: 'head', netProfit: 2_000, children: 1 })
+
+    expect(r.additionalChildTaxCredit).toBe(0)
+    // 34% of 1,858.70
+    expect(cents(r.earnedIncomeCredit)).toBe(631.96)
+  })
+
+  test('cut the child tax credit by $50 for each $1,000, or part of it, over the limit', () => {
+    // A couple at 401,061.14: 1,061.14 over counts as 2,000, so 100 comes off.
+    const couple = estimateFederal({ year: 2026, filingStatus: 'joint', netProfit: 60_000, spouseWages: 345_300, children: 1 })
+    expect(cents(couple.childTaxCredit)).toBe(2100)
+
+    // Single at 235,213.31: 35,213.31 over counts as 36,000, so 1,800 comes off.
+    const single = estimateFederal({ year: 2026, filingStatus: 'single', netProfit: 250_000, children: 1 })
+    expect(cents(single.childTaxCredit)).toBe(400)
+    expect(single.additionalChildTaxCredit).toBe(0)
+  })
+
+  test("use a couple's higher line for the earned income credit, and the three-child amount", () => {
+    // 40,000 of profit: 37,174.09. Three children: 8,231 less 21.06% of what
+    // is over 31,160. Income tax 397.93 takes that much of the 6,600; 3 x
+    // 1,700 is paid out, since 15% of 34,674.09 is more.
+    const r = estimateFederal({ year: 2026, filingStatus: 'joint', netProfit: 40_000, children: 3 })
+
+    expect(cents(r.earnedIncomeCredit)).toBe(6964.43)
+    expect(cents(r.childTaxCredit)).toBe(397.93)
+    expect(cents(r.additionalChildTaxCredit)).toBe(5100)
+    expect(cents(r.totalTax)).toBe(-6412.61)
+  })
+
+  test('count an older child for the earned income credit', () => {
+    const one = estimateFederal({ year: 2026, filingStatus: 'head', netProfit: 30_000, children: 1 })
+    const two = estimateFederal({ year: 2026, filingStatus: 'head', netProfit: 30_000, children: 1, olderChildren: 1 })
+    const same = estimateFederal({ year: 2026, filingStatus: 'head', netProfit: 30_000, children: 2 })
+
+    expect(two.earnedIncomeCredit).toBeGreaterThan(one.earnedIncomeCredit)
+    // 7,316 less 21.06% of what 27,880.57 is over 23,890
+    expect(cents(two.earnedIncomeCredit)).toBe(6475.59)
+    expect(two.earnedIncomeCredit).toBe(same.earnedIncomeCredit)
+  })
+
+  test('with three children, allow Social Security and Medicare taxes paid, less the earned income credit, when that is more', () => {
+    // Schedule 8812 Part II-B. A spouse's 250,000 of wages against a business
+    // loss of 220,000 leaves 30,000 earned: 15% of 27,500 is 4,125, under the
+    // 5,100. Taxes taken from the wages, 11,439 + 3,625, less the 8,231
+    // earned income credit, are 6,833, so the whole 5,100 is paid.
+    const r = estimateFederal({ year: 2026, filingStatus: 'joint', netProfit: -220_000, spouseWages: 250_000, children: 3 })
+
+    expect(cents(r.earnedIncomeCredit)).toBe(8231)
+    expect(cents(r.additionalChildTaxCredit)).toBe(5100)
+  })
+
+  test('give no earned income credit without a child, since that one depends on age', () => {
+    const r = estimateFederal({ year: 2026, filingStatus: 'single', netProfit: 12_000 })
+
+    expect(r.earnedIncomeCredit).toBe(0)
+    expect(cents(r.totalTax)).toBe(1695.55)
+  })
+
+  test('refuse a number of children that is not a whole number from zero up', () => {
+    const base = { year: 2026, filingStatus: 'head', netProfit: 60_000 } as const
+
+    expect(() => estimateFederal({ ...base, children: -1 })).toThrow(RangeError)
+    expect(() => estimateFederal({ ...base, children: 1.5 })).toThrow(RangeError)
+    expect(() => estimateFederal({ ...base, olderChildren: Number.NaN })).toThrow(RangeError)
+  })
+})
+
+describe('the plan for the year after, with credits', () => {
+  test('asks for nothing when the credits come to more than the tax', () => {
+    const r = estimateFederal({ year: 2026, filingStatus: 'head', netProfit: 30_000, children: 2 })
+    // 4,238.86 + 298.45 - 298.45 - 3,400 - 6,475.59
+    expect(cents(r.totalTax)).toBe(-5636.72)
+
+    const plan = nextYearPayments({ year: 2026, totalTax: r.totalTax, adjustedGrossIncome: r.adjustedGrossIncome })
+    expect(plan.required).toBe(false)
+  })
+})
