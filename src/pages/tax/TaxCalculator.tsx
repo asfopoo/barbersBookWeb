@@ -132,6 +132,9 @@ export default function TaxCalculator({ code, lang, initial = STARTING_ANSWERS }
   const view = calculatorView(code, answers)
   const joint = answers.filingStatus === 'joint'
   const back = view.totalTax < -0.5
+  // Who is owed what is spelled out when paychecks covered part of the tax,
+  // and when the IRS part comes back, with or without tax owed to the state.
+  const saysWhatIsLeft = view.withheld > 0 || view.leftToPay.federal < -0.5
   const parentCredits = view.dependents > 0 ? stateFacts(code, lang).parentCredits : undefined
 
   const planNotes: string[] = [t.plan.federal[view.plan.federal]]
@@ -252,9 +255,9 @@ export default function TaxCalculator({ code, lang, initial = STARTING_ANSWERS }
               </>
             )}
           </ul>
-          {view.withheld > 0 && (
+          {saysWhatIsLeft && (
             <p className={NOTE}>
-              {t.result.left(part(view.leftToPay.federal), view.incomeTaxState ? { name, ...part(view.leftToPay.state) } : null)}
+              {t.result.left(part(view.leftToPay.federal), view.incomeTaxState && Math.abs(view.leftToPay.state) >= 0.5 ? { name, ...part(view.leftToPay.state) } : null)}
             </p>
           )}
         </div>

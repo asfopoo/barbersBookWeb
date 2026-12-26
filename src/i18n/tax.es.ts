@@ -50,8 +50,7 @@ const es: TaxCopy = {
   result: {
     total: 'Impuesto estimado de 2026',
     totalBack: 'Estimado de 2026: dinero a tu favor',
-    backNote:
-      'Con estos números, tus créditos suman más que tu impuesto del año. La diferencia te llegaría después de presentar tu declaración.',
+    backNote: 'Con estos números, tus créditos suman más que tu impuesto del año.',
     selfEmployment: 'Impuesto sobre el trabajo por cuenta propia',
     selfEmploymentNote: 'Seguro Social y Medicare sobre lo que te quedó',
     federalIncome: 'Impuesto federal sobre los ingresos',

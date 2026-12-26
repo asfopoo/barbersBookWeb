@@ -48,8 +48,7 @@ const en: TaxCopy = {
   result: {
     total: 'Estimated tax for 2026',
     totalBack: 'Estimated for 2026: money back',
-    backNote:
-      'On these numbers your credits come to more than your tax for the year. The difference would come back to you after you file your return.',
+    backNote: 'On these numbers your credits come to more than your tax for the year.',
     selfEmployment: 'Self-employment tax',
     selfEmploymentNote: 'Social Security and Medicare on what you kept',
     federalIncome: 'Federal income tax',

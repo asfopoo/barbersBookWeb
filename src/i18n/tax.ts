@@ -53,7 +53,7 @@ export type TaxCopy = {
   result: {
     total: string
     // In place of `total` when the credits come to more than the tax, and
-    // the sentence under the amount.
+    // the sentence under the amount. `left` then says who sends what.
     totalBack: string
     backNote: string
     selfEmployment: string

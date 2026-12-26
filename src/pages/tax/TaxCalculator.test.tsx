@@ -185,9 +185,27 @@ describe('children', () => {
     const page = drawn('TX', { filingStatus: 'head', profit: '30,000', children: 2 })
 
     expect(page).toContain('Estimated for 2026: money back $5,637')
-    expect(page).toContain('On these numbers your credits come to more than your tax for the year. The difference would come back to you after you file your return.')
+    expect(page).toContain('On these numbers your credits come to more than your tax for the year.')
+    expect(page).toContain('Left for the 2026 return, due April 15, 2027: about $5,637 back from the IRS.')
     expect(page).toContain('Nothing to put away on these numbers: the credits for your children come to more than the tax your business adds.')
     expect(page).not.toContain('Put away about')
+  })
+
+  test('say who is owed and who pays back when the IRS part comes back and the state part is owed', () => {
+    const page = drawn('IL', { filingStatus: 'head', profit: '30,000', children: 2 })
+
+    expect(page).toContain('Estimated for 2026: money back $4,691')
+    expect(page).toContain('Left for the 2026 return, due April 15, 2027: about $5,637 back from the IRS and $946 to Illinois.')
+    // With tax to pay on both sides and no paychecks, the lines say it all.
+    expect(drawn('IL', { filingStatus: 'head', children: 2 })).not.toContain('Left for the 2026 return')
+  })
+
+  test('leave the state out of that sentence when nothing is owed to it or back from it', () => {
+    // South Carolina's own amounts for two children leave no tax at $30,000.
+    const page = drawn('SC', { filingStatus: 'head', profit: '30,000', children: 2 })
+
+    expect(page).toContain('Left for the 2026 return, due April 15, 2027: about $5,637 back from the IRS. Take off')
+    expect(page).not.toContain('$0 to South Carolina')
   })
 
   test('change what the estimate says it leaves out', () => {
