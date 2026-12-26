@@ -333,6 +333,7 @@ const es: Dict = {
     step3You: 'Recibes {reward}, sin hacer nada más.',
     step3Both: 'Los dos reciben {reward}, sin hacer nada más.',
     openApp: '¿Ya tienes la app instalada? Ábrela',
+    language: 'Idioma',
   },
 }
 
