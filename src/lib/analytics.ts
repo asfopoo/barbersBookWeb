@@ -23,13 +23,20 @@ const tracker = createTracker(load, Date.now, () => ({
   $pathname: window.location.pathname,
 }));
 
+// The slim build of the library carries none of its optional parts (session
+// replay, surveys, feature flags, the toolbar, heatmaps and so on). This site
+// uses two: clicks, and page views when the address changes without a reload.
 async function load() {
-  const { default: posthog } = await import("posthog-js");
+  const [{ default: posthog }, { autocapture, historyAutocapture }] = await Promise.all([
+    import("posthog-js/dist/module.slim"),
+    import("./analyticsParts"),
+  ]);
   posthog.init(KEY!, {
     api_host: HOST,
     capture_pageview: "history_change",
     disable_session_recording: true,
     persistence: "localStorage+cookie",
+    __extensionClasses: { autocapture, historyAutocapture },
   });
   return posthog;
 }
