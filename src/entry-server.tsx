@@ -79,3 +79,4 @@ export function notFoundSpanish(): string {
 
 export { ROUTES, SHELLS, NOT_FOUND, jsonLd, SITE_URL, OG_IMAGE } from './seo'
 export { llmsTxt, llmsFullTxt } from './llms'
+export { fingerprint, nextManifest, changedUrls, readManifest, submission } from './indexnow'
