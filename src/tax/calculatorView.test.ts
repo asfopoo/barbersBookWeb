@@ -127,10 +127,21 @@ describe('a paycheck at home', () => {
     expect(view.nothingLeftToPay).toBe(false)
   })
 
-  test('puts nothing away when the paychecks already paid the year', () => {
+  test('puts away what one side is still owed when the other sends money back', () => {
+    // 5,729.20 back from the IRS and 2,860.00 to the state: the state's part
+    // is still to pay. 2,860.00 / 60,000 is 4.8%.
     const view = calculatorView('MA', { ...withJob, federalWithheld: '20,000' })
 
-    expect(view.leftToPay.federal + view.leftToPay.state).toBeCloseTo(-2_869.2, 2)
+    expect(view.leftToPay.federal).toBeCloseTo(-5_729.2, 2)
+    expect(view.putAway).toEqual({ percent: 5, tax: expect.closeTo(2_860, 2), byWhatIsLeft: true })
+    expect(view.nothingLeftToPay).toBe(false)
+  })
+
+  test('puts nothing away when the paychecks already paid both the IRS and the state', () => {
+    const view = calculatorView('MA', { ...withJob, federalWithheld: '20,000', stateWithheld: '5,000' })
+
+    expect(view.leftToPay.federal).toBeCloseTo(-5_729.2, 2)
+    expect(view.leftToPay.state).toBeCloseTo(-640, 2)
     expect(view.putAway).toBeNull()
     expect(view.nothingLeftToPay).toBe(true)
   })

@@ -136,8 +136,10 @@ export default function TaxCalculator({ code, lang, initial = STARTING_ANSWERS }
   const joint = answers.filingStatus === 'joint'
   const back = view.totalTax < -0.5
   // Who is owed what is spelled out when paychecks covered part of the tax,
-  // and when the IRS part comes back, with or without tax owed to the state.
-  const saysWhatIsLeft = view.withheld > 0 || view.leftToPay.federal < -0.5
+  // and when the IRS part or the state part comes back, with or without tax
+  // owed to the other.
+  const comesBack = view.leftToPay.federal < -0.5 || view.leftToPay.state < -0.5
+  const saysWhatIsLeft = view.withheld > 0 || comesBack
   // Nothing to put away, and the reason is money the paychecks alone would
   // have brought back. Without a paycheck the reason is the credits.
   const paychecksPaidIt = view.nothingLeftToPay && answers.hasJob
@@ -292,7 +294,11 @@ export default function TaxCalculator({ code, lang, initial = STARTING_ANSWERS }
             <h2 className="font-display text-2xl font-bold tracking-[-0.02em] text-white md:text-[1.7rem]">{t.putAway.title(view.putAway.percent)}</h2>
             <p className="mt-3 leading-relaxed text-zinc-200">
               {!answers.hasJob
-                ? t.putAway.plain(dollars(view.putAway.tax), dollars(view.profit), view.putAway.percent)
+                ? (view.putAway.byWhatIsLeft && comesBack ? t.putAway.plainLeft : t.putAway.plain)(
+                    dollars(view.putAway.tax),
+                    dollars(view.profit),
+                    view.putAway.percent,
+                  )
                 : view.putAway.byWhatIsLeft
                   ? t.putAway.withJobLeft(dollars(view.putAway.tax), dollars(view.profit))
                   : t.putAway.withJob(dollars(view.putAway.tax), dollars(view.profit))}
