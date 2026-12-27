@@ -24,21 +24,22 @@ export const examCampaign = (code: ExamCode) => `exam-${code.toLowerCase()}`
 
 // What a browser tab, a search result and a link preview show for a page.
 // The heading is the page's own h1. The words stay with what the page is:
-// practice written from the law, never the real exam's questions.
+// practice written from the law, never the real exam's questions. Titles stay
+// within 70 characters and descriptions within 160 (src/searchSnippets.test.ts).
 const COPY = {
   en: {
     heading: 'Texas barber exam practice: the law and sanitation questions',
     title: "Texas Barber Exam Practice Test: Law and Sanitation | Barber's Book",
     description:
-      "Free practice questions for the Texas Class A Barber written exam, written from Texas law and the state barber rules. After each one you see the answer, the reason and the law's words. In English and Spanish.",
+      "Free practice questions for the Texas Class A Barber written exam, written from Texas law. Each answer shows the reason and the law's own words.",
     // In the footer and in the summary for AI assistants.
     label: 'Texas barber exam practice',
   },
   es: {
     heading: 'Práctica para el examen de barbero de Texas: las preguntas de leyes y sanidad',
-    title: "Examen de barbero de Texas: práctica de leyes y sanidad | Barber's Book",
+    title: "Examen de barbero de Texas: práctica de ley y sanidad | Barber's Book",
     description:
-      'Preguntas de práctica gratis para el examen escrito de barbero Clase A de Texas, escritas a partir de la ley de Texas y las reglas estatales de barbería. Después de cada una ves la respuesta, el porqué y lo que dice la ley. En español y en inglés.',
+      'Preguntas de práctica gratis para el examen escrito de barbero Clase A de Texas, hechas a partir de la ley. Cada respuesta trae el porqué y lo que dice la ley.',
     label: 'Práctica para el examen de barbero de Texas',
   },
 }
