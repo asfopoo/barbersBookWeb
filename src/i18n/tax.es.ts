@@ -78,6 +78,8 @@ const es: TaxCopy = {
   putAway: {
     title: (percent) => `Aparta cerca del ${percent}% de lo que te queda`,
     plain: (tax, profit, percent) => `Son ${tax} de impuestos sobre los ${profit} que te quedaron, o unos $${percent} de cada $100.`,
+    plainLeft: (tax, profit, percent) =>
+      `Son los ${tax} que quedan por pagar del año sobre los ${profit} que te quedaron, o unos $${percent} de cada $100. El dinero a favor que llega después de declarar no se le resta.`,
     withJob: (tax, profit) =>
       `Son ${tax} de impuestos que salen de los ${profit} que te quedaron de cortar pelo, además de lo que traerían los cheques de nómina por sí solos.`,
     withJobLeft: (tax, profit) =>

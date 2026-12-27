@@ -35,7 +35,8 @@ export type TaxEstimate = {
   // What to put away from the business for the year, and that as a share of
   // the profit: what the business adds, and never more than what is left to
   // pay once the paychecks have had theirs taken out. A household that would
-  // get money back on its paychecks alone has that much less to find.
+  // get money back on its paychecks alone has that much less to find. What
+  // is left counts the IRS and the state each only while it is still owed.
   // byWhatIsLeft says the second figure is the smaller one. The tax can be
   // below zero; the share never is.
   putAway: { tax: number; shareOfProfit: number; byWhatIsLeft: boolean }
@@ -59,7 +60,10 @@ export function estimateTaxes(answers: Answers): TaxEstimate {
   const withoutTheBusiness = both(state, { ...input, netProfit: 0, reportedTips: 0 })
   const tax = year.totalTax - withoutTheBusiness.totalTax
   const leftToPay = { federal: year.federal.totalTax - federalPaid, state: year.state.totalTax - statePaid }
-  const left = leftToPay.federal + leftToPay.state
+  // What is still owed, to the IRS and to the state. Money one of them sends
+  // back comes after the return is filed, so it is not taken off what the
+  // other is owed.
+  const left = atLeastZero(leftToPay.federal) + atLeastZero(leftToPay.state)
   // A cent of slack: the two figures are the same number, reached two ways,
   // when the business is the only income.
   const byWhatIsLeft = left < tax - 0.005

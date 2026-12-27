@@ -170,6 +170,41 @@ describe('what to put away', () => {
     expect(e.putAway.byWhatIsLeft).toBe(true)
   })
 
+  test('does not take money back from one side off what the other is still owed', () => {
+    // A couple in Massachusetts: 20,000.00 came out of the spouse's
+    // paychecks for the IRS, 5,729.20 more than the year's federal tax, and
+    // 1,500.00 for the state, 2,860.00 short. The IRS part comes back after
+    // the return. Massachusetts is still owed, and that is what to put away.
+    const e = estimateTaxes({
+      year: 2026,
+      state: 'MA',
+      filingStatus: 'joint',
+      netProfit: 60_000,
+      spouseWages: 40_000,
+      federalWithheld: 20_000,
+      stateWithheld: 1_500,
+    })
+
+    expect(cents(e.leftToPay.federal)).toBe(-5_729.2)
+    expect(cents(e.leftToPay.state)).toBe(2_860)
+    expect(cents(e.putAway.tax)).toBe(2_860)
+    // 2,860.00 / 60,000
+    expect(e.putAway.shareOfProfit).toBeCloseTo(0.04767, 5)
+    expect(e.putAway.byWhatIsLeft).toBe(true)
+  })
+
+  test('nor a credit the state pays out off what the IRS is owed', () => {
+    // Minnesota pays its credit for children past the tax: a single parent
+    // of three with no paycheck owes the IRS 908.29 and gets 2,922.01 back
+    // from the state.
+    const e = estimateTaxes({ year: 2026, state: 'MN', filingStatus: 'head', netProfit: 55_000, children: 3 })
+
+    expect(cents(e.leftToPay.federal)).toBe(908.29)
+    expect(cents(e.leftToPay.state)).toBe(-2_922.01)
+    expect(cents(e.putAway.tax)).toBe(908.29)
+    expect(e.putAway.byWhatIsLeft).toBe(true)
+  })
+
   test('is nothing when the paychecks already paid the year', () => {
     const e = estimateTaxes({ ...withWages, federalWithheld: 20_000 })
 

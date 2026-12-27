@@ -110,8 +110,17 @@ describe('tax already taken out of paychecks', () => {
     expect(page).not.toContain('paychecks alone would have brought back')
   })
 
-  test('says so when the paychecks already paid the year', () => {
+  test('puts away what the state is still owed when the IRS part comes back', () => {
     const page = drawn('MA', { ...withJob, federalWithheld: '20,000' })
+
+    expect(page).toContain('Left for the 2026 return, due April 15, 2027: about $5,729 back from the IRS and $2,860 to Massachusetts.')
+    expect(page).toContain('Put away about 5% of what you keep')
+    expect(page).toContain('That is the $2,860 left to pay for the year, set against the $60,000 you kept from cutting hair.')
+    expect(page).not.toContain('Nothing to put away')
+  })
+
+  test('says so when the paychecks already paid the year', () => {
+    const page = drawn('MA', { ...withJob, federalWithheld: '20,000', stateWithheld: '5,000' })
 
     expect(page).not.toContain('Put away about')
     expect(page).toContain(
@@ -128,7 +137,7 @@ describe('tax already taken out of paychecks', () => {
     expect(page).toContain(
       'Son los $14,131 que quedan por pagar del año, frente a los $60,000 que te quedaron de cortar pelo. Tu negocio agrega más impuesto que eso, y el dinero a favor que habrían dejado los cheques de nómina por sí solos cubre el resto.',
     )
-    expect(drawn('MA', { ...withJob, federalWithheld: '20,000' }, 'es')).toContain(
+    expect(drawn('MA', { ...withJob, federalWithheld: '20,000', stateWithheld: '5,000' }, 'es')).toContain(
       'Con estos números no hay nada que apartar: no queda nada por pagar del año. Lo que habrían dejado a favor los cheques de nómina por sí solos cubre el impuesto que agrega tu negocio.',
     )
   })
@@ -238,6 +247,21 @@ describe('children', () => {
     expect(page).toContain('Left for the 2026 return, due April 15, 2027: about $5,637 back from the IRS and $110 to North Carolina.')
     // With tax to pay on both sides and no paychecks, the lines say it all.
     expect(drawn('IL', { filingStatus: 'head', children: 2 })).not.toContain('Left for the 2026 return')
+  })
+
+  test('say who is owed when the state sends money back and the IRS is still owed', () => {
+    // Minnesota pays its credit for children past the tax: $908 to the IRS
+    // and $2,922 back from the state, with no paycheck in the house.
+    const page = drawn('MN', { filingStatus: 'head', profit: '55,000', children: 3 })
+
+    expect(page).toContain('Left for the 2026 return, due April 15, 2027: $908 to the IRS and about $2,922 back from Minnesota.')
+    expect(page).toContain('Put away about 2% of what you keep')
+    expect(page).toContain(
+      'That is the $908 left to pay for the year on the $55,000 you kept, or about $2 out of every $100. Money that comes back after you file is not taken off it.',
+    )
+    expect(drawn('MN', { filingStatus: 'head', profit: '55,000', children: 3 }, 'es')).toContain(
+      'Son los $908 que quedan por pagar del año sobre los $55,000 que te quedaron, o unos $2 de cada $100. El dinero a favor que llega después de declarar no se le resta.',
+    )
   })
 
   test("show the state's own credits as a line, named, and what comes back from the state", () => {

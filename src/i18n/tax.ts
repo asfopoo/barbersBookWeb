@@ -83,6 +83,9 @@ export type TaxCopy = {
   putAway: {
     title: (percent: number) => string
     plain: (tax: Money, profit: Money, percent: number) => string
+    // Without a paycheck, when one of the IRS and the state is still owed
+    // and the other sends money back: the tax is what is still owed.
+    plainLeft: (tax: Money, profit: Money, percent: number) => string
     withJob: (tax: Money, profit: Money) => string
     // With a paycheck at home, when less is left to pay than the business
     // adds: the tax is what is left.
