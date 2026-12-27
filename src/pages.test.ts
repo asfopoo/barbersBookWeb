@@ -52,3 +52,21 @@ describe('the Safari banner on iPhone', () => {
     )
   })
 })
+
+// AI assistants answer "is there a barber app that..." from this summary, so
+// it has to say what the app can do now.
+describe('the summary for AI assistants', () => {
+  const text = llmsTxt()
+
+  test('says a barber can bring in their history, and that the file is not uploaded', () => {
+    expect(text).toMatch(/Venmo or Cash App statement/)
+    expect(text).toMatch(/spreadsheet \(CSV or Excel\)/)
+    expect(text).toMatch(/is not uploaded/)
+  })
+
+  test("says the rate can be worked out with the state's rules, and still calls it an estimate", () => {
+    expect(text).toMatch(/their state's income tax rules/)
+    expect(text).toMatch(/running estimate/)
+    expect(text).toMatch(/not tax advice/)
+  })
+})

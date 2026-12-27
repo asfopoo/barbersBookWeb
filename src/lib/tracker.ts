@@ -4,11 +4,23 @@
 
 export type TrackerClient = {
   capture: (event: string, props?: Record<string, unknown>, options?: { timestamp?: Date }) => void
+  /** Missing when the library was built without its crash report part. */
+  captureException?: (error: unknown, props?: Record<string, unknown>) => void
 }
 
-type Waiting = { event: string; props?: Record<string, unknown>; at: number; page?: boolean }
+type Waiting = { event: string; props?: Record<string, unknown>; at: number; page?: boolean; crash?: Error }
 
 const PAGE_VIEW = '$pageview'
+const CRASH = '$exception'
+
+// Reporting a crash must never cause one.
+function send(to: TrackerClient, error: Error, props?: Record<string, unknown>): void {
+  try {
+    to.captureException?.(error, props)
+  } catch {
+    // Nothing to do about it here.
+  }
+}
 
 // `where` says which page the visitor is on right now (the address, as the
 // library itself would record it). The library can arrive after the visitor
@@ -36,7 +48,8 @@ export function createTracker(
         // Each event keeps the time it happened, not the time it was sent.
         for (const w of waiting.splice(0)) {
           if (arrivedOnLast && w === last) continue
-          loaded.capture(w.event, w.props, { timestamp: new Date(w.at) })
+          if (w.crash) send(loaded, w.crash, w.props)
+          else loaded.capture(w.event, w.props, { timestamp: new Date(w.at) })
         }
       },
       () => {
@@ -65,5 +78,17 @@ export function createTracker(
     waiting.push({ event: PAGE_VIEW, props: where(), at: now(), page: true })
   }
 
-  return { start, track, page }
+  // An error nobody caught. It waits like any other event, with the page it
+  // happened on.
+  function crash(error: Error): void {
+    if (failed) return
+    if (client) {
+      send(client, error)
+      return
+    }
+    waiting.push({ event: CRASH, props: where?.(), at: now(), crash: error })
+    void start()
+  }
+
+  return { start, track, page, crash }
 }
