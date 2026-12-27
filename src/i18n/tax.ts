@@ -84,6 +84,9 @@ export type TaxCopy = {
     title: (percent: number) => string
     plain: (tax: Money, profit: Money, percent: number) => string
     withJob: (tax: Money, profit: Money) => string
+    // With a paycheck at home, when less is left to pay than the business
+    // adds: the tax is what is left.
+    withJobLeft: (tax: Money, profit: Money) => string
     // The sentence about the app, around the rate, which is set in bold.
     appBefore: string
     appAfter: string
@@ -91,6 +94,9 @@ export type TaxCopy = {
     // In place of the card, for a parent whose credits cover what the
     // business adds.
     noneWithChildren: string
+    // In place of the card, when the business adds tax and nothing is left
+    // to pay all the same.
+    noneLeft: string
   }
 
   tipsLine: (amount: Money) => string

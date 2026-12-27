@@ -56,7 +56,7 @@ describe('the page as it opens', () => {
   test('says what share of each dollar to put away, rounded up to a whole percent', () => {
     const view = calculatorView('MA', STARTING_ANSWERS)
 
-    expect(view.putAway).toEqual({ percent: 25, tax: expect.closeTo(14_717.2, 2) })
+    expect(view.putAway).toEqual({ percent: 25, tax: expect.closeTo(14_717.2, 2), byWhatIsLeft: false })
     expect(calculatorView('TX', STARTING_ANSWERS).putAway?.percent).toBe(21)
   })
 })
@@ -110,8 +110,29 @@ describe('a paycheck at home', () => {
     expect(view.leftToPay.state).toBeCloseTo(2_860, 2)
   })
 
-  test('puts away only what the business adds to the tax', () => {
-    expect(calculatorView('MA', withJob).putAway).toEqual({ percent: 28, tax: expect.closeTo(16_390.8, 2) })
+  test('puts away only what the business adds while more than that is left to pay', () => {
+    // Nothing taken out of the paychecks: all 18,630.80 is left to pay.
+    const view = calculatorView('MA', { ...withJob, federalWithheld: '', stateWithheld: '' })
+
+    expect(view.putAway).toEqual({ percent: 28, tax: expect.closeTo(16_390.8, 2), byWhatIsLeft: false })
+  })
+
+  test('puts away no more than what is left to pay', () => {
+    // 11,270.80 to the IRS and 2,860.00 to the state, 14,130.80 together,
+    // under the 16,390.80 the business adds: the paychecks alone would have
+    // brought 2,260.00 back. 14,130.80 / 60,000 is 23.6%.
+    const view = calculatorView('MA', withJob)
+
+    expect(view.putAway).toEqual({ percent: 24, tax: expect.closeTo(14_130.8, 2), byWhatIsLeft: true })
+    expect(view.nothingLeftToPay).toBe(false)
+  })
+
+  test('puts nothing away when the paychecks already paid the year', () => {
+    const view = calculatorView('MA', { ...withJob, federalWithheld: '20,000' })
+
+    expect(view.leftToPay.federal + view.leftToPay.state).toBeCloseTo(-2_869.2, 2)
+    expect(view.putAway).toBeNull()
+    expect(view.nothingLeftToPay).toBe(true)
   })
 
   test('counts for nothing while its box is not ticked, whatever is left in the fields', () => {
@@ -194,6 +215,7 @@ describe('nothing kept', () => {
 
     expect(view.totalTax).toBe(0)
     expect(view.putAway).toBeNull()
+    expect(view.nothingLeftToPay).toBe(false)
   })
 })
 
@@ -238,6 +260,8 @@ describe('children', () => {
     // 4,238.86 of self-employment tax less 3,400 and 6,475.59 paid out
     expect(cents(view.totalTax)).toBe(-5636.72)
     expect(view.putAway).toBeNull()
+    // The credits cover what the business adds: that is the reason, not the paychecks.
+    expect(view.nothingLeftToPay).toBe(false)
     expect(view.plan.rows).toEqual([])
     expect(view.plan.federal).toBe('none')
   })

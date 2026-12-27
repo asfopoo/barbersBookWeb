@@ -81,9 +81,41 @@ describe('tax already taken out of paychecks', () => {
     expect(page).toMatch(/Left for the 2026 return, due April 15, 2027: about \$[\d,]+ back from the IRS\. Take off/)
   })
 
-  test('puts away only what the business adds', () => {
-    expect(drawn('MA', withJob)).toContain(
+  test('puts away only what the business adds while more than that is left to pay', () => {
+    const page = drawn('MA', { ...withJob, federalWithheld: '', stateWithheld: '' })
+
+    expect(page).toContain('Put away about 28% of what you keep')
+    expect(page).toContain(
       'That is $16,391 of tax that comes from the $60,000 you kept from cutting hair, on top of what the paychecks alone would bring.',
+    )
+  })
+
+  test('puts away no more than what is left to pay', () => {
+    const page = drawn('MA', withJob)
+
+    expect(page).toContain('Put away about 24% of what you keep')
+    expect(page).toContain(
+      'That is the $14,131 left to pay for the year, set against the $60,000 you kept from cutting hair. Your business adds more tax than that, and the money the paychecks alone would have brought back covers the rest.',
+    )
+    expect(page).toContain('Set your tax rate to 24% in the app')
+  })
+
+  test('does not speak of paychecks to a parent who has none', () => {
+    // A state that pays its credit for children whatever the income: with
+    // the credit, nothing is left to pay, though the business adds $126.
+    const page = drawn('MA', { filingStatus: 'head', profit: '45,000', children: 2, youngChildren: 1 })
+
+    expect(page).not.toContain('Put away about')
+    expect(page).toContain('Nothing to put away on these numbers: the credits for your children come to more than the tax your business adds.')
+    expect(page).not.toContain('paychecks alone would have brought back')
+  })
+
+  test('says so when the paychecks already paid the year', () => {
+    const page = drawn('MA', { ...withJob, federalWithheld: '20,000' })
+
+    expect(page).not.toContain('Put away about')
+    expect(page).toContain(
+      'Nothing to put away on these numbers: nothing is left to pay for the year. What the paychecks alone would have brought back covers the tax your business adds.',
     )
   })
 
@@ -92,6 +124,13 @@ describe('tax already taken out of paychecks', () => {
 
     expect(page).toContain('Ya descontado de la nómina \u2212$4,500')
     expect(page).toContain('Lo que queda para la declaración de 2026, que vence el 15 de abril de 2027: $11,271 al IRS y $2,860 a Massachusetts.')
+    expect(page).toContain('Aparta cerca del 24% de lo que te queda')
+    expect(page).toContain(
+      'Son los $14,131 que quedan por pagar del año, frente a los $60,000 que te quedaron de cortar pelo. Tu negocio agrega más impuesto que eso, y el dinero a favor que habrían dejado los cheques de nómina por sí solos cubre el resto.',
+    )
+    expect(drawn('MA', { ...withJob, federalWithheld: '20,000' }, 'es')).toContain(
+      'Con estos números no hay nada que apartar: no queda nada por pagar del año. Lo que habrían dejado a favor los cheques de nómina por sí solos cubre el impuesto que agrega tu negocio.',
+    )
   })
 })
 

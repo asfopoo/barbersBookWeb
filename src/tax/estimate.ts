@@ -32,6 +32,13 @@ export type TaxEstimate = {
   // it, and that as a share of the profit: what to put away from each dollar
   // the business makes. The share is 0 without a profit.
   fromTheBusiness: { tax: number; shareOfProfit: number }
+  // What to put away from the business for the year, and that as a share of
+  // the profit: what the business adds, and never more than what is left to
+  // pay once the paychecks have had theirs taken out. A household that would
+  // get money back on its paychecks alone has that much less to find.
+  // byWhatIsLeft says the second figure is the smaller one. The tax can be
+  // below zero; the share never is.
+  putAway: { tax: number; shareOfProfit: number; byWhatIsLeft: boolean }
   nextYear: { federal: NextYearPlan; state: NextYearPlan }
 }
 
@@ -51,13 +58,20 @@ export function estimateTaxes(answers: Answers): TaxEstimate {
   const year = both(state, input)
   const withoutTheBusiness = both(state, { ...input, netProfit: 0, reportedTips: 0 })
   const tax = year.totalTax - withoutTheBusiness.totalTax
+  const leftToPay = { federal: year.federal.totalTax - federalPaid, state: year.state.totalTax - statePaid }
+  const left = leftToPay.federal + leftToPay.state
+  // A cent of slack: the two figures are the same number, reached two ways,
+  // when the business is the only income.
+  const byWhatIsLeft = left < tax - 0.005
+  const toPutAway = byWhatIsLeft ? left : tax
 
   return {
     federal: year.federal,
     state: year.state,
     totalTax: year.totalTax,
-    leftToPay: { federal: year.federal.totalTax - federalPaid, state: year.state.totalTax - statePaid },
+    leftToPay,
     fromTheBusiness: { tax, shareOfProfit: input.netProfit > 0 ? atLeastZero(tax) / input.netProfit : 0 },
+    putAway: { tax: toPutAway, shareOfProfit: input.netProfit > 0 ? atLeastZero(toPutAway) / input.netProfit : 0, byWhatIsLeft },
     nextYear: {
       federal: nextYearPayments({
         year: input.year,

@@ -138,6 +138,9 @@ export default function TaxCalculator({ code, lang, initial = STARTING_ANSWERS }
   // Who is owed what is spelled out when paychecks covered part of the tax,
   // and when the IRS part comes back, with or without tax owed to the state.
   const saysWhatIsLeft = view.withheld > 0 || view.leftToPay.federal < -0.5
+  // Nothing to put away, and the reason is money the paychecks alone would
+  // have brought back. Without a paycheck the reason is the credits.
+  const paychecksPaidIt = view.nothingLeftToPay && answers.hasJob
   const { creditsCounted, creditsLeftOut } = stateFacts(code, lang)
 
   const planNotes: string[] = [t.plan.federal[view.plan.federal]]
@@ -288,9 +291,11 @@ export default function TaxCalculator({ code, lang, initial = STARTING_ANSWERS }
           <div className="rounded-[28px] border border-[#0a84ff]/35 bg-[#0a84ff]/[0.09] p-6 md:p-8">
             <h2 className="font-display text-2xl font-bold tracking-[-0.02em] text-white md:text-[1.7rem]">{t.putAway.title(view.putAway.percent)}</h2>
             <p className="mt-3 leading-relaxed text-zinc-200">
-              {answers.hasJob
-                ? t.putAway.withJob(dollars(view.putAway.tax), dollars(view.profit))
-                : t.putAway.plain(dollars(view.putAway.tax), dollars(view.profit), view.putAway.percent)}
+              {!answers.hasJob
+                ? t.putAway.plain(dollars(view.putAway.tax), dollars(view.profit), view.putAway.percent)
+                : view.putAway.byWhatIsLeft
+                  ? t.putAway.withJobLeft(dollars(view.putAway.tax), dollars(view.profit))
+                  : t.putAway.withJob(dollars(view.putAway.tax), dollars(view.profit))}
             </p>
             <p className="mt-3 leading-relaxed text-zinc-300">
               {t.putAway.appBefore}
@@ -308,7 +313,11 @@ export default function TaxCalculator({ code, lang, initial = STARTING_ANSWERS }
           </div>
         )}
 
-        {!view.putAway && view.dependents > 0 && view.profit > 0 && (
+        {paychecksPaidIt && (
+          <p className="rounded-2xl border border-white/10 bg-white/[0.04] px-5 py-4 text-[15px] leading-relaxed text-zinc-300">{t.putAway.noneLeft}</p>
+        )}
+
+        {!view.putAway && !paychecksPaidIt && view.dependents > 0 && view.profit > 0 && (
           <p className="rounded-2xl border border-white/10 bg-white/[0.04] px-5 py-4 text-[15px] leading-relaxed text-zinc-300">{t.putAway.noneWithChildren}</p>
         )}
 

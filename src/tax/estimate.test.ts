@@ -138,6 +138,46 @@ describe('the share of profit to put away', () => {
   })
 })
 
+describe('what to put away', () => {
+  const withWages = { year: 2026, state: 'TX', filingStatus: 'single', netProfit: 60_000, ownWages: 40_000 } as const
+
+  test('is the year\'s tax when the business is the only income', () => {
+    const e = estimateTaxes({ year: 2026, state: 'MA', filingStatus: 'single', netProfit: 60_000 })
+
+    expect(cents(e.putAway.tax)).toBe(14_717.2)
+    expect(e.putAway.shareOfProfit).toBeCloseTo(0.24529, 5)
+    expect(e.putAway.byWhatIsLeft).toBe(false)
+  })
+
+  test('is what the business adds while more than that is left to pay', () => {
+    // Nothing was taken out of the wages: all 18,261.69 is left to pay, and
+    // the business adds 15,641.69 of it.
+    const e = estimateTaxes(withWages)
+
+    expect(cents(e.putAway.tax)).toBe(15_641.69)
+    expect(e.putAway.shareOfProfit).toBeCloseTo(0.26069, 5)
+    expect(e.putAway.byWhatIsLeft).toBe(false)
+  })
+
+  test('is no more than what is left to pay after the paychecks', () => {
+    // The wages alone bring 2,620.00 of tax and 5,000.00 was taken out of
+    // them: 2,380.00 would have come back. 18,261.69 less 5,000.00 is left.
+    const e = estimateTaxes({ ...withWages, federalWithheld: 5_000 })
+
+    expect(cents(e.putAway.tax)).toBe(13_261.69)
+    // 13,261.69 / 60,000
+    expect(e.putAway.shareOfProfit).toBeCloseTo(0.22103, 5)
+    expect(e.putAway.byWhatIsLeft).toBe(true)
+  })
+
+  test('is nothing when the paychecks already paid the year', () => {
+    const e = estimateTaxes({ ...withWages, federalWithheld: 20_000 })
+
+    expect(e.putAway.shareOfProfit).toBe(0)
+    expect(e.putAway.byWhatIsLeft).toBe(true)
+  })
+})
+
 describe('what is left to pay with the return', () => {
   test('is the tax less what employers took out of wages, federal and state apart', () => {
     const e = estimateTaxes({
