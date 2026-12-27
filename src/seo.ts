@@ -63,16 +63,16 @@ export const ROUTES: RouteMeta[] = [
     path: '/',
     title: "Barber's Book | Free App for Barbers: Income, Booking, Taxes",
     description:
-      'The free app for barbers. Log a cut in seconds, see your real take-home after shop cut and expenses, share a free booking link, and know how much to set aside for taxes.',
+      'The free app for barbers. Log a cut in seconds, see your real take-home after shop cut and expenses, share a booking link and know what to set aside for taxes.',
     indexable: true,
     lang: 'en',
     alternates: HOME_ALTERNATES,
   },
   {
     path: '/es',
-    title: "Barber's Book | App gratis para barberos: ingresos, reservas e impuestos",
+    title: "Barber's Book | App gratis para barberos: ingresos, citas e impuestos",
     description:
-      'La app gratis para barberos. Registra un corte en segundos, ve lo que te queda después de la barbería y los gastos, comparte un enlace de reservas gratis y ten claro cuánto apartar para impuestos.',
+      'La app gratis para barberos. Registra un corte en segundos, ve lo que te queda, comparte tu enlace de reservas y ten claro cuánto apartar para impuestos.',
     indexable: true,
     lang: 'es',
     alternates: HOME_ALTERNATES,

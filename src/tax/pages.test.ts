@@ -78,12 +78,14 @@ describe('what search engines are told', () => {
 
   test('a title names the state and the year', () => {
     expect(route('/tax-calculator/texas').title).toBe("Texas Barber Tax Calculator 2026 | Barber's Book")
-    expect(route('/es/calculadora-de-impuestos/nueva-york').title).toBe("Calculadora de impuestos para barberos: Nueva York 2026 | Barber's Book")
+    expect(route('/es/calculadora-de-impuestos/nueva-york').title).toBe('Calculadora de impuestos para barberos en Nueva York (2026)')
   })
 
   test('a description says it is an estimate and not tax advice', () => {
     expect(route('/tax-calculator/ohio').description).toContain('Ohio income tax')
     expect(route('/tax-calculator/texas').description).toContain('Texas has no income tax on earnings')
+    expect(route('/es/calculadora-de-impuestos/ohio').description).toContain('el impuesto estatal')
+    expect(route('/es/calculadora-de-impuestos/texas').description).toContain('Texas no cobra impuesto estatal sobre lo que ganas')
     for (const page of TAX_PAGES) {
       expect(route(page.path).description, page.path).toMatch(page.lang === 'en' ? /An estimate, not tax advice\.$/ : /Un estimado, no asesoría fiscal\.$/)
     }

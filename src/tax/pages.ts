@@ -119,18 +119,26 @@ export const TAX_PAGES: TaxPage[] = (['en', 'es'] as const).flatMap((lang) => [
 export const taxCampaign = (code: StateCode | null) => (code ? `tax-${code.toLowerCase()}` : 'tax')
 
 // What a browser tab, a search result and a link preview show for a page.
-// The heading is the page's own h1.
+// The heading is the page's own h1. A search result cuts a title off past 70
+// characters and a description past 160 (searchSnippets.test.ts holds every
+// page to both), so the longest state name has to fit: the Spanish titles
+// leave the site's name out, and a description names the state once where
+// twice would not fit.
 const HUB_COPY = {
   en: {
     heading: 'Barber tax calculator by state',
     title: "Barber Tax Calculator by State (2026) | Barber's Book",
     description:
+      'Pick your state and estimate what a self-employed barber owes for 2026: self-employment tax, federal and state income tax. An estimate, not tax advice.',
+    summary:
       'Pick your state and estimate what a self-employed barber owes for 2026: self-employment tax, federal income tax and state income tax, plus what to pay ahead in 2027. An estimate, not tax advice.',
   },
   es: {
     heading: 'Calculadora de impuestos para barberos por estado',
-    title: "Calculadora de impuestos para barberos por estado (2026) | Barber's Book",
+    title: 'Calculadora de impuestos para barberos por estado (2026)',
     description:
+      'Elige tu estado y calcula lo que debe en 2026 un barbero que trabaja por su cuenta: impuestos federales y el impuesto estatal. Un estimado, no asesoría fiscal.',
+    summary:
       'Elige tu estado y calcula lo que debe en 2026 un barbero que trabaja por su cuenta: el impuesto sobre el trabajo por cuenta propia, el impuesto federal sobre los ingresos y el impuesto estatal, y cuánto pagar por adelantado en 2027. Un estimado, no asesoría fiscal.',
   },
 }
@@ -141,16 +149,16 @@ const STATE_COPY = {
     title: (name: string) => `${name} Barber Tax Calculator 2026 | Barber's Book`,
     description: (name: string, incomeTax: boolean) =>
       incomeTax
-        ? `Estimate what a self-employed barber in ${name} owes for 2026: self-employment tax, federal income tax and ${name} income tax. Then what to pay ahead in 2027. An estimate, not tax advice.`
-        : `Estimate what a self-employed barber in ${name} owes for 2026: self-employment tax and federal income tax. ${name} has no income tax on earnings. Then what to pay ahead in 2027. An estimate, not tax advice.`,
+        ? `What a self-employed barber in ${name} owes for 2026: self-employment tax, federal and ${name} income tax. An estimate, not tax advice.`
+        : `${name} has no income tax on earnings. What self-employed barbers owe for 2026: self-employment tax and federal income tax. An estimate, not tax advice.`,
   },
   es: {
     heading: (name: string) => `Calculadora de impuestos para barberos en ${name}`,
-    title: (name: string) => `Calculadora de impuestos para barberos: ${name} 2026 | Barber's Book`,
+    title: (name: string) => `Calculadora de impuestos para barberos en ${name} (2026)`,
     description: (name: string, incomeTax: boolean) =>
       incomeTax
-        ? `Calcula lo que debe en 2026 un barbero que trabaja por su cuenta en ${name}: el impuesto sobre el trabajo por cuenta propia, el impuesto federal sobre los ingresos y el impuesto estatal de ${name}. Y cuánto pagar por adelantado en 2027. Un estimado, no asesoría fiscal.`
-        : `Calcula lo que debe en 2026 un barbero que trabaja por su cuenta en ${name}: el impuesto sobre el trabajo por cuenta propia y el impuesto federal sobre los ingresos. ${name} no cobra impuesto estatal sobre lo que ganas. Y cuánto pagar por adelantado en 2027. Un estimado, no asesoría fiscal.`,
+        ? `Lo que debe en 2026 un barbero que trabaja por su cuenta en ${name}: impuestos federales y el impuesto estatal. Un estimado, no asesoría fiscal.`
+        : `${name} no cobra impuesto estatal sobre lo que ganas. Lo que debe al IRS en 2026 un barbero que trabaja por su cuenta. Un estimado, no asesoría fiscal.`,
   },
 }
 
@@ -158,6 +166,9 @@ export type TaxPageMeta = {
   heading: string
   title: string
   description: string
+  // The description at full length, for the summary AI assistants read
+  // (llms.ts), which has no limit. Only the page that lists the states has one.
+  summary?: string
   // The same page in each language.
   alternates: Record<TaxLang, string>
 }
