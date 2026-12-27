@@ -318,6 +318,7 @@ const en = {
     calculator: 'Calculator',
     pricing: 'Pricing',
     taxCalculator: 'Tax calculator by state',
+    examPractice: 'Texas barber exam practice',
     downloadHeading: 'Download',
     legal: 'Legal',
     privacy: 'Privacy Policy',

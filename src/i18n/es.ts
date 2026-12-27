@@ -295,6 +295,7 @@ const es: Dict = {
     calculator: 'Calculadora',
     pricing: 'Precio',
     taxCalculator: 'Calculadora de impuestos por estado',
+    examPractice: 'Práctica para el examen de barbero de Texas',
     downloadHeading: 'Descarga',
     legal: 'Legal',
     privacy: 'Política de privacidad',

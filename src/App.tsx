@@ -3,6 +3,7 @@ import { Routes, Route, useLocation, useNavigationType } from 'react-router-dom'
 import { useRouteMeta } from './seo'
 import { GUIDE_PAGES } from './i18n'
 import { TAX_PAGES } from './tax/pages'
+import { EXAM_PAGES } from './exam/pages'
 import HomePage from './pages/Home'
 import GuidePage from './pages/Guide'
 import PrivacyPolicy from './pages/PrivacyPolicy'
@@ -27,6 +28,10 @@ const AdminRoutes = lazy(() => import('./pages/admin/AdminRoutes'))
 // copy. It is fetched only when a tax page is opened; until it arrives the
 // prerendered page stays on screen.
 const TaxPage = lazy(() => import('./pages/tax/TaxPage'))
+
+// Exam practice, the same way. Its questions are files of their own, fetched
+// by the page once it is on screen.
+const ExamPage = lazy(() => import('./pages/exam/ExamPage'))
 
 // A link to another page opens it at the top. Back and forward keep the
 // browser's own scroll position, and so does the first load.
@@ -75,6 +80,18 @@ function App() {
             element={
               <Suspense fallback={null}>
                 <TaxPage lang={lang} code={code} />
+              </Suspense>
+            }
+          />
+        ))}
+        {EXAM_PAGES.map(({ path, lang, code }) => (
+          <Route
+            key={path}
+            caseSensitive
+            path={path}
+            element={
+              <Suspense fallback={null}>
+                <ExamPage lang={lang} code={code} />
               </Suspense>
             }
           />

@@ -4,6 +4,7 @@ import { DICTS, GUIDE_PAGES, GUIDES } from './i18n'
 import type { GuideId } from './i18n/guides'
 import { APP_STORE_URL, PLAY_URL } from './lib/storeLinks'
 import { isClientRoute, setsOwnTitle } from './routes'
+import { EXAM_PAGES, examPageMeta, type ExamCode } from './exam/pages'
 import { TAX_HUB_PATH, TAX_PAGES, taxPageMeta } from './tax/pages'
 import type { StateCode } from './tax/state'
 
@@ -24,6 +25,8 @@ export type RouteMeta = {
   // set on the tax calculator's pages (see src/tax/pages.ts); no state on the
   // page that lists them
   tax?: { code: StateCode | null }
+  // set on the exam practice pages (see src/exam/pages.ts)
+  exam?: { code: ExamCode }
 }
 
 const HOME_ALTERNATES = { en: '/', es: '/es', 'x-default': '/' }
@@ -57,6 +60,20 @@ const TAX_ROUTES: RouteMeta[] = TAX_PAGES.map(({ lang, code, path }) => {
   }
 })
 
+// Exam practice: a state's page in each language.
+const EXAM_ROUTES: RouteMeta[] = EXAM_PAGES.map(({ lang, code, path }) => {
+  const meta = examPageMeta({ lang, code })
+  return {
+    path,
+    title: meta.title,
+    description: meta.description,
+    indexable: true,
+    lang,
+    alternates: { ...meta.alternates, 'x-default': meta.alternates.en },
+    exam: { code },
+  }
+})
+
 // Public pages that get prerendered to static HTML at build time.
 export const ROUTES: RouteMeta[] = [
   {
@@ -79,6 +96,7 @@ export const ROUTES: RouteMeta[] = [
   },
   ...GUIDE_ROUTES,
   ...TAX_ROUTES,
+  ...EXAM_ROUTES,
   {
     path: '/privacy',
     title: "Privacy Policy | Barber's Book",
@@ -314,10 +332,39 @@ const taxJsonLd = (route: RouteMeta, code: StateCode | null) => {
   return data
 }
 
+// Structured data for an exam practice page: a set of practice questions
+// that costs nothing, and where the page sits in the site.
+const examJsonLd = (route: RouteMeta, code: ExamCode) => {
+  const meta = examPageMeta({ lang: route.lang, code })
+  const url = SITE_URL + route.path
+  const crumbs = [
+    { name: "Barber's Book", item: SITE_URL + (route.lang === 'es' ? '/es' : '/') },
+    { name: meta.label, item: url },
+  ]
+  return [
+    {
+      '@context': 'https://schema.org',
+      '@type': 'Quiz',
+      name: meta.heading,
+      description: meta.description,
+      inLanguage: route.lang,
+      url,
+      isAccessibleForFree: true,
+      educationalUse: 'practice',
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: crumbs.map((crumb, i) => ({ '@type': 'ListItem', position: i + 1, ...crumb })),
+    },
+  ]
+}
+
 // Structured data for a prerendered page; none for the legal pages.
 export function jsonLd(route: RouteMeta): Record<string, unknown>[] {
   if (route.guide) return guideJsonLd(route, route.guide)
   if (route.tax) return taxJsonLd(route, route.tax.code)
+  if (route.exam) return examJsonLd(route, route.exam.code)
   if (route.path === '/' || route.path === '/es') return homeJsonLd(route)
   return []
 }
