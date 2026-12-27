@@ -25,9 +25,10 @@ const tracker = createTracker(load, Date.now, () => ({
 
 // The slim build of the library carries none of its optional parts (session
 // replay, surveys, feature flags, the toolbar, heatmaps and so on). This site
-// uses two: clicks, and page views when the address changes without a reload.
+// uses three: clicks, page views when the address changes without a reload,
+// and crash reports.
 async function load() {
-  const [{ default: posthog }, { autocapture, historyAutocapture }] = await Promise.all([
+  const [{ default: posthog }, { autocapture, historyAutocapture, exceptions }] = await Promise.all([
     import("posthog-js/dist/module.slim"),
     import("./analyticsParts"),
   ]);
@@ -36,7 +37,7 @@ async function load() {
     capture_pageview: "history_change",
     disable_session_recording: true,
     persistence: "localStorage+cookie",
-    __extensionClasses: { autocapture, historyAutocapture },
+    __extensionClasses: { autocapture, historyAutocapture, exceptions },
   });
   return posthog;
 }
@@ -64,4 +65,11 @@ export function track(event: string, props?: Record<string, unknown>): void {
 export function pageSeen(): void {
   if (!enabled) return;
   tracker.page();
+}
+
+// An error nobody caught (lib/crashes.ts), sent to the same place as the page
+// views. Off wherever analytics is off.
+export function reportCrash(error: Error): void {
+  if (!enabled) return;
+  tracker.crash(error);
 }

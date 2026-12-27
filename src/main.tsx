@@ -3,9 +3,11 @@ import { createRoot, hydrateRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import './index.css'
 import App from './App.tsx'
-import { initAnalytics } from './lib/analytics'
+import { initAnalytics, reportCrash } from './lib/analytics'
+import { watchForCrashes } from './lib/crashes'
 
 initAnalytics()
+watchForCrashes(window, reportCrash)
 
 const app = (
   <StrictMode>

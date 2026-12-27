@@ -167,3 +167,61 @@ test('noting a page does not fetch the library by itself', () => {
 
   expect(lib.loads()).toBe(0)
 })
+
+// A crash is held like any other event until the library is there to take it.
+function fakeLibraryWithCrashes() {
+  const lib = fakeLibrary()
+  const crashes: { error: unknown; props?: Record<string, unknown> }[] = []
+  lib.client.captureException = (error, props) => void crashes.push({ error, props })
+  return { ...lib, crashes }
+}
+
+test('a crash before the library arrives is delivered when it does, with the page it happened on', async () => {
+  const lib = fakeLibraryWithCrashes()
+  let path = '/tax-calculator/texas'
+  const tracker = createTracker(lib.load, () => 1000, () => ({ $current_url: `https://site.test${path}`, $pathname: path }))
+  const boom = new Error('boom')
+
+  tracker.crash(boom)
+  path = '/faq'
+  expect(lib.loads()).toBe(1)
+  expect(lib.crashes).toEqual([])
+
+  lib.arrive()
+  await tracker.start()
+  expect(lib.crashes).toEqual([
+    { error: boom, props: { $current_url: 'https://site.test/tax-calculator/texas', $pathname: '/tax-calculator/texas' } },
+  ])
+})
+
+test('a crash after the library arrived goes straight to it', async () => {
+  const lib = fakeLibraryWithCrashes()
+  const tracker = createTracker(lib.load)
+  const started = tracker.start()
+  lib.arrive()
+  await started
+
+  const boom = new Error('later')
+  tracker.crash(boom)
+  expect(lib.crashes).toEqual([{ error: boom, props: undefined }])
+})
+
+test('a crash is dropped when the library could not be fetched, and never throws', async () => {
+  const lib = fakeLibraryWithCrashes()
+  const tracker = createTracker(lib.load)
+  tracker.crash(new Error('early'))
+  lib.fail()
+  await tracker.start()
+  expect(() => tracker.crash(new Error('late'))).not.toThrow()
+  expect(lib.crashes).toEqual([])
+})
+
+test('a library that takes no crash reports is left alone', async () => {
+  const lib = fakeLibrary()
+  const tracker = createTracker(lib.load)
+  tracker.crash(new Error('early'))
+  lib.arrive()
+  await tracker.start()
+  expect(() => tracker.crash(new Error('late'))).not.toThrow()
+  expect(lib.captured).toEqual([])
+})
