@@ -97,8 +97,13 @@ export type CalculatorView = {
   // What is left of the year's tax after that. Below zero is a refund.
   leftToPay: { federal: number; state: number }
   // The share of each dollar kept to put away, as a whole percent rounded up,
-  // and the tax it stands for. Null when the business adds no tax.
-  putAway: { percent: number; tax: number } | null
+  // and the tax it stands for: what the business adds, or what is left to
+  // pay after the paychecks when that is less (byWhatIsLeft). Null when
+  // there is nothing to put away.
+  putAway: { percent: number; tax: number; byWhatIsLeft: boolean } | null
+  // The business adds tax, and still nothing is left to pay: the paychecks
+  // already paid the year, or the household gets money back.
+  nothingLeftToPay: boolean
   // The federal deduction for tips. 0 when there is none.
   tipsDeduction: number
   plan: {
@@ -141,7 +146,7 @@ export function calculatorView(state: StateCode, answers: Answers): CalculatorVi
     stateWithheld,
   })
 
-  const share = estimate.fromTheBusiness.shareOfProfit
+  const share = estimate.putAway.shareOfProfit
   const federalPlan = estimate.nextYear.federal
   const statePlan = estimate.nextYear.state
   const dueOn = (payments: { due: string; amount: number }[], due: string) =>
@@ -165,7 +170,9 @@ export function calculatorView(state: StateCode, answers: Answers): CalculatorVi
     stateCredits: estimate.state.credits > 0.005 ? estimate.state.credits : 0,
     withheld: federalWithheld + stateWithheld,
     leftToPay: estimate.leftToPay,
-    putAway: share > 0 ? { percent: Math.ceil(share * 100 - 1e-9), tax: estimate.fromTheBusiness.tax } : null,
+    putAway:
+      share > 0 ? { percent: Math.ceil(share * 100 - 1e-9), tax: estimate.putAway.tax, byWhatIsLeft: estimate.putAway.byWhatIsLeft } : null,
+    nothingLeftToPay: share <= 0 && estimate.putAway.byWhatIsLeft && estimate.fromTheBusiness.shareOfProfit > 0,
     tipsDeduction: estimate.federal.tipsDeduction,
     plan: {
       rows: dates.map((due) => {

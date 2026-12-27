@@ -77,10 +77,14 @@ const en: TaxCopy = {
     title: (percent) => `Put away about ${percent}% of what you keep`,
     plain: (tax, profit, percent) => `That is ${tax} of tax on the ${profit} you kept, or about $${percent} out of every $100.`,
     withJob: (tax, profit) => `That is ${tax} of tax that comes from the ${profit} you kept from cutting hair, on top of what the paychecks alone would bring.`,
+    withJobLeft: (tax, profit) =>
+      `That is the ${tax} left to pay for the year, set against the ${profit} you kept from cutting hair. Your business adds more tax than that, and the money the paychecks alone would have brought back covers the rest.`,
     appBefore: "Barber's Book keeps a running estimate of what to put away, from every cut you log. Set your tax rate to ",
     appAfter: ' in the app and the number stays current all year. The tax estimate is on the free plan.',
     cta: "Get Barber's Book",
     noneWithChildren: 'Nothing to put away on these numbers: the credits for your children come to more than the tax your business adds.',
+    noneLeft:
+      'Nothing to put away on these numbers: nothing is left to pay for the year. What the paychecks alone would have brought back covers the tax your business adds.',
   },
 
   tipsLine: (amount) =>

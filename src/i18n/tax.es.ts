@@ -80,10 +80,14 @@ const es: TaxCopy = {
     plain: (tax, profit, percent) => `Son ${tax} de impuestos sobre los ${profit} que te quedaron, o unos $${percent} de cada $100.`,
     withJob: (tax, profit) =>
       `Son ${tax} de impuestos que salen de los ${profit} que te quedaron de cortar pelo, además de lo que traerían los cheques de nómina por sí solos.`,
+    withJobLeft: (tax, profit) =>
+      `Son los ${tax} que quedan por pagar del año, frente a los ${profit} que te quedaron de cortar pelo. Tu negocio agrega más impuesto que eso, y el dinero a favor que habrían dejado los cheques de nómina por sí solos cubre el resto.`,
     appBefore: "Barber's Book lleva un estimado al día de cuánto apartar, con cada corte que registras. Pon tu tasa para impuestos en ",
     appAfter: ' en la app y el número se mantiene al día todo el año. El estimado de impuestos está en el plan gratis.',
     cta: "Descarga Barber's Book",
     noneWithChildren: 'Con estos números no hay nada que apartar: los créditos por tus hijos suman más que el impuesto que agrega tu negocio.',
+    noneLeft:
+      'Con estos números no hay nada que apartar: no queda nada por pagar del año. Lo que habrían dejado a favor los cheques de nómina por sí solos cubre el impuesto que agrega tu negocio.',
   },
 
   tipsLine: (amount) =>
