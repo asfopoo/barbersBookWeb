@@ -1,0 +1,27 @@
+# Tells Bing, and the search engines that share with it, which pages changed
+# in a release (src/indexnow.ts). Runs when the host reports that a
+# production release is live, never for a preview or a failed build.
+name: Tell search engines what changed
+
+on:
+  deployment_status:
+
+permissions:
+  contents: read
+
+jobs:
+  submit:
+    if: github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'Production'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.deployment.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Send the changed pages
+        env:
+          DEPLOYED_COMMIT: ${{ github.event.deployment.sha }}
+        run: node scripts/indexnow-submit.mjs
