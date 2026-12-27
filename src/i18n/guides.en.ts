@@ -18,7 +18,7 @@ const en: GuidesDict = {
     calculator: {
       path: '/calculator',
       navLabel: 'Take-home calculator',
-      metaTitle: "Barber Take-Home Pay Calculator: Commission or Booth Rent | Barber's Book",
+      metaTitle: 'Barber Take-Home Pay Calculator: Commission or Booth Rent',
       metaDescription:
         "Free calculator for barbers. Enter a typical week and see what you keep after the shop's cut or booth rent, your expenses and what you put away for taxes.",
       eyebrow: 'Take-home calculator',
@@ -168,7 +168,7 @@ const en: GuidesDict = {
       navLabel: 'Tracking cash and tips',
       metaTitle: "How Barbers Keep Track of Cash and Tips | Barber's Book",
       metaDescription:
-        'Write down every cut when it happens: price, tip and how the client paid. What to record, why tips go on their own line, and how to put money away for taxes as you go.',
+        'Write down every cut when it happens: price, tip and how the client paid. What to record, why tips go on their own line, and how to put money away for taxes.',
       eyebrow: 'Guide',
       title: 'How barbers keep track of cash and tips',
       lede: 'Write down every cut when it happens: the price, the tip and how the client paid. Cash is the money that gets forgotten, and a record made at the chair is the only one you can trust at tax time.',
@@ -261,9 +261,9 @@ const en: GuidesDict = {
     compare: {
       path: '/compare',
       navLabel: "Barber's Book vs booking apps",
-      metaTitle: "Barber's Book vs Booksy, Squire and theCut: What Each Is For | Barber's Book",
+      metaTitle: "Barber's Book vs Booksy, Squire and theCut: What Each Is For",
       metaDescription:
-        "Booksy, Squire and theCut are built around appointments and card payments. Barber's Book is built around what you earn and keep. An honest look at when each one fits.",
+        "Booksy, Squire and theCut are built around appointments and card payments. Barber's Book is built around what you earn and keep. When each one fits.",
       eyebrow: 'Comparison',
       title: "Barber's Book vs booking apps like Booksy, Squire and theCut",
       lede: "Booksy, Squire and theCut are built around appointments and card payments. Barber's Book is built around your money: what you made, what the shop and your expenses took, and what you keep. Plenty of barbers use a booking app and Barber's Book side by side.",
@@ -375,7 +375,7 @@ const en: GuidesDict = {
       navLabel: 'No-show protection',
       metaTitle: "No-Show Protection for Barbers: Premium Protect | Barber's Book",
       metaDescription:
-        "Premium Protect adds no-show protection to Barber's Book. Clients save a card when they book online, and you can charge the fee you set if they miss without cancelling. $12.99 a month, United States only.",
+        'Premium Protect: clients save a card when they book online. You can charge the fee you set if they miss without cancelling. $12.99 a month, United States only.',
       eyebrow: 'Premium Protect',
       title: 'No-show protection for barbers',
       lede: "Premium Protect is the level of Barber's Book with no-show protection. A client saves a card when they book online, and you can charge the fee you set if they miss the appointment without cancelling. It costs $12.99 a month, is sold in the United States only, and has no free trial.",
@@ -516,7 +516,7 @@ const en: GuidesDict = {
       navLabel: 'FAQ',
       metaTitle: "Barber's Book FAQ: Price, Features and How It Works",
       metaDescription:
-        "Answers about Barber's Book: what it is, what is free, what Premium costs, whether it takes card payments, how the tax estimate works, booking, languages and your data.",
+        "Answers about Barber's Book: what it is, what is free, what Premium costs, whether it takes card payments, how the tax estimate works, booking and your data.",
       eyebrow: 'FAQ',
       title: "Barber's Book: questions and answers",
       lede: "Barber's Book is a free app for barbers on iPhone, iPad and Android. You log each cut in a few seconds and it shows what you really take home after the shop's cut, your expenses and a tax estimate. It also gives you a free booking link, a calendar, a clients list and a walk-in waitlist.",

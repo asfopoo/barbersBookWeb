@@ -50,7 +50,7 @@ function guideLinks(lang: Lang): string[] {
 // links to each state's own.
 function taxLink(lang: TaxLang): string {
   const meta = taxPageMeta({ lang, code: null })
-  return `- [${meta.heading}](${abs(TAX_HUB_PATH[lang])}): ${meta.description}`
+  return `- [${meta.heading}](${abs(TAX_HUB_PATH[lang])}): ${meta.summary ?? meta.description}`
 }
 
 export function llmsTxt(): string {

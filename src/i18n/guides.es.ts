@@ -17,9 +17,9 @@ const es: GuidesDict = {
     calculator: {
       path: '/es/calculadora',
       navLabel: 'Calculadora de lo que te queda',
-      metaTitle: "Calculadora para barberos: cuánto te queda con comisión o renta de silla | Barber's Book",
+      metaTitle: 'Calculadora de ganancias para barberos: comisión o renta de silla',
       metaDescription:
-        'Calculadora gratis para barberos. Pon una semana normal y ve cuánto te queda después de la parte de la barbería o la renta de silla, tus gastos y lo que apartas para impuestos.',
+        'Calculadora gratis para barberos. Pon tu semana y ve cuánto te queda después de la comisión o la renta de silla, tus gastos y lo que apartas para impuestos.',
       eyebrow: 'Calculadora de lo que te queda',
       title: 'Calculadora de ganancias para barberos',
       lede: 'Pon una semana normal y ve cuánto te queda de verdad después de la parte de la barbería, tus gastos y lo que apartas para impuestos. Sirve si trabajas por comisión o si rentas tu silla.',
@@ -88,9 +88,9 @@ const es: GuidesDict = {
     rentVsCommission: {
       path: '/es/renta-de-silla-o-comision',
       navLabel: 'Renta de silla o comisión',
-      metaTitle: "Renta de silla o comisión: ¿con cuál gana más un barbero? | Barber's Book",
+      metaTitle: 'Renta de silla o comisión: ¿con cuál gana más un barbero?',
       metaDescription:
-        'La renta de silla te deja más cuando la comisión sobre tus servicios es mayor que la renta. Ve el punto de equilibrio, un ejemplo y lo que los números no cuentan.',
+        'La renta de silla te deja más cuando la comisión sobre tus servicios supera la renta. Ve el punto de equilibrio, un ejemplo y lo que los números no cuentan.',
       eyebrow: 'Guía',
       title: 'Renta de silla o comisión: ¿con cuál te queda más?',
       lede: 'La renta de silla te deja más cuando la comisión que pagarías sobre tus servicios es mayor que la renta. Un barbero que hace $1,200 a la semana en servicios con comisión del 40% le deja $480 a la barbería. Si la silla se renta en $240, rentar le deja $240 más a la semana antes de gastos e impuestos.',
@@ -165,7 +165,7 @@ const es: GuidesDict = {
     cashAndTips: {
       path: '/es/efectivo-y-propinas',
       navLabel: 'Cómo llevar efectivo y propinas',
-      metaTitle: "Cómo llevan los barberos la cuenta del efectivo y las propinas | Barber's Book",
+      metaTitle: 'Cómo llevan los barberos la cuenta del efectivo y las propinas',
       metaDescription:
         'Anota cada corte en el momento: precio, propina y cómo te pagaron. Qué anotar, por qué las propinas van aparte y cómo apartar para impuestos poco a poco.',
       eyebrow: 'Guía',
@@ -260,9 +260,9 @@ const es: GuidesDict = {
     compare: {
       path: '/es/comparar',
       navLabel: "Barber's Book y las apps de reservas",
-      metaTitle: "Barber's Book frente a Booksy, Squire y theCut: para qué sirve cada una | Barber's Book",
+      metaTitle: "Barber's Book vs Booksy, Squire y theCut: para qué sirve cada una",
       metaDescription:
-        "Booksy, Squire y theCut giran alrededor de las citas y los pagos con tarjeta. Barber's Book gira alrededor de lo que ganas y lo que te queda. Cuándo conviene cada una.",
+        "Booksy, Squire y theCut giran en torno a las citas y los pagos con tarjeta. Barber's Book gira en torno a lo que ganas y te queda. Cuándo conviene cada una.",
       eyebrow: 'Comparación',
       title: "Barber's Book frente a apps de reservas como Booksy, Squire y theCut",
       lede: "Booksy, Squire y theCut giran alrededor de las citas y los pagos con tarjeta. Barber's Book gira alrededor de tu dinero: lo que hiciste, lo que se llevaron la barbería y tus gastos, y lo que te queda. Muchos barberos usan una app de reservas y Barber's Book al mismo tiempo.",
@@ -372,9 +372,9 @@ const es: GuidesDict = {
     protect: {
       path: '/es/premium-protect',
       navLabel: 'Protección contra inasistencias',
-      metaTitle: "Protección contra inasistencias para barberos: Premium Protect | Barber's Book",
+      metaTitle: 'Protección contra inasistencias para barberos: Premium Protect',
       metaDescription:
-        "Premium Protect agrega protección contra inasistencias a Barber's Book. Tus clientes guardan una tarjeta al reservar en línea, y tú puedes cobrar el cargo que definas si faltan sin cancelar. $12.99 al mes, solo en Estados Unidos.",
+        'Premium Protect: el cliente guarda una tarjeta al reservar y puedes cobrar el cargo que definas si falta sin cancelar. $12.99 al mes, solo en Estados Unidos.',
       eyebrow: 'Premium Protect',
       title: 'Protección contra inasistencias para barberos',
       lede: "Premium Protect es el nivel de Barber's Book con protección contra inasistencias. Tu cliente guarda una tarjeta al reservar en línea, y tú puedes cobrarle el cargo que definas si falta a la cita sin cancelar. Cuesta $12.99 al mes, se vende solo en Estados Unidos y no tiene prueba gratis.",
@@ -513,9 +513,9 @@ const es: GuidesDict = {
     faq: {
       path: '/es/preguntas',
       navLabel: 'Preguntas frecuentes',
-      metaTitle: "Preguntas frecuentes de Barber's Book: precio, funciones y cómo funciona",
+      metaTitle: "Preguntas frecuentes de Barber's Book: precio y cómo funciona",
       metaDescription:
-        "Respuestas sobre Barber's Book: qué es, qué es gratis, qué incluye Premium, si cobra con tarjeta, cómo funciona el estimado de impuestos, las reservas, los idiomas y tus datos.",
+        "Respuestas sobre Barber's Book: qué es, qué es gratis, qué incluye Premium, si cobra con tarjeta, el estimado de impuestos, las reservas y tus datos.",
       eyebrow: 'Preguntas frecuentes',
       title: "Barber's Book: preguntas y respuestas",
       lede: "Barber's Book es una app gratis para barberos en iPhone, iPad y Android. Registras cada corte en unos segundos y te muestra cuánto te queda de verdad después de la parte de la barbería, tus gastos y un estimado de impuestos. También te da un enlace de reservas gratis, un calendario, tu lista de clientes y una fila de espera.",

@@ -69,4 +69,11 @@ describe('the summary for AI assistants', () => {
     expect(text).toMatch(/running estimate/)
     expect(text).toMatch(/not tax advice/)
   })
+
+  // A search result has room for 160 characters; this file has no such limit,
+  // so its line for the tax calculator keeps the whole of what the page does.
+  test('says the tax calculator also covers what to pay ahead, in both languages', () => {
+    expect(text).toMatch(/tax-calculator\): .*self-employment tax, federal income tax and state income tax, plus what to pay ahead in 2027\. An estimate, not tax advice\./)
+    expect(text).toMatch(/calculadora-de-impuestos\): .*el impuesto sobre el trabajo por cuenta propia.* cuánto pagar por adelantado en 2027\. Un estimado, no asesoría fiscal\./)
+  })
 })
