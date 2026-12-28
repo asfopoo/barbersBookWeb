@@ -33,6 +33,8 @@ export interface User {
   deletedBy?: 'barber' | 'admin' | null;
   /** When an admin approved the erasure of an account the barber did not delete themselves. */
   erasureApprovedAt?: string | null;
+  /** From server 2.42.1: when the erasure job began on the account. No restore from then on. */
+  erasureStartedAt?: string | null;
   /** When the erasure job removed the account's data. Nothing is left to restore after it. */
   erasedAt?: string | null;
 }

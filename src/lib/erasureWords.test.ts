@@ -55,6 +55,19 @@ describe('where a deleted account stands', () => {
     })
   })
 
+  test('once the job has started on an account, nothing else about it matters', () => {
+    const started = {
+      ...account,
+      deletedBy: 'admin' as const,
+      erasureApprovedAt: dueAt,
+      erasureStartedAt: '2026-12-29T09:40:00.000Z',
+    }
+    expect(erasureState(started, after)).toEqual({ kind: 'started', startedAt: '2026-12-29T09:40:00.000Z' })
+    expect(erasureState({ ...started, deletedBy: 'barber' }, after)).toMatchObject({ kind: 'started' })
+    // Erased wins over started.
+    expect(erasureState({ ...started, erasedAt: '2026-12-29T09:41:00.000Z' }, after)).toMatchObject({ kind: 'erased' })
+  })
+
   test('an erased account is erased, whatever else the row says', () => {
     const erased = { ...account, deletedBy: 'admin' as const, erasureApprovedAt: dueAt, erasedAt: '2026-12-29T09:40:00.000Z' }
     expect(erasureState(erased, after)).toEqual({ kind: 'erased', erasedAt: '2026-12-29T09:40:00.000Z' })
@@ -92,6 +105,13 @@ describe('the words', () => {
     const words = erasureWords(erasureState(approved, after))
     expect(words).toContain(`Erasure approved on ${localDate('2026-12-28T09:00:00.000Z')}.`)
     expect(words).toContain('on its next daily run')
+  })
+
+  test('for an erasure that has started', () => {
+    const words = erasureWords({ kind: 'started', startedAt: '2026-12-29T09:40:00.000Z' })
+    expect(words).toContain(`The erasure job started on this account on ${localDate('2026-12-29T09:40:00.000Z')}.`)
+    expect(words).toContain('it cannot be restored and the approval cannot be changed')
+    expect(words).toContain('The job finishes it on a later daily run')
   })
 
   test('for an erased account', () => {
