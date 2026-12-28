@@ -21,7 +21,7 @@ export const LEGAL_PAGES = LEGAL_IDS.flatMap((id) =>
 // a change to the English is not done until the Spanish says the same.
 export const LEGAL_UPDATED: Record<LegalId, string> = {
   privacy: '2026-12-27',
-  terms: '2026-12-12',
+  terms: '2026-12-27',
   cookies: '2026-12-27',
 }
 
