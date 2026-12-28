@@ -11,7 +11,7 @@ export default function FinalCTA() {
       <div className="relative mx-auto max-w-6xl overflow-hidden rounded-[36px] border border-white/10 bg-gradient-to-b from-[#0d1a2e] to-[#07080c] px-6 pt-16 text-center md:pt-24">
         <div className="pointer-events-none absolute inset-0" aria-hidden>
           <div className="grid-lines absolute inset-0 opacity-60" />
-          <div className="aurora absolute -top-40 left-1/2 h-[500px] w-[700px] -translate-x-1/2 bg-[#0a84ff]/30" />
+          <div className="aurora glow absolute -top-40 left-1/2 h-[500px] w-[700px] -translate-x-1/2 [--glow:10_132_255] [--glow-a:0.3]" />
         </div>
         <div className="relative">
           <h2 className="reveal mx-auto max-w-4xl font-display text-[clamp(2.4rem,6.5vw,5rem)] font-extrabold leading-[0.98] tracking-[-0.035em] text-white">

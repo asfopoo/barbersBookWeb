@@ -1,8 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useT } from '../../i18n'
 import { Eyebrow, Icon, Phone, useReveal, useShot } from './shared'
 
 const ACCENTS = ['#0a84ff', '#30d158', '#ff9f0a', '#bf5af2', '#64d2ff']
+// The same colours as rgb triplets, for the glow behind each phone (see .glow
+// in index.css).
+const GLOWS = ['10 132 255', '48 209 88', '255 159 10', '191 90 242', '100 210 255']
 
 // Scroll story: chapters scroll on the left while one pinned phone on the
 // right crossfades between app screens. On small screens each chapter shows
@@ -28,8 +31,6 @@ export default function Story() {
     els.forEach((el) => io.observe(el))
     return () => io.disconnect()
   }, [])
-
-  const accent = ACCENTS[active % ACCENTS.length]
 
   return (
     <section id="features" ref={root} className="relative py-24 md:py-36">
@@ -75,7 +76,7 @@ export default function Story() {
                   </ul>
                 </div>
                 <div className="relative mx-auto mt-12 w-[68%] max-w-[290px] lg:hidden">
-                  <div className="absolute inset-[10%] rounded-full blur-[60px]" style={{ background: `${ACCENTS[i]}55` }} />
+                  <div className="glow absolute inset-[10%] [--glow-a:0.33] [--glow-blur:60px]" style={{ '--glow': GLOWS[i] } as CSSProperties} />
                   <Phone src={shot(c.shot)} alt={c.alt} className="relative" />
                 </div>
               </div>
@@ -86,11 +87,15 @@ export default function Story() {
           <div className="hidden lg:block">
             <div className="sticky top-0 flex h-screen items-center justify-center">
               <div className="relative w-[330px]">
-                <div
-                  className="absolute -inset-16 rounded-full blur-[90px] transition-colors duration-700"
-                  style={{ background: `${accent}40` }}
-                  aria-hidden
-                />
+                {/* One glow per chapter, cross-faded: a gradient cannot ease its colour. */}
+                {t.chapters.map((c, i) => (
+                  <div
+                    key={c.tag}
+                    className={`glow absolute -inset-16 transition-opacity duration-700 [--glow-a:0.25] ${active === i ? 'opacity-100' : 'opacity-0'}`}
+                    style={{ '--glow': GLOWS[i] } as CSSProperties}
+                    aria-hidden
+                  />
+                ))}
                 <div className="relative">
                   {t.chapters.map((c, i) => (
                     <div

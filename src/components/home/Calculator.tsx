@@ -1,5 +1,7 @@
 import { useId, useRef, useState } from 'react'
-import { useT } from '../../i18n'
+import { Link } from 'react-router-dom'
+import { useLang, useT } from '../../i18n'
+import { TAX_HUB_PATH } from '../../tax/pages'
 import { track } from '../../lib/analytics'
 import { Eyebrow, Icon, money, trackStore, useReveal, useStoreUrl, useTween } from './shared'
 
@@ -174,6 +176,7 @@ export function CalculatorCard({ placement, className = '' }: { placement: strin
 
 export default function Calculator() {
   const t = useT().calc
+  const lang = useLang()
   const root = useReveal<HTMLElement>()
 
   return (
@@ -187,6 +190,18 @@ export default function Calculator() {
         </div>
 
         <CalculatorCard placement="calculator" className="reveal mt-14 [--d:120ms]" />
+
+        {/* The slider is one flat rate. The state pages work the estimate out. */}
+        <p className="reveal mt-8 text-center text-zinc-400 [--d:200ms]">
+          {t.taxLead}{' '}
+          <Link
+            to={TAX_HUB_PATH[lang]}
+            className="group inline-flex items-center gap-1.5 font-semibold text-[#4da3ff] transition hover:text-white"
+          >
+            {t.taxLink}
+            <Icon name="arrow" className="h-4 w-4 transition group-hover:translate-x-0.5" />
+          </Link>
+        </p>
       </div>
     </section>
   )

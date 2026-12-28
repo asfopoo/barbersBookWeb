@@ -30,15 +30,19 @@ const en = {
     howItWorks: 'How it works',
     pricing: 'Pricing',
     download: 'Get the app',
+    // on a phone too narrow for the words above; the same when they already fit
+    downloadShort: 'Get the app',
     home: "Barber's Book home",
   },
+  // The badge artwork is Apple's and Google's own, kept in public/badges and
+  // served with the site. It used to load from their servers on every page
+  // view, and when Apple's badge server answered with an error the App Store
+  // button was missing.
   badges: {
-    appStoreImg:
-      'https://tools.applemediaservices.com/api/badges/download-on-the-app-store/black/en-us?size=250x83&releaseDate=1617926400',
-    appStoreImgWhite:
-      'https://tools.applemediaservices.com/api/badges/download-on-the-app-store/white/en-us?size=250x83&releaseDate=1617926400',
+    appStoreImg: '/badges/app-store-black-en.svg',
+    appStoreImgWhite: '/badges/app-store-white-en.svg',
     appStoreAlt: 'Download on the App Store',
-    playImg: 'https://play.google.com/intl/en_us/badges/static/images/badges/en_badge_web_generic.png',
+    playImg: '/badges/google-play-en.png',
     playAlt: 'Get it on Google Play',
   },
   hero: {
@@ -143,6 +147,9 @@ const en = {
     shop: 'Shop',
     disclaimer: 'An estimate, not tax advice. Tax is set aside from what is left after the shop and your expenses.',
     cta: 'Track it for real, free',
+    // under the home page calculator, leading to the tax calculator by state
+    taxLead: 'Not sure what rate to use?',
+    taxLink: 'See the tax estimate for your state',
   },
   bento: {
     eyebrow: 'Features',

@@ -93,9 +93,40 @@ body {
   mix-blend-mode: overlay;
 }
 
+/* Soft colour glow, drawn as a radial gradient shaped like a blurred disc.
+   It is not made with filter: blur(): iOS Safari recomputes a large blur on
+   the main thread each time anything over it repaints, and the pole stripes
+   repaint on every frame, so the page froze on a phone. Set the colour with
+   --glow (an rgb triplet such as 10 132 255), the strength with --glow-a and
+   the softness with --glow-blur, as classes or inline. They are read with
+   fallbacks and not declared here: a declaration outside a layer would beat
+   Tailwind's utilities. The element needs a position of its own. The stops
+   follow the edge of a blurred disc, half a blur radius apart. */
+.glow {
+  pointer-events: none;
+}
+.glow::before {
+  content: "";
+  position: absolute;
+  inset: calc(var(--glow-blur, 90px) * -2.5);
+  background: radial-gradient(
+    closest-side,
+    rgb(var(--glow) / var(--glow-a, 0.3)) calc(100% - var(--glow-blur, 90px) * 5),
+    rgb(var(--glow) / calc(var(--glow-a, 0.3) * 0.977)) calc(100% - var(--glow-blur, 90px) * 4.5),
+    rgb(var(--glow) / calc(var(--glow-a, 0.3) * 0.933)) calc(100% - var(--glow-blur, 90px) * 4),
+    rgb(var(--glow) / calc(var(--glow-a, 0.3) * 0.841)) calc(100% - var(--glow-blur, 90px) * 3.5),
+    rgb(var(--glow) / calc(var(--glow-a, 0.3) * 0.691)) calc(100% - var(--glow-blur, 90px) * 3),
+    rgb(var(--glow) / calc(var(--glow-a, 0.3) * 0.5)) calc(100% - var(--glow-blur, 90px) * 2.5),
+    rgb(var(--glow) / calc(var(--glow-a, 0.3) * 0.309)) calc(100% - var(--glow-blur, 90px) * 2),
+    rgb(var(--glow) / calc(var(--glow-a, 0.3) * 0.159)) calc(100% - var(--glow-blur, 90px) * 1.5),
+    rgb(var(--glow) / calc(var(--glow-a, 0.3) * 0.067)) calc(100% - var(--glow-blur, 90px)),
+    rgb(var(--glow) / calc(var(--glow-a, 0.3) * 0.023)) calc(100% - var(--glow-blur, 90px) * 0.5),
+    rgb(var(--glow) / 0) 100%
+  );
+}
+
+/* A glow that drifts slowly. */
 .aurora {
-  filter: blur(90px);
-  border-radius: 9999px;
   animation: drift 18s ease-in-out infinite alternate;
 }
 
