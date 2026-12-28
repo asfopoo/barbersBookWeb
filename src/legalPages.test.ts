@@ -127,3 +127,33 @@ describe("Google's ad software in the app", () => {
     expect(links(doc(LEGAL_PATH.privacy.es))).toContain(LEGAL_PATH.cookies.es)
   })
 })
+
+// Section 4.2 of the Terms said the estimate used "solely" a tax rate the
+// barber typed in, and that filing status and state taxes were not considered.
+// Since the app can work a rate out from the barber's state, how they file and
+// their children, that was no longer what the app does.
+describe('the Terms on tax estimates', () => {
+  const terms = words(doc(LEGAL_PATH.terms.en))
+
+  test('describe both ways a rate is set: typed in, or worked out from answers and the rules for the year', () => {
+    expect(terms).not.toContain('based solely on')
+    expect(terms).not.toContain('your configured tax rate')
+    expect(terms).toContain('a rate you set yourself')
+    expect(terms).toContain('work out your rate')
+    expect(terms).toContain('federal and state rules for that tax year')
+  })
+
+  test('still say it is an estimate and not tax advice, and what it leaves out', () => {
+    expect(terms).toContain('do NOT constitute tax advice')
+    expect(terms).toContain('Either way it is an estimate')
+    expect(terms).toContain('itemized deductions')
+    expect(terms).toContain('city and other local taxes')
+  })
+
+  test('do not list filing status or state taxes as left out, now that the worked-out rate uses them', () => {
+    const leftOut = terms.slice(terms.indexOf('factors not considered here'), terms.indexOf('An estimate can also be wrong'))
+
+    expect(leftOut).not.toMatch(/filing status|state\/local|self-employment/)
+  })
+})
+
