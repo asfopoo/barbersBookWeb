@@ -29,6 +29,12 @@ export interface User {
   updatedAt: string;
   /** Set when the user is soft-deleted (admin delete or self-delete). */
   deletedAt: string | null;
+  /** Only on the user detail response, from server 2.42.0: who closed the account. */
+  deletedBy?: 'barber' | 'admin' | null;
+  /** When an admin approved the erasure of an account the barber did not delete themselves. */
+  erasureApprovedAt?: string | null;
+  /** When the erasure job removed the account's data. Nothing is left to restore after it. */
+  erasedAt?: string | null;
 }
 
 export interface Shop {
@@ -628,6 +634,17 @@ class AdminApiClient {
   async restoreUser(id: string): Promise<{ message: string }> {
     return this.request(`/api/admin/users/${id}/restore`, {
       method: 'POST',
+    });
+  }
+
+  /**
+   * Approves the erasure of a deleted account's data, or takes the approval
+   * back. The server refuses once the erasure job has started on the account.
+   */
+  async setErasureApproval(id: string, approved: boolean): Promise<{ erasureApprovedAt: string | null }> {
+    return this.request(`/api/admin/users/${id}/erasure`, {
+      method: 'POST',
+      body: JSON.stringify({ approved }),
     });
   }
 

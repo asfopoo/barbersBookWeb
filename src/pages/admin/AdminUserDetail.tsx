@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { adminApi, barberBookingUrl, posthogPersonUrl, shopBookingUrl } from '../../lib/adminApi';
 import AdminLayout from '../../components/admin/AdminLayout';
 import BookingLink from '../../components/admin/BookingLink';
+import AccountErasure from '../../components/admin/AccountErasure';
 import NoShowGrant from '../../components/admin/NoShowGrant';
 import OwnerNotes from '../../components/admin/OwnerNotes';
 import { useState } from 'react';
@@ -206,23 +207,27 @@ export default function AdminUserDetail() {
           <div className="bg-red-50 border border-red-200 rounded-lg p-4 flex items-start justify-between gap-4">
             <div>
               <p className="text-sm font-semibold text-red-900">
-                Account deleted
+                {user.erasedAt ? 'Account erased' : 'Account deleted'}
               </p>
               <p className="text-sm text-red-800 mt-1">
-                Soft-deleted on {new Date(user.deletedAt).toLocaleString()}. They
-                cannot log in. Restore to re-enable the account; their settings
-                and data are preserved.
+                {user.erasedAt
+                  ? `Deleted on ${new Date(user.deletedAt).toLocaleString()}. Its data was erased on ${new Date(user.erasedAt).toLocaleString()}, so it cannot be restored.`
+                  : `Soft-deleted on ${new Date(user.deletedAt).toLocaleString()}. They cannot log in. Restore to re-enable the account; their settings and data are still here until the account is erased.`}
               </p>
             </div>
-            <button
-              onClick={handleRestoreUser}
-              disabled={restoreUserMutation.isPending}
-              className="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white text-sm rounded-lg transition-colors disabled:opacity-50 whitespace-nowrap"
-            >
-              {restoreUserMutation.isPending ? 'Restoring…' : 'Restore Account'}
-            </button>
+            {!user.erasedAt && (
+              <button
+                onClick={handleRestoreUser}
+                disabled={restoreUserMutation.isPending}
+                className="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white text-sm rounded-lg transition-colors disabled:opacity-50 whitespace-nowrap"
+              >
+                {restoreUserMutation.isPending ? 'Restoring…' : 'Restore Account'}
+              </button>
+            )}
           </div>
         )}
+
+        {id && user.deletedAt && <AccountErasure userId={id} user={user} />}
 
         <div className="flex items-center justify-between">
           <div>
