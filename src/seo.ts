@@ -6,6 +6,7 @@ import { APP_STORE_URL, PLAY_URL } from './lib/storeLinks'
 import { isClientRoute, setsOwnTitle } from './routes'
 import { EXAM_PAGES, examPageMeta, type ExamCode } from './exam/pages'
 import { TAX_HUB_PATH, TAX_PAGES, taxPageMeta } from './tax/pages'
+import { LEGAL_PAGES, LEGAL_PATH, type LegalId } from './legal/pages'
 import type { StateCode } from './tax/state'
 
 export const SITE_URL = 'https://www.thebarbersbook.com'
@@ -30,6 +31,42 @@ export type RouteMeta = {
 }
 
 const HOME_ALTERNATES = { en: '/', es: '/es', 'x-default': '/' }
+
+// The legal documents, one page per language (see src/legal/pages.ts).
+const LEGAL_META: Record<LegalId, Record<'en' | 'es', { title: string; description: string }>> = {
+  privacy: {
+    en: { title: "Privacy Policy | Barber's Book", description: "How Barber's Book collects, uses and protects your data." },
+    es: { title: "Política de privacidad | Barber's Book", description: "Cómo Barber's Book recopila, usa y protege tus datos." },
+  },
+  terms: {
+    en: {
+      title: "Terms of Service | Barber's Book",
+      description: "The terms that apply when you use the Barber's Book app and booking pages.",
+    },
+    es: {
+      title: "Términos del servicio | Barber's Book",
+      description: "Los términos que aplican cuando usas la app Barber's Book y las páginas de reservas.",
+    },
+  },
+  cookies: {
+    en: {
+      title: "Cookie Policy | Barber's Book",
+      description: "What the Barber's Book website, booking pages and app keep on your device, and why.",
+    },
+    es: {
+      title: "Política de cookies | Barber's Book",
+      description: "Lo que el sitio web, las páginas de reservas y la app de Barber's Book guardan en tu dispositivo, y por qué.",
+    },
+  },
+}
+
+const LEGAL_ROUTES: RouteMeta[] = LEGAL_PAGES.map(({ id, lang, path }) => ({
+  path,
+  ...LEGAL_META[id][lang],
+  indexable: true,
+  lang,
+  alternates: { en: LEGAL_PATH[id].en, es: LEGAL_PATH[id].es, 'x-default': LEGAL_PATH[id].en },
+}))
 
 // Guide pages take their title and description from the guide copy.
 const GUIDE_ROUTES: RouteMeta[] = GUIDE_PAGES.map(({ lang, id, path }) => ({
@@ -97,27 +134,7 @@ export const ROUTES: RouteMeta[] = [
   ...GUIDE_ROUTES,
   ...TAX_ROUTES,
   ...EXAM_ROUTES,
-  {
-    path: '/privacy',
-    title: "Privacy Policy | Barber's Book",
-    description: "How Barber's Book collects, uses and protects your data.",
-    indexable: true,
-    lang: 'en',
-  },
-  {
-    path: '/terms',
-    title: "Terms of Service | Barber's Book",
-    description: "The terms that apply when you use the Barber's Book app and booking pages.",
-    indexable: true,
-    lang: 'en',
-  },
-  {
-    path: '/cookies',
-    title: "Cookie Policy | Barber's Book",
-    description: "How Barber's Book uses cookies and similar technologies.",
-    indexable: true,
-    lang: 'en',
-  },
+  ...LEGAL_ROUTES,
 ]
 
 // A real page's address typed in another case (/FAQ), or null. Addresses tell
