@@ -9,6 +9,10 @@ import GuidePage from './pages/Guide'
 import PrivacyPolicy from './pages/PrivacyPolicy'
 import TermsOfService from './pages/TermsOfService'
 import CookiePolicy from './pages/CookiePolicy'
+import PrivacyPolicyEs from './pages/PrivacyPolicyEs'
+import TermsOfServiceEs from './pages/TermsOfServiceEs'
+import CookiePolicyEs from './pages/CookiePolicyEs'
+import { LEGAL_PATH } from './legal/pages'
 import StripeReturn from './pages/StripeReturn'
 import StripeRefresh from './pages/StripeRefresh'
 import HolidayOffer from './pages/HolidayOffer'
@@ -66,9 +70,12 @@ function App() {
       <Routes>
         <Route caseSensitive path="/" element={<HomePage />} />
         <Route caseSensitive path="/es" element={<HomePage lang="es" />} />
-        <Route caseSensitive path="/privacy" element={<PrivacyPolicy />} />
-        <Route caseSensitive path="/terms" element={<TermsOfService />} />
-        <Route caseSensitive path="/cookies" element={<CookiePolicy />} />
+        <Route caseSensitive path={LEGAL_PATH.privacy.en} element={<PrivacyPolicy />} />
+        <Route caseSensitive path={LEGAL_PATH.terms.en} element={<TermsOfService />} />
+        <Route caseSensitive path={LEGAL_PATH.cookies.en} element={<CookiePolicy />} />
+        <Route caseSensitive path={LEGAL_PATH.privacy.es} element={<PrivacyPolicyEs />} />
+        <Route caseSensitive path={LEGAL_PATH.terms.es} element={<TermsOfServiceEs />} />
+        <Route caseSensitive path={LEGAL_PATH.cookies.es} element={<CookiePolicyEs />} />
         {GUIDE_PAGES.map(({ path, id, lang }) => (
           <Route key={path} caseSensitive path={path} element={<GuidePage id={id} lang={lang} />} />
         ))}

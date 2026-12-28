@@ -3,6 +3,7 @@ import { useGuides, useLang, useT } from '../../i18n'
 import { GUIDE_IDS } from '../../i18n/guides'
 import { EXAM_PATH } from '../../exam/pages'
 import { TAX_HUB_PATH } from '../../tax/pages'
+import { LEGAL_PATH } from '../../legal/pages'
 import { Logo, StoreBadges } from './shared'
 
 const SOCIAL = [
@@ -81,9 +82,9 @@ export default function Footer({ subpage = false }: { subpage?: boolean }) {
             <div>
               <h3 className="text-sm font-semibold text-zinc-300">{f.legal}</h3>
               <ul className="mt-4 space-y-2.5 text-sm text-zinc-500">
-                <li><Link to="/privacy" className="transition hover:text-white">{f.privacy}</Link></li>
-                <li><Link to="/terms" className="transition hover:text-white">{f.terms}</Link></li>
-                <li><Link to="/cookies" className="transition hover:text-white">{f.cookies}</Link></li>
+                <li><Link to={LEGAL_PATH.privacy[lang]} className="transition hover:text-white">{f.privacy}</Link></li>
+                <li><Link to={LEGAL_PATH.terms[lang]} className="transition hover:text-white">{f.terms}</Link></li>
+                <li><Link to={LEGAL_PATH.cookies[lang]} className="transition hover:text-white">{f.cookies}</Link></li>
               </ul>
             </div>
           </div>

@@ -7,6 +7,10 @@ import GuidePage from './pages/Guide'
 import PrivacyPolicy from './pages/PrivacyPolicy'
 import TermsOfService from './pages/TermsOfService'
 import CookiePolicy from './pages/CookiePolicy'
+import PrivacyPolicyEs from './pages/PrivacyPolicyEs'
+import TermsOfServiceEs from './pages/TermsOfServiceEs'
+import CookiePolicyEs from './pages/CookiePolicyEs'
+import { LEGAL_PATH } from './legal/pages'
 import NotFound from './pages/NotFound'
 import TaxPage from './pages/tax/TaxPage'
 import ExamPage from './pages/exam/ExamPage'
@@ -20,9 +24,12 @@ import { NOT_FOUND_ES_ID, NOT_FOUND_WAIT_CLASS, holdForSpanish, showSpanishNotFo
 const PAGES: Record<string, () => React.JSX.Element> = {
   '/': () => <HomePage />,
   '/es': () => <HomePage lang="es" />,
-  '/privacy': PrivacyPolicy,
-  '/terms': TermsOfService,
-  '/cookies': CookiePolicy,
+  [LEGAL_PATH.privacy.en]: PrivacyPolicy,
+  [LEGAL_PATH.terms.en]: TermsOfService,
+  [LEGAL_PATH.cookies.en]: CookiePolicy,
+  [LEGAL_PATH.privacy.es]: PrivacyPolicyEs,
+  [LEGAL_PATH.terms.es]: TermsOfServiceEs,
+  [LEGAL_PATH.cookies.es]: CookiePolicyEs,
   // written to 404.html, which the host serves for any address that does not exist
   '/404': NotFound,
   // the same page in Spanish, carried inside 404.html (see notFoundSpanish)
