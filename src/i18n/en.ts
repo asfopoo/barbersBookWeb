@@ -143,6 +143,9 @@ const en = {
     shop: 'Shop',
     disclaimer: 'An estimate, not tax advice. Tax is set aside from what is left after the shop and your expenses.',
     cta: 'Track it for real, free',
+    // under the home page calculator, leading to the tax calculator by state
+    taxLead: 'Not sure what rate to use?',
+    taxLink: 'See the tax estimate for your state',
   },
   bento: {
     eyebrow: 'Features',

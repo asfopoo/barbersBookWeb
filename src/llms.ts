@@ -107,7 +107,7 @@ function blockText(block: Block, lang: Lang): string {
     case 'ask':
       return `${block.text} ${block.label}: support@thebarbersbook.com`
     case 'link':
-      return `[${block.label}](${abs(GUIDES[lang].guides[block.to].path)})`
+      return `[${block.label}](${abs(block.to === 'taxCalculator' ? TAX_HUB_PATH[lang] : GUIDES[lang].guides[block.to].path)})`
   }
 }
 

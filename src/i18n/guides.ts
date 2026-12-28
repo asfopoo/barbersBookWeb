@@ -18,8 +18,8 @@ export type Block =
   | { type: 'table'; head: string[]; rows: string[][]; total?: boolean }
   // small print under a section
   | { type: 'note'; text: string }
-  // a link to another guide
-  | { type: 'link'; label: string; to: GuideId }
+  // a link to another guide, or to the tax calculator by state
+  | { type: 'link'; label: string; to: GuideId | 'taxCalculator' }
   // a line asking the reader to write to support about something we are
   // gauging interest in; the link opens an email and its clicks are counted
   | { type: 'ask'; text: string; label: string; subject: string; event: string }

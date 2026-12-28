@@ -6,6 +6,7 @@ import { Eyebrow, Icon, PageContext, StoreBadges } from '../components/home/shar
 import { GUIDES, LangContext, type Lang } from '../i18n'
 import { track } from '../lib/analytics'
 import { GUIDE_IDS, type Block, type GuideId } from '../i18n/guides'
+import { TAX_HUB_PATH } from '../tax/pages'
 
 // A guide page: one plain question answered at the top, then the detail.
 // Prerendered at build time like the home page, so it must render without
@@ -91,7 +92,7 @@ function BlockView({ block, lang, guide }: { block: Block; lang: Lang; guide: Gu
       return (
         <p className="mt-5">
           <Link
-            to={GUIDES[lang].guides[block.to].path}
+            to={block.to === 'taxCalculator' ? TAX_HUB_PATH[lang] : GUIDES[lang].guides[block.to].path}
             className="group inline-flex items-center gap-2 font-semibold text-[#4da3ff] transition hover:text-white"
           >
             {block.label}

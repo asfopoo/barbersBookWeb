@@ -125,6 +125,8 @@ const es: Dict = {
     shop: 'Barbería',
     disclaimer: 'Un estimado, no asesoría fiscal. Los impuestos se apartan de lo que queda después de la barbería y tus gastos.',
     cta: 'Contrólalo de verdad, gratis',
+    taxLead: '¿No sabes qué tasa poner?',
+    taxLink: 'Mira el estimado de impuestos de tu estado',
   },
   bento: {
     eyebrow: 'Funciones',
