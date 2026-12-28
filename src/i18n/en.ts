@@ -30,6 +30,8 @@ const en = {
     howItWorks: 'How it works',
     pricing: 'Pricing',
     download: 'Get the app',
+    // on a phone too narrow for the words above; the same when they already fit
+    downloadShort: 'Get the app',
     home: "Barber's Book home",
   },
   badges: {

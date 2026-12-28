@@ -10,6 +10,7 @@ const es: Dict = {
     howItWorks: 'Cómo funciona',
     pricing: 'Precio',
     download: 'Descarga la app',
+    downloadShort: 'Descargar',
     home: "Inicio de Barber's Book",
   },
   badges: {
