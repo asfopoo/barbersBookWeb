@@ -14,12 +14,10 @@ const es: Dict = {
     home: "Inicio de Barber's Book",
   },
   badges: {
-    appStoreImg:
-      'https://tools.applemediaservices.com/api/badges/download-on-the-app-store/black/es-mx?size=250x83&releaseDate=1617926400',
-    appStoreImgWhite:
-      'https://tools.applemediaservices.com/api/badges/download-on-the-app-store/white/es-mx?size=250x83&releaseDate=1617926400',
+    appStoreImg: '/badges/app-store-black-es.svg',
+    appStoreImgWhite: '/badges/app-store-white-es.svg',
     appStoreAlt: 'Descárgalo en el App Store',
-    playImg: 'https://play.google.com/intl/es-419/badges/static/images/badges/es-419_badge_web_generic.png',
+    playImg: '/badges/google-play-es.png',
     playAlt: 'Disponible en Google Play',
   },
   hero: {
