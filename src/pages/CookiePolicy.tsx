@@ -15,134 +15,106 @@ export default function CookiePolicy() {
       {/* Content */}
       <div className="container mx-auto px-6 py-16 max-w-4xl">
         <h1 className="text-4xl font-bold text-gray-900 mb-4">Cookie Policy</h1>
-        <p className="text-gray-600 mb-8">Last updated: January 8, 2026</p>
+        {/* The day this wording went live. src/cookiePolicy.test.ts holds the
+            page to what this site's code does: change the two together. */}
+        <p className="text-gray-600 mb-8">Last updated: December 27, 2026</p>
 
         <div className="prose prose-lg max-w-none">
           <section className="mb-8">
-            <h2 className="text-2xl font-bold text-gray-900 mb-4">1. What Are Cookies?</h2>
+            <h2 className="text-2xl font-bold text-gray-900 mb-4">1. What This Policy Covers</h2>
             <p className="text-gray-700 mb-4">
-              Cookies are small text files that are placed on your device when you visit a website or use an application. They help us provide a better experience by remembering your preferences and understanding how you use our Service.
+              EAN Solutions LLC ("we," "our," or "us") runs Barber's Book: the website at thebarbersbook.com, the booking and waitlist pages a barber shares with clients at app.thebarbersbook.com, and the Barber's Book mobile app. This policy says what each of them stores on your device and why. Our <Link to="/privacy" className="text-blue-600 hover:underline">Privacy Policy</Link> covers the rest of how we handle your data.
             </p>
           </section>
 
           <section className="mb-8">
-            <h2 className="text-2xl font-bold text-gray-900 mb-4">2. How We Use Cookies</h2>
+            <h2 className="text-2xl font-bold text-gray-900 mb-4">2. What Cookies Are</h2>
             <p className="text-gray-700 mb-4">
-              eansolutions llc uses cookies and similar technologies in the BarbersBook Service to:
+              A cookie is a small file a website saves in your browser. A website can also keep small pieces of information in your browser's storage, and an app keeps information on your phone. In this policy "cookies" means all of these.
+            </p>
+          </section>
+
+          <section className="mb-8">
+            <h2 className="text-2xl font-bold text-gray-900 mb-4">3. What We Use</h2>
+
+            <h3 className="text-xl font-semibold text-gray-900 mb-3">3.1 On Our Website (thebarbersbook.com)</h3>
+            <ul className="list-disc pl-6 text-gray-700 mb-4 space-y-2">
+              <li><strong>Analytics (PostHog):</strong> A cookie and an entry in your browser's storage give your browser a random ID. With it we count visits and see which pages are read and which buttons are tapped, so we can improve the site. If a page fails, we receive an error report. We do not record your screen.</li>
+              <li><strong>Exam practice:</strong> The barber exam practice page keeps your progress in your browser's storage: which questions you have been shown, which you missed, and the round you are in. That is how the next round brings new questions and a reload does not lose your place.</li>
+            </ul>
+            <p className="text-gray-700 mb-4">
+              We set no advertising cookies on the website.
+            </p>
+
+            <h3 className="text-xl font-semibold text-gray-900 mb-3">3.2 On Booking and Waitlist Pages (app.thebarbersbook.com)</h3>
+            <ul className="list-disc pl-6 text-gray-700 mb-4 space-y-2">
+              <li><strong>Analytics (PostHog):</strong> The same as on the website.</li>
+              <li><strong>Your language:</strong> If you switch a page between English and Spanish, your browser's storage remembers the choice.</li>
+              <li><strong>Your place in a waitlist:</strong> When you join a waitlist, your browser's storage keeps the check-in code for your place in line. It is removed if you leave the waitlist.</li>
+              <li><strong>Bringing in payment history:</strong> When a barber opens their one-time link to bring payment history into the app, the browser tab's storage keeps that page signed in until the session ends or the tab is closed.</li>
+              <li><strong>Card entry (Stripe):</strong> When a page asks for a card, the card form comes from Stripe. Stripe sets its own cookies to help prevent fraud. We do not see or store your full card number.</li>
+            </ul>
+            <p className="text-gray-700 mb-4">
+              We set no advertising cookies on these pages.
+            </p>
+
+            <h3 className="text-xl font-semibold text-gray-900 mb-3">3.3 In the Mobile App</h3>
+            <p className="text-gray-700 mb-4">
+              An app does not use browser cookies, but it keeps information on your phone:
             </p>
             <ul className="list-disc pl-6 text-gray-700 mb-4 space-y-2">
-              <li>Keep you signed in to your account</li>
-              <li>Remember your preferences and settings</li>
-              <li>Understand how you use the Service</li>
-              <li>Improve Service performance and features</li>
-              <li>Provide security and prevent fraud</li>
-              <li>Deliver relevant advertising (if applicable)</li>
+              <li><strong>Sign-in:</strong> A token that keeps you signed in, and your settings.</li>
+              <li><strong>Analytics (PostHog):</strong> To see which features are used, so we can improve the app.</li>
+              <li><strong>Error reports (Sentry):</strong> So we can find and fix crashes.</li>
+              <li><strong>Subscriptions (RevenueCat):</strong> To know whether you subscribe through the Apple App Store or Google Play.</li>
+              <li><strong>Advertising:</strong> The app does not show ads. It does include Google's Mobile Ads software, which may start when the app opens and may collect information about your device, such as an advertising ID, as described in <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">Google's Privacy Policy</a>. If we ever start showing ads, we will update this policy first.</li>
             </ul>
           </section>
 
           <section className="mb-8">
-            <h2 className="text-2xl font-bold text-gray-900 mb-4">3. Types of Cookies We Use</h2>
-            
-            <h3 className="text-xl font-semibold text-gray-900 mb-3">3.1 Essential Cookies</h3>
+            <h2 className="text-2xl font-bold text-gray-900 mb-4">4. Requests to Other Companies</h2>
             <p className="text-gray-700 mb-4">
-              These cookies are necessary for the Service to function properly. They enable core functionality such as authentication, security, and access to secure areas. The Service cannot function properly without these cookies.
-            </p>
-
-            <h3 className="text-xl font-semibold text-gray-900 mb-3">3.2 Performance Cookies</h3>
-            <p className="text-gray-700 mb-4">
-              These cookies collect information about how you use the Service, such as which pages you visit most often and if you receive error messages. This helps us improve the Service's performance.
-            </p>
-
-            <h3 className="text-xl font-semibold text-gray-900 mb-3">3.3 Functionality Cookies</h3>
-            <p className="text-gray-700 mb-4">
-              These cookies allow the Service to remember choices you make (such as your theme preference or language) and provide enhanced, personalized features.
-            </p>
-
-            <h3 className="text-xl font-semibold text-gray-900 mb-3">3.4 Analytics Cookies</h3>
-            <p className="text-gray-700 mb-4">
-              We use analytics services to understand how users interact with our Service. These cookies collect information about your usage patterns to help us improve the Service.
-            </p>
-
-            <h3 className="text-xl font-semibold text-gray-900 mb-3">3.5 Advertising Cookies (Free Tier)</h3>
-            <p className="text-gray-700 mb-4">
-              For users on the free tier, we display advertisements. Advertising partners may use cookies to show you relevant ads based on your interests. These cookies track your browsing activity across different websites.
+              The website loads its fonts from Google Fonts. Google says its font service sets no cookies. As with any request your browser makes, Google sees your IP address.
             </p>
           </section>
 
           <section className="mb-8">
-            <h2 className="text-2xl font-bold text-gray-900 mb-4">4. Third-Party Cookies</h2>
+            <h2 className="text-2xl font-bold text-gray-900 mb-4">5. Your Choices</h2>
+
+            <h3 className="text-xl font-semibold text-gray-900 mb-3">5.1 In Your Browser</h3>
             <p className="text-gray-700 mb-4">
-              We work with third-party service providers who may set their own cookies. These include:
+              Your browser's settings let you see, block and delete cookies and stored information. If you block or delete them, some parts of our website and of the booking and waitlist pages may not work as expected. For example, a page may not remember your language or your exam practice progress.
+            </p>
+
+            <h3 className="text-xl font-semibold text-gray-900 mb-3">5.2 On Your Phone</h3>
+            <p className="text-gray-700 mb-4">
+              Your phone's settings control tracking and the advertising ID:
             </p>
             <ul className="list-disc pl-6 text-gray-700 mb-4 space-y-2">
-              <li><strong>Analytics Providers:</strong> Such as Google Analytics, to understand usage patterns</li>
-              <li><strong>Advertising Networks:</strong> Such as Google AdMob (for free tier users)</li>
-              <li><strong>Payment Processors:</strong> To handle subscription payments</li>
-              <li><strong>Cloud Services:</strong> For data storage and app functionality</li>
-            </ul>
-          </section>
-
-          <section className="mb-8">
-            <h2 className="text-2xl font-bold text-gray-900 mb-4">5. Managing Cookies</h2>
-            
-            <h3 className="text-xl font-semibold text-gray-900 mb-3">5.1 Browser Settings</h3>
-            <p className="text-gray-700 mb-4">
-              Most web browsers allow you to control cookies through their settings. You can typically:
-            </p>
-            <ul className="list-disc pl-6 text-gray-700 mb-4 space-y-2">
-              <li>See what cookies are stored and delete them individually</li>
-              <li>Block third-party cookies</li>
-              <li>Block all cookies</li>
-              <li>Delete all cookies when you close your browser</li>
-            </ul>
-            <p className="text-gray-700 mb-4">
-              Note: Blocking or deleting cookies may affect your ability to use certain features of the Service.
-            </p>
-
-            <h3 className="text-xl font-semibold text-gray-900 mb-3">5.2 Mobile App Settings</h3>
-            <p className="text-gray-700 mb-4">
-              On mobile devices, you can manage tracking preferences through your device settings:
-            </p>
-            <ul className="list-disc pl-6 text-gray-700 mb-4 space-y-2">
-              <li><strong>iOS:</strong> Settings → Privacy → Tracking</li>
-              <li><strong>Android:</strong> Settings → Google → Ads</li>
+              <li><strong>iOS:</strong> Settings → Privacy &amp; Security → Tracking</li>
+              <li><strong>Android:</strong> Settings → Privacy → Ads (the path differs by phone)</li>
             </ul>
 
-            <h3 className="text-xl font-semibold text-gray-900 mb-3">5.3 Opt-Out of Advertising</h3>
+            <h3 className="text-xl font-semibold text-gray-900 mb-3">5.3 Do Not Track</h3>
             <p className="text-gray-700 mb-4">
-              You can opt-out of personalized advertising by:
-            </p>
-            <ul className="list-disc pl-6 text-gray-700 mb-4 space-y-2">
-              <li>Upgrading to BarbersBook Premium (ad-free)</li>
-              <li>Using device settings to limit ad tracking</li>
-              <li>Visiting optout.aboutads.info or youronlinechoices.eu</li>
-            </ul>
-          </section>
-
-          <section className="mb-8">
-            <h2 className="text-2xl font-bold text-gray-900 mb-4">6. Do Not Track</h2>
-            <p className="text-gray-700 mb-4">
-              Some browsers include a "Do Not Track" feature. Currently, there is no industry standard for how to respond to these signals. We do not alter our data collection practices when we detect a Do Not Track signal.
+              Some browsers can send a "Do Not Track" signal. There is no agreed standard for answering it, and we do not change what we collect when we receive one.
             </p>
           </section>
 
           <section className="mb-8">
-            <h2 className="text-2xl font-bold text-gray-900 mb-4">7. Updates to This Policy</h2>
+            <h2 className="text-2xl font-bold text-gray-900 mb-4">6. Updates to This Policy</h2>
             <p className="text-gray-700 mb-4">
-              We may update this Cookie Policy from time to time to reflect changes in technology, legislation, or our business practices. We will post any changes on this page with an updated revision date.
+              We may update this Cookie Policy when what we use changes. We will post the new version on this page with a new date.
             </p>
           </section>
 
           <section className="mb-8">
-            <h2 className="text-2xl font-bold text-gray-900 mb-4">8. More Information</h2>
+            <h2 className="text-2xl font-bold text-gray-900 mb-4">7. Contact</h2>
             <p className="text-gray-700 mb-4">
-              For more information about how we collect and use your data, please see our <Link to="/privacy" className="text-blue-600 hover:underline">Privacy Policy</Link>.
-            </p>
-            <p className="text-gray-700 mb-4">
-              If you have questions about our use of cookies, contact us at:
+              If you have questions about this policy, contact us at:
             </p>
             <p className="text-gray-700">
-              <strong>eansolutions llc</strong><br />
+              <strong>EAN Solutions LLC</strong><br />
               Email: support@thebarbersbook.com
             </p>
           </section>
