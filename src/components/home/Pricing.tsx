@@ -13,7 +13,7 @@ export default function Pricing() {
 
   return (
     <section id="pricing" ref={root} className="relative py-24 md:py-32">
-      <div className="pointer-events-none absolute left-1/2 top-1/3 h-[500px] w-[800px] -translate-x-1/2 rounded-full bg-[#bf5af2]/10 blur-[120px]" aria-hidden />
+      <div className="glow absolute left-1/2 top-1/3 h-[500px] w-[800px] -translate-x-1/2 [--glow:191_90_242] [--glow-a:0.1] [--glow-blur:120px]" aria-hidden />
       <div className="relative mx-auto max-w-5xl px-5">
         <div className="reveal mx-auto max-w-3xl text-center">
           <Eyebrow>{t.eyebrow}</Eyebrow>

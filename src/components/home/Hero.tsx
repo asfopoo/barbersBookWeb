@@ -37,9 +37,9 @@ export default function Hero() {
       {/* Background */}
       <div className="pointer-events-none absolute inset-0" aria-hidden>
         <div className="grid-lines absolute inset-0" />
-        <div className="aurora absolute -left-[10%] -top-[20%] h-[620px] w-[620px] bg-[#0a84ff]/30" />
-        <div className="aurora absolute -right-[12%] top-[10%] h-[520px] w-[520px] bg-[#bf5af2]/20 [animation-delay:-6s]" />
-        <div className="aurora absolute bottom-[-30%] left-[35%] h-[500px] w-[500px] bg-[#ff9f0a]/15 [animation-delay:-12s]" />
+        <div className="aurora glow absolute -left-[10%] -top-[20%] h-[620px] w-[620px] [--glow:10_132_255] [--glow-a:0.3]" />
+        <div className="aurora glow absolute -right-[12%] top-[10%] h-[520px] w-[520px] [--glow:191_90_242] [--glow-a:0.2] [animation-delay:-6s]" />
+        <div className="aurora glow absolute bottom-[-30%] left-[35%] h-[500px] w-[500px] [--glow:255_159_10] [--glow-a:0.15] [animation-delay:-12s]" />
         <div className="noise absolute inset-0" />
         <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-b from-transparent to-ink" />
       </div>
@@ -73,7 +73,7 @@ export default function Hero() {
             className="absolute inset-0 transition-transform duration-300 ease-out [transform-style:preserve-3d]"
             style={{ transform: 'rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg))' }}
           >
-            <div className="absolute left-1/2 top-1/2 h-[70%] w-[70%] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#0a84ff]/25 blur-[80px]" />
+            <div className="glow absolute left-1/2 top-1/2 h-[70%] w-[70%] -translate-x-1/2 -translate-y-1/2 [--glow:10_132_255] [--glow-a:0.25] [--glow-blur:80px]" />
 
             <div className="pop-in absolute left-[2%] top-[8%] w-[46%] -rotate-[8deg] opacity-80 [--d:350ms] md:w-[48%]">
               <Phone src={shot('today')} alt={t.shotAltBack} eager />
