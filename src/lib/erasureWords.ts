@@ -12,6 +12,8 @@ export interface ErasureFacts {
   deletedAt: string | null;
   deletedBy?: 'barber' | 'admin' | null;
   erasureApprovedAt?: string | null;
+  /** From server 2.42.1: when the erasure job began on the account. */
+  erasureStartedAt?: string | null;
   erasedAt?: string | null;
 }
 
@@ -24,6 +26,8 @@ interface Due {
 export type ErasureState =
   | { kind: 'not_deleted' }
   | { kind: 'erased'; erasedAt: string }
+  /** The job has begun and not finished: no restore, no change of approval. */
+  | { kind: 'started'; startedAt: string }
   /** The barber deleted it in the app: the job erases it without anyone's say. */
   | ({ kind: 'by_barber' } & Due)
   /** Closed from the admin console, or before who closed it was recorded: it waits. */
@@ -33,6 +37,7 @@ export type ErasureState =
 export function erasureState(user: ErasureFacts, now: Date = new Date()): ErasureState {
   if (!user.deletedAt) return { kind: 'not_deleted' };
   if (user.erasedAt) return { kind: 'erased', erasedAt: user.erasedAt };
+  if (user.erasureStartedAt) return { kind: 'started', startedAt: user.erasureStartedAt };
 
   const dueTime = new Date(user.deletedAt).getTime() + ERASE_AFTER_DAYS * DAY_MS;
   const due: Due = { dueAt: new Date(dueTime).toISOString(), due: now.getTime() >= dueTime };
@@ -54,6 +59,8 @@ export function erasureWords(state: ErasureState): string {
       return '';
     case 'erased':
       return `Erased on ${localDate(state.erasedAt)}. The account's data is gone. It cannot be restored. The record of card payments made through the app is kept.`;
+    case 'started':
+      return `The erasure job started on this account on ${localDate(state.startedAt)}. Its photos and saved cards may already be gone, so it cannot be restored and the approval cannot be changed. The job finishes it on a later daily run; its email says what is holding it up.`;
     case 'by_barber':
       return `The barber deleted this account in the app. The erasure job takes it ${erasureWhen(state)}. No approval is needed. The job's email says so if the account has to wait, for example for a no-show fee a client can still dispute.`;
     case 'approved':

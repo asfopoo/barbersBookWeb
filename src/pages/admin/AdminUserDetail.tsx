@@ -207,15 +207,21 @@ export default function AdminUserDetail() {
           <div className="bg-red-50 border border-red-200 rounded-lg p-4 flex items-start justify-between gap-4">
             <div>
               <p className="text-sm font-semibold text-red-900">
-                {user.erasedAt ? 'Account erased' : 'Account deleted'}
+                {user.erasedAt
+                  ? 'Account erased'
+                  : user.erasureStartedAt
+                    ? 'Account deleted, erasure started'
+                    : 'Account deleted'}
               </p>
               <p className="text-sm text-red-800 mt-1">
                 {user.erasedAt
                   ? `Deleted on ${new Date(user.deletedAt).toLocaleString()}. Its data was erased on ${new Date(user.erasedAt).toLocaleString()}, so it cannot be restored.`
-                  : `Soft-deleted on ${new Date(user.deletedAt).toLocaleString()}. They cannot log in. Restore to re-enable the account; their settings and data are still here until the account is erased.`}
+                  : user.erasureStartedAt
+                    ? `Soft-deleted on ${new Date(user.deletedAt).toLocaleString()}. The erasure of its data started on ${new Date(user.erasureStartedAt).toLocaleString()}, so it cannot be restored.`
+                    : `Soft-deleted on ${new Date(user.deletedAt).toLocaleString()}. They cannot log in. Restore to re-enable the account; their settings and data are still here until the account is erased.`}
               </p>
             </div>
-            {!user.erasedAt && (
+            {!user.erasedAt && !user.erasureStartedAt && (
               <button
                 onClick={handleRestoreUser}
                 disabled={restoreUserMutation.isPending}

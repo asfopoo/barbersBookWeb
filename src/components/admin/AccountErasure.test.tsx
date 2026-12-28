@@ -49,6 +49,7 @@ test('an approved erasure can be taken back', () => {
 test('nothing is offered for a deletion the barber made, or an erased account', () => {
   for (const state of [
     { kind: 'by_barber', dueAt, due: false },
+    { kind: 'started', startedAt: '2026-12-29T09:40:00.000Z' },
     { kind: 'erased', erasedAt: '2026-12-29T09:40:00.000Z' },
   ] as ErasureState[]) {
     const html = card(state)
@@ -71,8 +72,9 @@ test("a deleted account's page shows the card", () => {
   expect(detailSource).toMatch(/\{id && user\.deletedAt && <AccountErasure userId=\{id\} user=\{user\} \/>\}/)
 })
 
-test('an erased account is not offered a restore', () => {
-  expect(detailSource).toMatch(/\{!user\.erasedAt && \(\s*<button\s+onClick=\{handleRestoreUser\}/)
+test('an account is not offered a restore once its erasure has started, or when it is erased', () => {
+  expect(detailSource).toMatch(/\{!user\.erasedAt && !user\.erasureStartedAt && \(\s*<button\s+onClick=\{handleRestoreUser\}/)
+  expect(detailSource).toContain('Account deleted, erasure started')
   expect(detailSource).toContain('Account erased')
   expect(detailSource).not.toContain('their settings\n                and data are preserved')
 })
