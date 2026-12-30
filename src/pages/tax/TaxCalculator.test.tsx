@@ -354,3 +354,17 @@ describe('children', () => {
     expect(drawn('CO', {}, 'es')).toContain('El crédito por hijos de Colorado. Con ingresos bajos o medios, podrías deberle a Colorado menos que esto.')
   })
 })
+
+// The note about the January 15, 2027 payment is for a few weeks only. It is
+// added in the browser, by the day (TaxCalculator.browser.test.tsx), so that
+// no stored copy of a page says it after the day has passed.
+describe('the page as it is built', () => {
+  test('does not carry the note about the January payment', () => {
+    for (const lang of ['en', 'es'] as const) {
+      const page = drawn('CA', {}, lang)
+
+      expect(page).not.toContain('2026:')
+      expect(page).not.toMatch(/January 15, 2027|15 de enero de 2027/)
+    }
+  })
+})

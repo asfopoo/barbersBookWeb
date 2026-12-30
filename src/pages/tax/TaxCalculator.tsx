@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type ReactNode } from 'react'
+import { useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { Icon, trackStore, useStoreUrl } from '../../components/home/shared'
 import { TAX_COPY } from '../../i18n/tax'
 import { track } from '../../lib/analytics'
@@ -7,6 +7,8 @@ import type { FilingStatus } from '../../tax/federal'
 import { stateFacts } from '../../tax/facts'
 import { statePage, type TaxLang } from '../../tax/pages'
 import type { StateCode } from '../../tax/state'
+import JanuaryPaymentNote from './JanuaryPaymentNote'
+import { januaryPaymentIsOpen } from './januaryPayment'
 import { dollars } from './money'
 
 // The calculator on a state's page: the form, and what the engine makes of
@@ -20,6 +22,9 @@ const HINT = 'mt-2 text-[13px] leading-relaxed text-zinc-400'
 const NOTE = 'mt-5 text-sm leading-relaxed text-zinc-400'
 
 const STATUSES: FilingStatus[] = ['single', 'joint', 'head']
+
+// Nothing to listen for: the day is read once, when the browser draws the page.
+const noSubscribe = () => () => {}
 
 // More children than this and the page stops counting up.
 const MOST_CHILDREN = 12
@@ -119,6 +124,13 @@ export default function TaxCalculator({ code, lang, initial = STARTING_ANSWERS }
   const storeUrl = useStoreUrl('tax_put_away')
   const [answers, setAnswers] = useState(initial)
   const used = useRef(false)
+  // Read in the browser only. The built page never carries the note, so no
+  // stored copy of it says the payment is open after the day has passed.
+  const januaryOpen = useSyncExternalStore(
+    noSubscribe,
+    () => januaryPaymentIsOpen(Date.now()),
+    () => false,
+  )
   const filingId = useId()
   const jobId = useId()
 
@@ -332,6 +344,8 @@ export default function TaxCalculator({ code, lang, initial = STARTING_ANSWERS }
             {t.tipsLine(dollars(view.tipsDeduction))}
           </p>
         )}
+
+        {januaryOpen && <JanuaryPaymentNote code={code} lang={lang} />}
 
         <div className={CARD}>
           <h2 className={CARD_HEADING}>{t.plan.heading}</h2>
