@@ -19,7 +19,15 @@ const EXAMPLES: Record<string, string[]> = {
   '/stripe-refresh': ['/stripe-refresh'],
   '/id-check-return': ['/id-check-return'],
   '/holiday-offer': ['/holiday-offer'],
-  '/admin/*': ['/admin', '/admin/login', '/admin/users', '/admin/users/42', '/admin/no-show'],
+  '/admin/*': [
+    '/admin',
+    '/admin/login',
+    '/admin/passkey-setup',
+    '/admin/passkeys',
+    '/admin/users',
+    '/admin/users/42',
+    '/admin/no-show',
+  ],
 }
 
 const shellFor = (path: string) =>

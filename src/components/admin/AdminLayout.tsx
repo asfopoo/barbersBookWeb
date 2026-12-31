@@ -86,6 +86,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
   const more: NavItem[] = [
     { path: '/admin/invitations', label: 'Invitations' },
     { path: '/admin/analytics', label: 'Analytics' },
+    { path: '/admin/passkeys', label: 'Passkeys' },
   ];
   // Stripe-era pages. Kept read-only-ish until Stripe is removed (~Dec 2026).
   const archive: NavItem[] = [

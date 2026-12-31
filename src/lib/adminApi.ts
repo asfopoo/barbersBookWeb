@@ -1,4 +1,4 @@
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000';
+export const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:4000';
 export const CUSTOMER_APP_URL = 'https://app.thebarbersbook.com';
 
 export function barberBookingUrl(slug: string | null | undefined): string | null {
@@ -476,11 +476,33 @@ export function posthogPersonUrl(email: string): string {
   return `https://us.posthog.com/project/${POSTHOG_MOBILE_PROJECT}/person/${encodeURIComponent(email)}`;
 }
 
+/** One of the admin's passkeys, as the Passkeys page lists it. */
+export interface Passkey {
+  id: string;
+  name: string;
+  /** Kept in a synced keychain, so it is on more than one device. */
+  synced: boolean;
+  createdAt: string;
+  lastUsedAt: string | null;
+  /** The passkey this session was opened with. */
+  current: boolean;
+}
+
+export type AdminSignInMethod = 'passkey' | 'password';
+
+type SessionUser = Pick<User, 'id' | 'email' | 'firstName' | 'lastName' | 'isAdmin'>;
+
 // Auth Service
 class AdminAuthService {
   private tokenKey = 'admin_token';
   private userKey = 'admin_user';
+  private expiresKey = 'admin_token_expires';
+  private methodKey = 'admin_signed_in_with';
 
+  /**
+   * The old way in: the app's email and password. The server stops honoring
+   * it for the console once passkey sign-in is switched on (ADMIN_PASSKEY_ONLY).
+   */
   async login(email: string, password: string): Promise<{ user: User; token: string }> {
     const response = await fetch(`${API_URL}/api/auth/login`, {
       method: 'POST',
@@ -500,16 +522,25 @@ class AdminAuthService {
       throw new Error('Access denied: Admin privileges required');
     }
 
-    // Store token and user
-    localStorage.setItem(this.tokenKey, data.accessToken);
-    localStorage.setItem(this.userKey, JSON.stringify(data.user));
+    this.startSession({ token: data.accessToken, user: data.user, expiresAt: null, method: 'password' });
 
     return { user: data.user, token: data.accessToken };
+  }
+
+  /** Keeps what a sign-in handed back. A passkey session says when it ends. */
+  startSession(session: { token: string; user: SessionUser; expiresAt: string | null; method: AdminSignInMethod }) {
+    localStorage.setItem(this.tokenKey, session.token);
+    localStorage.setItem(this.userKey, JSON.stringify(session.user));
+    localStorage.setItem(this.methodKey, session.method);
+    if (session.expiresAt) localStorage.setItem(this.expiresKey, session.expiresAt);
+    else localStorage.removeItem(this.expiresKey);
   }
 
   logout() {
     localStorage.removeItem(this.tokenKey);
     localStorage.removeItem(this.userKey);
+    localStorage.removeItem(this.expiresKey);
+    localStorage.removeItem(this.methodKey);
   }
 
   getToken(): string | null {
@@ -521,8 +552,21 @@ class AdminAuthService {
     return userStr ? JSON.parse(userStr) : null;
   }
 
+  /** How this session was opened. A session from before passkeys was a password one. */
+  signedInWith(): AdminSignInMethod | null {
+    if (!this.getToken()) return null;
+    return localStorage.getItem(this.methodKey) === 'passkey' ? 'passkey' : 'password';
+  }
+
   isAuthenticated(): boolean {
-    return !!this.getToken();
+    if (!this.getToken()) return false;
+    const expiresAt = localStorage.getItem(this.expiresKey);
+    if (expiresAt && new Date(expiresAt).getTime() <= Date.now()) {
+      // Over: do not leave it lying in the browser.
+      this.logout();
+      return false;
+    }
+    return true;
   }
 }
 
@@ -893,6 +937,25 @@ class AdminApiClient {
     periodEnd: string | null;
   }> {
     return this.request(`/api/admin/payouts/tax-breakdown/${userId}`);
+  }
+
+  // Passkeys (server 2.43.0). These want a session a passkey opened; adding
+  // and removing also want that passkey touched in the last five minutes
+  // (403 with code admin_fresh_touch_required). See lib/adminPasskeys.ts.
+  async getPasskeys(): Promise<{ passkeys: Passkey[]; freshForSeconds: number }> {
+    return this.request('/api/admin-auth/passkeys');
+  }
+
+  async passkeyOptions(): Promise<{ challengeId: string; options: unknown }> {
+    return this.request('/api/admin-auth/passkeys/options', { method: 'POST', body: '{}' });
+  }
+
+  async savePasskey(body: { challengeId: string; response: unknown; name: string }): Promise<{ passkey: Passkey }> {
+    return this.request('/api/admin-auth/passkeys', { method: 'POST', body: JSON.stringify(body) });
+  }
+
+  async deletePasskey(id: string): Promise<{ removed: string }> {
+    return this.request(`/api/admin-auth/passkeys/${encodeURIComponent(id)}`, { method: 'DELETE' });
   }
 }
 
