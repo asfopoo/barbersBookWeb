@@ -102,7 +102,10 @@ async function withFreshTouch<T>(action: () => Promise<T>): Promise<T> {
 export async function addPasskey(name: string): Promise<Passkey> {
   const asked = await withFreshTouch(() => adminApi.passkeyOptions())
   const response = await startRegistration({ optionsJSON: asked.options as RegistrationOptions })
-  const saved = await adminApi.savePasskey({ challengeId: asked.challengeId, response, name })
+  // The device holds the new passkey from here on. If the touch went stale
+  // while its prompt was open, ask for another and send the same passkey:
+  // the server has not used the question up.
+  const saved = await withFreshTouch(() => adminApi.savePasskey({ challengeId: asked.challengeId, response, name }))
   return saved.passkey
 }
 

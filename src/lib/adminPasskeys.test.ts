@@ -218,6 +218,30 @@ describe('adding and removing a passkey', () => {
     expect(calls[4].auth).toBe('Bearer session-2')
   })
 
+  test('a touch that went stale while the new passkey was being made is asked for again, and the same passkey is kept', async () => {
+    // The device has made the passkey by now. Dropping it here would leave one the server never heard of.
+    answer(200, { challengeId: 'c2', options: { challenge: 'reg' } })
+    answer(403, { error: 'Touch your passkey again to do this', code: 'admin_fresh_touch_required' })
+    answerSignIn('session-2')
+    answer(200, { passkey: { id: 'p2', name: 'Phone', current: false } })
+    vi.mocked(startAuthentication).mockResolvedValue({ id: 'cred' } as never)
+    vi.mocked(startRegistration).mockResolvedValue({ id: 'phone-cred' } as never)
+
+    const added = await addPasskey('Phone')
+
+    expect(added).toMatchObject({ id: 'p2' })
+    expect(calls.map((c) => c.url)).toEqual([
+      '/api/admin-auth/passkeys/options',
+      '/api/admin-auth/passkeys',
+      '/api/admin-auth/sign-in/options',
+      '/api/admin-auth/sign-in/verify',
+      '/api/admin-auth/passkeys',
+    ])
+    expect(vi.mocked(startRegistration)).toHaveBeenCalledTimes(1)
+    expect(calls[4].body).toEqual(calls[1].body)
+    expect(calls[4].auth).toBe('Bearer session-2')
+  })
+
   test('removes one, asking for a touch first when needed', async () => {
     answer(403, { error: 'Touch your passkey again to do this', code: 'admin_fresh_touch_required' })
     answerSignIn('session-2')
