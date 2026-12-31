@@ -64,7 +64,7 @@ npm run dev
 
 Navigate to: `http://localhost:5173/admin/login`
 
-Login with your admin credentials (edward.nardo@gmail.com).
+Sign in with your passkey. See "Signing in with a passkey" below for the first one.
 
 ## Admin Features
 
@@ -124,12 +124,30 @@ Base URL: `/api/admin`
 - `GET /api/admin/haircuts` - Haircut data (filtered)
 - `GET /api/admin/expenses` - Expense data (filtered)
 
+## Signing in with a passkey
+
+Since server 2.43.0 and site 1.23.0 the console opens with a passkey (Touch ID, a phone, a security key), not the app's email and password.
+
+- **A sign-in lasts 4 hours.** Then one more touch.
+- **Admin rights come from the passkey sign-in.** With `ADMIN_PASSKEY_ONLY=on` on the server (a GitHub repository variable), nothing else opens the console: the password, a password reset link and the app's own session get barber access only. With it off, the old email and password also work, and the login page offers them behind "Use password instead". Off is only for the days before the first passkey is registered.
+- **The first passkey, and the way back in if every passkey is lost,** is a setup link made on the server. It works once, for 10 minutes, and is never emailed:
+  ```bash
+  # On the server
+  cd ~/barbersBookServer && NODE_ENV=production node scripts/admin-passkey-link.js you@example.com
+  # On a dev machine, against the local database
+  cd barbersBookServer && POSTGRES_HOST=localhost node scripts/admin-passkey-link.js you@example.com
+  ```
+  Open the link in the browser you want the passkey in, then sign in at `/admin/login`.
+- **Keep two passkeys.** Add a spare under More > Passkeys. Adding or removing one asks for a touch of the current passkey if the last touch is more than 5 minutes old, and the only passkey cannot be removed.
+- **Every passkey added or removed is emailed** to support@thebarbersbook.com and to the admin's own address.
+- Passkeys made on the live site work on `www.thebarbersbook.com` and `thebarbersbook.com` only. Local ones work on `http://localhost:5173` only.
+
 ## Security Notes
 
 1. **No Public References**: The admin portal has no links from the marketing home page
-2. **Protected Routes**: All admin routes require JWT authentication + isAdmin flag
-3. **Admin Middleware**: Backend validates admin status on every request
-4. **Token Storage**: Admin tokens stored in localStorage
+2. **Protected Routes**: All admin routes require a session opened with a passkey (see above) and the isAdmin flag
+3. **Admin Middleware**: Backend checks the session, the passkey and the admin flag on every request
+4. **Token Storage**: The admin session is stored in localStorage and ends after 4 hours
 5. **Auto Logout**: Unauthorized requests (401) automatically logout and redirect to login
 
 ## Deployment
@@ -154,9 +172,10 @@ The admin portal will be accessible at: `https://your-domain.com/admin/login`
 ## Maintenance
 
 ### Adding More Admins
-Use the set-admin script:
+Use the set-admin script, then make them a setup link so they can register a passkey:
 ```bash
 node scripts/set-admin.js new-admin@example.com
+node scripts/admin-passkey-link.js new-admin@example.com
 ```
 
 ### Removing Admin Access
@@ -168,8 +187,9 @@ UPDATE users SET is_admin = false WHERE email = 'user@example.com';
 ## Troubleshooting
 
 ### Can't Login
-- Verify the user exists in the database
-- Verify `isAdmin` is set to `true`
+- "The passkey prompt was closed or timed out": the browser found no passkey for this site on this device, or the prompt was dismissed. Pick your phone when the browser offers it, or use the device the passkey lives on
+- No passkey left at all: make a setup link on the server (see "Signing in with a passkey")
+- Verify the user exists in the database and `isAdmin` is `true`
 - Check API URL is correct in `.env`
 - Check backend is running and accessible
 
@@ -178,5 +198,5 @@ UPDATE users SET is_admin = false WHERE email = 'user@example.com';
 - Re-run the set-admin script
 
 ### Token Issues
-- Clear localStorage and login again
+- Clear localStorage and sign in again
 - Check JWT_SECRET is consistent across restarts
