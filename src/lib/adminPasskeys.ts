@@ -66,9 +66,9 @@ const needsTouch = (error: unknown) =>
   error instanceof AdminApiError && error.code === 'admin_fresh_touch_required'
 
 /**
- * Adding or removing a passkey wants the current one touched in the last
- * five minutes. When the server says the touch is too old, ask for one (a
- * fresh sign-in) and try once more.
+ * Adding or removing a passkey, and changing who is an admin, want the
+ * current passkey touched in the last five minutes. When the server says the
+ * touch is too old, ask for one (a fresh sign-in) and try once more.
  */
 async function withFreshTouch<T>(action: () => Promise<T>): Promise<T> {
   try {
@@ -92,6 +92,21 @@ export async function addPasskey(name: string): Promise<Passkey> {
 
 export async function removePasskey(id: string): Promise<void> {
   await withFreshTouch(() => adminApi.deletePasskey(id))
+}
+
+/** Make Admin and Remove Admin on the users page. */
+export async function setAdminAccess(id: string, isAdmin: boolean): Promise<void> {
+  await withFreshTouch(() => adminApi.updateUser(id, { isAdmin }))
+}
+
+/** What to tell the admin when that change fails. */
+export function adminAccessErrorMessage(error: unknown): string {
+  const promptFailed =
+    error instanceof Error && ['NotAllowedError', 'AbortError', 'SecurityError'].includes(error.name)
+  // The passkey prompt's own trouble, or the server's own words.
+  if (promptFailed || error instanceof AdminApiError) return passkeyErrorMessage(error)
+  // Anything else, a lost connection included, is not the passkey's doing.
+  return 'Admin access was not changed. Try again.'
 }
 
 /** What to tell the admin when a passkey step fails. */

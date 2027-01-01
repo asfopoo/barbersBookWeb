@@ -10,12 +10,14 @@ vi.mock('@simplewebauthn/browser', () => ({
 }))
 
 import { startAuthentication, startRegistration } from '@simplewebauthn/browser'
-import { adminAuth } from './adminApi'
+import { AdminApiError, adminAuth } from './adminApi'
 import {
   addPasskey,
+  adminAccessErrorMessage,
   passkeyErrorMessage,
   registerWithSetupLink,
   removePasskey,
+  setAdminAccess,
   signInWithPasskey,
   suggestedPasskeyName,
 } from './adminPasskeys'
@@ -267,6 +269,71 @@ describe('adding and removing a passkey', () => {
     answer(409, { error: 'This is your only passkey. Add another before you remove it.' })
     await expect(removePasskey('p1')).rejects.toThrow(/only passkey/)
     expect(vi.mocked(startAuthentication)).not.toHaveBeenCalled()
+  })
+})
+
+describe('changing who is an admin', () => {
+  beforeEach(() => {
+    adminAuth.startSession({ token: 'session-1', user: owner, expiresAt: inFourHours() })
+  })
+
+  test('sends the change straight away when the passkey was touched just now', async () => {
+    answer(200, { user: { id: 'u2', isAdmin: true } })
+
+    await setAdminAccess('u2', true)
+
+    expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual(['PATCH /api/admin/users/u2'])
+    expect(calls[0].body).toEqual({ isAdmin: true })
+    expect(calls[0].auth).toBe('Bearer session-1')
+    expect(vi.mocked(startAuthentication)).not.toHaveBeenCalled()
+  })
+
+  test('asks for a touch when the last one is too old, then sends the same change again', async () => {
+    answer(403, { error: 'Touch your passkey again to do this', code: 'admin_fresh_touch_required' })
+    answerSignIn('session-2')
+    answer(200, { user: { id: 'u2', isAdmin: false } })
+    vi.mocked(startAuthentication).mockResolvedValue({ id: 'cred' } as never)
+
+    await setAdminAccess('u2', false)
+
+    expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual([
+      'PATCH /api/admin/users/u2',
+      'POST /api/admin-auth/sign-in/options',
+      'POST /api/admin-auth/sign-in/verify',
+      'PATCH /api/admin/users/u2',
+    ])
+    expect(calls[3].body).toEqual({ isAdmin: false })
+    expect(calls[3].auth).toBe('Bearer session-2')
+  })
+
+  test('changes nothing when the passkey prompt is closed', async () => {
+    answer(403, { error: 'Touch your passkey again to do this', code: 'admin_fresh_touch_required' })
+    answer(200, { challengeId: 'c1', options: { challenge: 'abc' } })
+    vi.mocked(startAuthentication).mockRejectedValue(Object.assign(new Error('denied'), { name: 'NotAllowedError' }))
+
+    await expect(setAdminAccess('u2', true)).rejects.toMatchObject({ name: 'NotAllowedError' })
+    expect(calls.filter((c) => c.method === 'PATCH')).toHaveLength(1)
+  })
+
+  test('passes on a refusal that is not about the touch, without asking for one', async () => {
+    answer(400, { error: 'isAdmin must be true or false' })
+
+    await expect(setAdminAccess('u2', true)).rejects.toThrow('isAdmin must be true or false')
+    expect(vi.mocked(startAuthentication)).not.toHaveBeenCalled()
+  })
+
+  test('says why it did not happen', () => {
+    // The server's own words.
+    expect(adminAccessErrorMessage(new AdminApiError('isAdmin must be true or false', 400, {}))).toBe(
+      'isAdmin must be true or false',
+    )
+    // The passkey prompt.
+    expect(adminAccessErrorMessage(Object.assign(new Error('denied'), { name: 'NotAllowedError' }))).toBe(
+      'The passkey prompt was closed or timed out. Try again.',
+    )
+    // Anything else, a lost connection included, is not blamed on the passkey.
+    expect(adminAccessErrorMessage(new TypeError('Failed to fetch'))).toBe('Admin access was not changed. Try again.')
+    expect(adminAccessErrorMessage('nope')).toBe('Admin access was not changed. Try again.')
   })
 })
 
