@@ -129,7 +129,7 @@ Base URL: `/api/admin`
 Since server 2.43.0 and site 1.23.0 the console opens with a passkey (Touch ID, a phone, a security key), not the app's email and password. Since site 1.23.1 the login page has no password form at all.
 
 - **A sign-in lasts 4 hours.** Then one more touch.
-- **Admin rights come from the passkey sign-in.** The server runs with `ADMIN_PASSKEY_ONLY=on` (a GitHub repository variable), so nothing else opens the console: the password, a password reset link and the app's own session get barber access only. Keep that variable set to exactly `on`: the server treats any other value as off.
+- **Admin rights come from the passkey sign-in.** Nothing else opens the console: the password, a password reset link and the app's own session get barber access only. Since server 2.44.1 this is built in and no setting turns it off. The `ADMIN_PASSKEY_ONLY` repository variable stays at exactly `on` all the same: servers 2.43.0 and 2.44.0 read it and treat any other value as "the password also works", so leaving it alone keeps a rollback to one of them passkey only.
 - **The first passkey, and the way back in if every passkey is lost,** is a setup link made on the server. It works once, for 10 minutes, and is never emailed:
   ```bash
   # On the server
@@ -193,9 +193,12 @@ UPDATE users SET is_admin = false WHERE email = 'user@example.com';
 - Check API URL is correct in `.env`
 - Check backend is running and accessible
 
-### 403 Forbidden
-- User does not have admin privileges
-- Re-run the set-admin script
+### 401 on every admin page
+- The server takes a session a passkey opened and nothing else: sign in at `/admin/login`
+- If the passkey sign-in itself is refused, check the account's `isAdmin` flag on the server (`node scripts/check-admin.js <email>`)
+
+### 403 "Touch your passkey again to do this"
+- Adding or removing a passkey, and Make Admin / Remove Admin, want a passkey touch from the last 5 minutes. The console asks for the touch and retries on its own
 
 ### Token Issues
 - Clear localStorage and sign in again
