@@ -488,8 +488,6 @@ export interface Passkey {
   current: boolean;
 }
 
-export type AdminSignInMethod = 'passkey' | 'password';
-
 type SessionUser = Pick<User, 'id' | 'email' | 'firstName' | 'lastName' | 'isAdmin'>;
 
 // Auth Service
@@ -497,50 +495,22 @@ class AdminAuthService {
   private tokenKey = 'admin_token';
   private userKey = 'admin_user';
   private expiresKey = 'admin_token_expires';
-  private methodKey = 'admin_signed_in_with';
+  // Left in a browser by the password form this console used to have.
+  private oldMethodKey = 'admin_signed_in_with';
 
-  /**
-   * The old way in: the app's email and password. The server stops honoring
-   * it for the console once passkey sign-in is switched on (ADMIN_PASSKEY_ONLY).
-   */
-  async login(email: string, password: string): Promise<{ user: User; token: string }> {
-    const response = await fetch(`${API_URL}/api/auth/login`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password }),
-    });
-
-    if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.error || 'Login failed');
-    }
-
-    const data = await response.json();
-
-    // Check if user is admin
-    if (!data.user.isAdmin) {
-      throw new Error('Access denied: Admin privileges required');
-    }
-
-    this.startSession({ token: data.accessToken, user: data.user, expiresAt: null, method: 'password' });
-
-    return { user: data.user, token: data.accessToken };
-  }
-
-  /** Keeps what a sign-in handed back. A passkey session says when it ends. */
-  startSession(session: { token: string; user: SessionUser; expiresAt: string | null; method: AdminSignInMethod }) {
+  /** Keeps what a passkey sign-in handed back, with when it ends. */
+  startSession(session: { token: string; user: SessionUser; expiresAt: string }) {
     localStorage.setItem(this.tokenKey, session.token);
     localStorage.setItem(this.userKey, JSON.stringify(session.user));
-    localStorage.setItem(this.methodKey, session.method);
-    if (session.expiresAt) localStorage.setItem(this.expiresKey, session.expiresAt);
-    else localStorage.removeItem(this.expiresKey);
+    localStorage.setItem(this.expiresKey, session.expiresAt);
+    localStorage.removeItem(this.oldMethodKey);
   }
 
   logout() {
     localStorage.removeItem(this.tokenKey);
     localStorage.removeItem(this.userKey);
     localStorage.removeItem(this.expiresKey);
-    localStorage.removeItem(this.methodKey);
+    localStorage.removeItem(this.oldMethodKey);
   }
 
   getToken(): string | null {
@@ -552,16 +522,13 @@ class AdminAuthService {
     return userStr ? JSON.parse(userStr) : null;
   }
 
-  /** How this session was opened. A session from before passkeys was a password one. */
-  signedInWith(): AdminSignInMethod | null {
-    if (!this.getToken()) return null;
-    return localStorage.getItem(this.methodKey) === 'passkey' ? 'passkey' : 'password';
-  }
-
   isAuthenticated(): boolean {
     if (!this.getToken()) return false;
+    // Every session a passkey opens says when it ends. One with no end time
+    // is left over from the old sign-in, which the server no longer takes.
     const expiresAt = localStorage.getItem(this.expiresKey);
-    if (expiresAt && new Date(expiresAt).getTime() <= Date.now()) {
+    const ends = expiresAt ? new Date(expiresAt).getTime() : NaN;
+    if (!(ends > Date.now())) {
       // Over: do not leave it lying in the browser.
       this.logout();
       return false;
