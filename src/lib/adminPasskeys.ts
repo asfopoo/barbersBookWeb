@@ -8,12 +8,6 @@ import { API_URL, AdminApiError, adminApi, adminAuth, type Passkey } from './adm
 type AuthenticationOptions = Parameters<typeof startAuthentication>[0]['optionsJSON']
 type RegistrationOptions = Parameters<typeof startRegistration>[0]['optionsJSON']
 
-/**
- * The server command that makes a setup link. Shown only behind a sign-in:
- * the login and setup pages are open to anyone and do not spell it out.
- */
-export const SETUP_COMMAND = 'node scripts/admin-passkey-link.js <your email>'
-
 /** The secret after the # of a setup link's address, or '' when there is none. */
 export function setupTokenFrom(hash: string): string {
   const token = hash.replace(/^#/, '').trim()
@@ -38,19 +32,6 @@ async function open<T>(method: 'GET' | 'POST', path: string, body?: unknown): Pr
   return data as T
 }
 
-/**
- * Whether the server still takes the password for the console. It does until
- * passkey sign-in is switched on; the login page offers it only while it works.
- */
-export async function passwordSignInAllowed(): Promise<boolean> {
-  try {
-    const status = await open<{ passwordSignIn?: boolean }>('GET', '/api/admin-auth/status')
-    return status.passwordSignIn === true
-  } catch {
-    return false
-  }
-}
-
 /** The browser shows its passkey prompt; a good answer opens a four-hour session. */
 export async function signInWithPasskey(): Promise<void> {
   const asked = await open<{ challengeId: string; options: AuthenticationOptions }>(
@@ -64,7 +45,7 @@ export async function signInWithPasskey(): Promise<void> {
     expiresAt: string
     user: { id: string; email: string; firstName: string; lastName: string; isAdmin: boolean }
   }>('POST', '/api/admin-auth/sign-in/verify', { challengeId: asked.challengeId, response })
-  adminAuth.startSession({ token: session.token, user: session.user, expiresAt: session.expiresAt, method: 'passkey' })
+  adminAuth.startSession({ token: session.token, user: session.user, expiresAt: session.expiresAt })
 }
 
 /**

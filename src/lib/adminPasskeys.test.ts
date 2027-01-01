@@ -14,7 +14,6 @@ import { adminAuth } from './adminApi'
 import {
   addPasskey,
   passkeyErrorMessage,
-  passwordSignInAllowed,
   registerWithSetupLink,
   removePasskey,
   signInWithPasskey,
@@ -84,7 +83,6 @@ describe('signing in', () => {
     expect(calls[1].body).toEqual({ challengeId: 'c1', response: { id: 'cred' } })
     expect(adminAuth.getToken()).toBe('session-1')
     expect(adminAuth.getUser()).toMatchObject({ email: 'owner@example.test' })
-    expect(adminAuth.signedInWith()).toBe('passkey')
     expect(adminAuth.isAuthenticated()).toBe(true)
   })
 
@@ -109,44 +107,41 @@ describe('signing in', () => {
 
 describe('the session the page keeps', () => {
   test('is over when its four hours are', () => {
-    adminAuth.startSession({ token: 't', user: owner, expiresAt: new Date(Date.now() + 1000).toISOString(), method: 'passkey' })
+    adminAuth.startSession({ token: 't', user: owner, expiresAt: new Date(Date.now() + 1000).toISOString() })
     expect(adminAuth.isAuthenticated()).toBe(true)
 
-    adminAuth.startSession({ token: 't', user: owner, expiresAt: new Date(Date.now() - 1000).toISOString(), method: 'passkey' })
+    adminAuth.startSession({ token: 't', user: owner, expiresAt: new Date(Date.now() - 1000).toISOString() })
     expect(adminAuth.isAuthenticated()).toBe(false)
     // It is cleared, not left lying in the browser.
     expect(adminAuth.getToken()).toBeNull()
     expect(adminAuth.getUser()).toBeNull()
   })
 
-  test('from before passkeys counts as a password sign-in', () => {
+  test('from a password sign-in opens nothing and is thrown away', () => {
+    // What the old password form left in a browser: a token with no end time.
     localStorage.setItem('admin_token', 'old')
     localStorage.setItem('admin_user', JSON.stringify(owner))
-    expect(adminAuth.isAuthenticated()).toBe(true)
-    expect(adminAuth.signedInWith()).toBe('password')
+    localStorage.setItem('admin_signed_in_with', 'password')
+    expect(adminAuth.isAuthenticated()).toBe(false)
+    expect(adminAuth.getToken()).toBeNull()
+    expect(adminAuth.getUser()).toBeNull()
+    expect(localStorage.getItem('admin_signed_in_with')).toBeNull()
+  })
+
+  test('with an end time that cannot be read is thrown away too', () => {
+    localStorage.setItem('admin_token', 'odd')
+    localStorage.setItem('admin_user', JSON.stringify(owner))
+    localStorage.setItem('admin_token_expires', 'not a date')
+    expect(adminAuth.isAuthenticated()).toBe(false)
+    expect(adminAuth.getToken()).toBeNull()
   })
 
   test('is gone after logging out', () => {
-    adminAuth.startSession({ token: 't', user: owner, expiresAt: inFourHours(), method: 'passkey' })
+    adminAuth.startSession({ token: 't', user: owner, expiresAt: inFourHours() })
     adminAuth.logout()
     expect(adminAuth.isAuthenticated()).toBe(false)
-    expect(adminAuth.signedInWith()).toBeNull()
-  })
-})
-
-describe('whether the password is still offered', () => {
-  test('follows the server', async () => {
-    answer(200, { passwordSignIn: true })
-    expect(await passwordSignInAllowed()).toBe(true)
-    answer(200, { passwordSignIn: false })
-    expect(await passwordSignInAllowed()).toBe(false)
-    expect(calls[0]).toMatchObject({ method: 'GET', url: '/api/admin-auth/status' })
-  })
-
-  test('is no when the server cannot be asked', async () => {
-    answer(500, {})
-    expect(await passwordSignInAllowed()).toBe(false)
-    expect(await passwordSignInAllowed()).toBe(false) // fetch itself fails: no answer ready
+    expect(adminAuth.getToken()).toBeNull()
+    expect(localStorage.getItem('admin_token_expires')).toBeNull()
   })
 })
 
@@ -177,7 +172,7 @@ describe('registering with a setup link', () => {
 
 describe('adding and removing a passkey', () => {
   beforeEach(() => {
-    adminAuth.startSession({ token: 'session-1', user: owner, expiresAt: inFourHours(), method: 'passkey' })
+    adminAuth.startSession({ token: 'session-1', user: owner, expiresAt: inFourHours() })
   })
 
   test('adds one straight away when the passkey was touched just now', async () => {

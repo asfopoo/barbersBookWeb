@@ -126,10 +126,10 @@ Base URL: `/api/admin`
 
 ## Signing in with a passkey
 
-Since server 2.43.0 and site 1.23.0 the console opens with a passkey (Touch ID, a phone, a security key), not the app's email and password.
+Since server 2.43.0 and site 1.23.0 the console opens with a passkey (Touch ID, a phone, a security key), not the app's email and password. Since site 1.23.1 the login page has no password form at all.
 
 - **A sign-in lasts 4 hours.** Then one more touch.
-- **Admin rights come from the passkey sign-in.** With `ADMIN_PASSKEY_ONLY=on` on the server (a GitHub repository variable), nothing else opens the console: the password, a password reset link and the app's own session get barber access only. With it off, the old email and password also work, and the login page offers them behind "Use password instead". Off is only for the days before the first passkey is registered.
+- **Admin rights come from the passkey sign-in.** The server runs with `ADMIN_PASSKEY_ONLY=on` (a GitHub repository variable), so nothing else opens the console: the password, a password reset link and the app's own session get barber access only. Keep that variable set to exactly `on`: the server treats any other value as off.
 - **The first passkey, and the way back in if every passkey is lost,** is a setup link made on the server. It works once, for 10 minutes, and is never emailed:
   ```bash
   # On the server

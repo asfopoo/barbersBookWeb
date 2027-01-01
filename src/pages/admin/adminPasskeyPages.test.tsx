@@ -5,8 +5,12 @@ import type { Passkey } from '../../lib/adminApi'
 import { LoginCard } from './AdminLogin'
 import { setupTokenFrom } from '../../lib/adminPasskeys'
 import { SetupCard, type SetupStep } from './AdminPasskeySetup'
-import { AddPasskeyCard, PasskeyList, PasswordSessionNotice } from './AdminPasskeys'
+import { AddPasskeyCard, PasskeyList } from './AdminPasskeys'
 import routesSource from './AdminRoutes.tsx?raw'
+import loginSource from './AdminLogin.tsx?raw'
+import passkeysPageSource from './AdminPasskeys.tsx?raw'
+import passkeysSource from '../../lib/adminPasskeys.ts?raw'
+import adminApiSource from '../../lib/adminApi.ts?raw'
 import layoutSource from '../../components/admin/AdminLayout.tsx?raw'
 
 // What the admin sees on the three pages that passkey sign-in added or changed.
@@ -21,15 +25,7 @@ const login = (more: Partial<Parameters<typeof LoginCard>[0]> = {}) =>
       supported
       busy={false}
       error=""
-      passwordAllowed={false}
-      passwordOpen={false}
-      email=""
-      password=""
       onPasskey={noop}
-      onTogglePassword={noop}
-      onEmail={noop}
-      onPassword={noop}
-      onPasswordSubmit={noop}
       {...more}
     />,
   )
@@ -48,18 +44,18 @@ test('it says how to get back in when every passkey is lost, without spelling ou
   expect(html).not.toContain('scripts/')
 })
 
-test('the password is offered only while the server still takes it, and behind a link', () => {
-  const offered = login({ passwordAllowed: true })
-  expect(offered).toContain('Use password instead')
-  expect(offered).not.toContain('type="password"')
-
-  const opened = login({ passwordAllowed: true, passwordOpen: true })
-  expect(opened).toContain('type="password"')
-  expect(opened).toContain('Sign in with password')
-  expect(opened).toContain('stops opening the console once passkey sign-in is switched on')
-
-  // Opened in the page but no longer allowed by the server: gone.
-  expect(login({ passwordAllowed: false, passwordOpen: true })).not.toContain('type="password"')
+test('nothing in the console can take a password or send one', () => {
+  // The password form is gone for good: no field for it, no call to the
+  // app's sign-in, and no asking the server whether the password still works.
+  for (const source of [loginSource, passkeysPageSource, passkeysSource, adminApiSource]) {
+    expect(source).not.toContain('type="password"')
+    expect(source).not.toContain('/api/auth/login')
+    expect(source).not.toContain('admin-auth/status')
+  }
+  // The sign-in pages do not so much as mention one.
+  for (const source of [loginSource, passkeysPageSource, passkeysSource]) {
+    expect(source).not.toMatch(/password/i)
+  }
 })
 
 test('a browser without passkeys is told so, with no dead button', () => {
@@ -192,11 +188,6 @@ test('with one passkey, adding a spare is urged', () => {
   expect(add(true, false)).not.toContain('Add passkey</button>')
 })
 
-test('a password sign-in is told why it sees no passkeys, and how to make the first', () => {
-  const html = renderToString(<PasswordSessionNotice />)
-  expect(html).toContain('You signed in with your password')
-  expect(html).toContain('node scripts/admin-passkey-link.js')
-})
 
 // ─── Where the pages sit ─────────────────────────────────────────────────────
 

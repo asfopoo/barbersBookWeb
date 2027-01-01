@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { adminApi, adminAuth, type Passkey } from '../../lib/adminApi';
+import { adminApi, type Passkey } from '../../lib/adminApi';
 import {
-  SETUP_COMMAND,
   addPasskey,
   passkeyErrorMessage,
   passkeysSupported,
@@ -143,21 +142,6 @@ export function AddPasskeyCard({ supported, name, busy, nudge, onName, onAdd }: 
   );
 }
 
-/** Shown in place of the list to an admin who came in with the password. */
-export function PasswordSessionNotice() {
-  return (
-    <div className="bg-amber-50 border border-amber-200 rounded-lg p-5 text-amber-900">
-      <h2 className="font-semibold">You signed in with your password</h2>
-      <p className="text-sm mt-2 leading-relaxed">
-        Passkeys can be seen and changed only after a passkey sign-in. To register your first one, make a setup link
-        on the server and open it in this browser:{' '}
-        <code className="text-xs bg-amber-100 px-1 py-0.5 rounded">{SETUP_COMMAND}</code>
-      </p>
-      <p className="text-sm mt-2 leading-relaxed">Then log out and sign in with the passkey.</p>
-    </div>
-  );
-}
-
 function PasskeyManager() {
   const queryClient = useQueryClient();
   const [name, setName] = useState(() => suggestedPasskeyName(navigator.userAgent));
@@ -253,7 +237,7 @@ export default function AdminPasskeys() {
           What opens this console. A sign-in lasts four hours. If every passkey is lost, a setup link made on the
           server registers a new one.
         </p>
-        {adminAuth.signedInWith() === 'password' ? <PasswordSessionNotice /> : <PasskeyManager />}
+        <PasskeyManager />
       </div>
     </AdminLayout>
   );
