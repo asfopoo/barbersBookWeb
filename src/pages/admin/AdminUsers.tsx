@@ -65,11 +65,14 @@ export default function AdminUsers() {
   const adminAccessMutation = useMutation({
     mutationFn: ({ id, isAdmin }: { id: string; isAdmin: boolean }) =>
       setAdminAccess(id, isAdmin),
-    onSuccess: () => {
+    // Read the list again after a failure too: a dropped connection can hide
+    // a change that went through.
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['admin-users'] });
     },
     onError: (err: Error) => {
-      window.alert(adminAccessErrorMessage(err));
+      const message = adminAccessErrorMessage(err);
+      if (message) window.alert(message);
     },
   });
 

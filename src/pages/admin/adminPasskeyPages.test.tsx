@@ -196,7 +196,10 @@ test('Make Admin and Remove Admin ask for a passkey touch when one is needed, an
   // The server wants the passkey touched in the last five minutes for this one
   // change. Sent plainly, a refusal left the button looking as if it did nothing.
   expect(usersSource).toContain('setAdminAccess(id, isAdmin)')
-  expect(usersSource).toContain('window.alert(adminAccessErrorMessage(err))')
+  expect(usersSource).toContain('const message = adminAccessErrorMessage(err)')
+  expect(usersSource).toContain('if (message) window.alert(message)')
+  // The list is read again after a failure too: a dropped connection can hide a change that went through.
+  expect(usersSource).toMatch(/onSettled: \(\) => \{[^}]*invalidateQueries\(\{ queryKey: \['admin-users'\] \}\)/)
   expect(usersSource).not.toContain('adminApi.updateUser')
 })
 

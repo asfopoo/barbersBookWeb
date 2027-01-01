@@ -99,14 +99,23 @@ export async function setAdminAccess(id: string, isAdmin: boolean): Promise<void
   await withFreshTouch(() => adminApi.updateUser(id, { isAdmin }))
 }
 
-/** What to tell the admin when that change fails. */
+/**
+ * What to tell the admin when that change fails. Empty when there is nothing
+ * to say: the session ended and the console is already going to the sign-in.
+ */
 export function adminAccessErrorMessage(error: unknown): string {
-  const promptFailed =
-    error instanceof Error && ['NotAllowedError', 'AbortError', 'SecurityError'].includes(error.name)
-  // The passkey prompt's own trouble, or the server's own words.
-  if (promptFailed || error instanceof AdminApiError) return passkeyErrorMessage(error)
+  const fallback = 'Admin access was not changed. Try again.'
+  if (!(error instanceof Error)) return fallback
+  // The server's own words, when its answer carried any.
+  if (error instanceof AdminApiError) {
+    return typeof error.body.error === 'string' && error.body.error ? error.message : fallback
+  }
+  // The passkey prompt's own trouble.
+  if (['NotAllowedError', 'AbortError', 'SecurityError'].includes(error.name)) return passkeyErrorMessage(error)
+  // A plain Error is the server's words from the passkey sign-in, or the end of the session.
+  if (error.name === 'Error') return error.message === 'Unauthorized' ? '' : error.message || fallback
   // Anything else, a lost connection included, is not the passkey's doing.
-  return 'Admin access was not changed. Try again.'
+  return fallback
 }
 
 /** What to tell the admin when a passkey step fails. */

@@ -322,11 +322,30 @@ describe('changing who is an admin', () => {
     expect(vi.mocked(startAuthentication)).not.toHaveBeenCalled()
   })
 
+  test('says it in the server words when the passkey sign-in is refused', async () => {
+    answer(403, { error: 'Touch your passkey again to do this', code: 'admin_fresh_touch_required' })
+    answer(200, { challengeId: 'c1', options: { challenge: 'abc' } })
+    answer(401, { error: 'That passkey did not sign you in' })
+    vi.mocked(startAuthentication).mockResolvedValue({ id: 'cred' } as never)
+
+    const error = await setAdminAccess('u2', true).catch((e: unknown) => e)
+
+    expect(adminAccessErrorMessage(error)).toBe('That passkey did not sign you in')
+    expect(calls.filter((c) => c.method === 'PATCH')).toHaveLength(1)
+  })
+
   test('says why it did not happen', () => {
     // The server's own words.
-    expect(adminAccessErrorMessage(new AdminApiError('isAdmin must be true or false', 400, {}))).toBe(
+    const refused = { error: 'isAdmin must be true or false' }
+    expect(adminAccessErrorMessage(new AdminApiError(refused.error, 400, refused))).toBe(
       'isAdmin must be true or false',
     )
+    // An answer with no words of the server's own (a missing route, a crash page).
+    expect(adminAccessErrorMessage(new AdminApiError('Request failed', 404, {}))).toBe(
+      'Admin access was not changed. Try again.',
+    )
+    // The session ended: the console is already going to the sign-in page, so nothing is said.
+    expect(adminAccessErrorMessage(new Error('Unauthorized'))).toBe('')
     // The passkey prompt.
     expect(adminAccessErrorMessage(Object.assign(new Error('denied'), { name: 'NotAllowedError' }))).toBe(
       'The passkey prompt was closed or timed out. Try again.',
