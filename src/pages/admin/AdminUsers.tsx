@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { adminApi, type User } from '../../lib/adminApi';
+import { adminAccessErrorMessage, setAdminAccess } from '../../lib/adminPasskeys';
 import AdminLayout from '../../components/admin/AdminLayout';
 
 export default function AdminUsers() {
@@ -58,11 +59,20 @@ export default function AdminUsers() {
     }
   };
 
-  const updateUserMutation = useMutation({
-    mutationFn: ({ id, data }: { id: string; data: Record<string, unknown> }) =>
-      adminApi.updateUser(id, data),
-    onSuccess: () => {
+  // Changing who is an admin wants the passkey touched in the last five
+  // minutes. setAdminAccess asks for a touch when the server says so, and a
+  // change that still fails is said out loud instead of looking like nothing.
+  const adminAccessMutation = useMutation({
+    mutationFn: ({ id, isAdmin }: { id: string; isAdmin: boolean }) =>
+      setAdminAccess(id, isAdmin),
+    // Read the list again after a failure too: a dropped connection can hide
+    // a change that went through.
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: ['admin-users'] });
+    },
+    onError: (err: Error) => {
+      const message = adminAccessErrorMessage(err);
+      if (message) window.alert(message);
     },
   });
 
@@ -79,10 +89,7 @@ export default function AdminUsers() {
         `Are you sure you want to ${user.isAdmin ? 'remove' : 'grant'} admin access for ${user.email}?`
       )
     ) {
-      updateUserMutation.mutate({
-        id: user.id,
-        data: { isAdmin: !user.isAdmin },
-      });
+      adminAccessMutation.mutate({ id: user.id, isAdmin: !user.isAdmin });
     }
   };
 
@@ -267,7 +274,7 @@ export default function AdminUsers() {
                           <button
                             onClick={() => handleToggleAdmin(user)}
                             className="text-purple-600 hover:text-purple-900"
-                            disabled={updateUserMutation.isPending}
+                            disabled={adminAccessMutation.isPending}
                           >
                             {user.isAdmin ? 'Remove Admin' : 'Make Admin'}
                           </button>

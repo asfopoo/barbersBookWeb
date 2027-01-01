@@ -9,6 +9,7 @@ import { AddPasskeyCard, PasskeyList } from './AdminPasskeys'
 import routesSource from './AdminRoutes.tsx?raw'
 import loginSource from './AdminLogin.tsx?raw'
 import passkeysPageSource from './AdminPasskeys.tsx?raw'
+import usersSource from './AdminUsers.tsx?raw'
 import passkeysSource from '../../lib/adminPasskeys.ts?raw'
 import adminApiSource from '../../lib/adminApi.ts?raw'
 import layoutSource from '../../components/admin/AdminLayout.tsx?raw'
@@ -188,6 +189,19 @@ test('with one passkey, adding a spare is urged', () => {
   expect(add(true, false)).not.toContain('Add passkey</button>')
 })
 
+
+// ─── The users page ──────────────────────────────────────────────────────────
+
+test('Make Admin and Remove Admin ask for a passkey touch when one is needed, and say why when they fail', () => {
+  // The server wants the passkey touched in the last five minutes for this one
+  // change. Sent plainly, a refusal left the button looking as if it did nothing.
+  expect(usersSource).toContain('setAdminAccess(id, isAdmin)')
+  expect(usersSource).toContain('const message = adminAccessErrorMessage(err)')
+  expect(usersSource).toContain('if (message) window.alert(message)')
+  // The list is read again after a failure too: a dropped connection can hide a change that went through.
+  expect(usersSource).toMatch(/onSettled: \(\) => \{[^}]*invalidateQueries\(\{ queryKey: \['admin-users'\] \}\)/)
+  expect(usersSource).not.toContain('adminApi.updateUser')
+})
 
 // ─── Where the pages sit ─────────────────────────────────────────────────────
 

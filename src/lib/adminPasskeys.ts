@@ -66,9 +66,9 @@ const needsTouch = (error: unknown) =>
   error instanceof AdminApiError && error.code === 'admin_fresh_touch_required'
 
 /**
- * Adding or removing a passkey wants the current one touched in the last
- * five minutes. When the server says the touch is too old, ask for one (a
- * fresh sign-in) and try once more.
+ * Adding or removing a passkey, and changing who is an admin, want the
+ * current passkey touched in the last five minutes. When the server says the
+ * touch is too old, ask for one (a fresh sign-in) and try once more.
  */
 async function withFreshTouch<T>(action: () => Promise<T>): Promise<T> {
   try {
@@ -92,6 +92,30 @@ export async function addPasskey(name: string): Promise<Passkey> {
 
 export async function removePasskey(id: string): Promise<void> {
   await withFreshTouch(() => adminApi.deletePasskey(id))
+}
+
+/** Make Admin and Remove Admin on the users page. */
+export async function setAdminAccess(id: string, isAdmin: boolean): Promise<void> {
+  await withFreshTouch(() => adminApi.updateUser(id, { isAdmin }))
+}
+
+/**
+ * What to tell the admin when that change fails. Empty when there is nothing
+ * to say: the session ended and the console is already going to the sign-in.
+ */
+export function adminAccessErrorMessage(error: unknown): string {
+  const fallback = 'Admin access was not changed. Try again.'
+  if (!(error instanceof Error)) return fallback
+  // The server's own words, when its answer carried any.
+  if (error instanceof AdminApiError) {
+    return typeof error.body.error === 'string' && error.body.error ? error.message : fallback
+  }
+  // The passkey prompt's own trouble.
+  if (['NotAllowedError', 'AbortError', 'SecurityError'].includes(error.name)) return passkeyErrorMessage(error)
+  // A plain Error is the server's words from the passkey sign-in, or the end of the session.
+  if (error.name === 'Error') return error.message === 'Unauthorized' ? '' : error.message || fallback
+  // Anything else, a lost connection included, is not the passkey's doing.
+  return fallback
 }
 
 /** What to tell the admin when a passkey step fails. */
