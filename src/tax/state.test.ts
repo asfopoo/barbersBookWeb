@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'vitest'
+import { estimateTaxes } from './estimate'
 import { estimateFederal } from './federal'
 import { COVERED_STATES, estimateState, stateInputFrom, type StateCode } from './state'
 
@@ -84,6 +85,8 @@ type Person = {
   halfSe?: number
   tips?: number
   tipsDeduction?: number
+  // Tips inside the wages of a W-2.
+  wageTips?: number
   federalTax?: number
   // Federal taxable income, for the states that start from it.
   taxable?: number
@@ -103,6 +106,7 @@ const person = (code: StateCode, filingStatus: 'single' | 'joint' | 'head', p: P
     wages: p.wages ?? 0,
     spouseWages: p.spouseWages ?? 0,
     reportedTips: p.tips ?? 0,
+    wageTips: p.wageTips,
     halfOfSelfEmploymentTax: p.halfSe ?? 0,
     federalIncomeTax: p.federalTax ?? 0,
     federalTaxableIncome: p.taxable ?? 0,
@@ -232,6 +236,20 @@ describe('Georgia, 2026', () => {
     expect(cents(person('GA', 'single', { ...PROFIT_60K, tips: 12_000, tipsDeduction: 12_000 }).incomeTax)).toBe(1946.66)
     // (55,761.14 - 15,000 - 900) x 4.99%
     expect(cents(person('GA', 'single', { ...PROFIT_60K, tips: 900, tipsDeduction: 900 }).incomeTax)).toBe(1989.07)
+  })
+
+  test('takes off tips inside wages under the same $1,750', () => {
+    expect(cents(person('GA', 'single', { ...PROFIT_60K, wageTips: 12_000, tipsDeduction: 12_000 }).incomeTax)).toBe(1946.66)
+    // $1,750 is the most for the two together
+    expect(cents(person('GA', 'single', { ...PROFIT_60K, tips: 1_000, wageTips: 1_000, tipsDeduction: 2_000 }).incomeTax)).toBe(1946.66)
+  })
+
+  test('takes off tips inside wages when the income is too high for the federal deduction', () => {
+    const answers = { year: 2026, state: 'GA', filingStatus: 'single', netProfit: 0, ownWages: 500_000 } as const
+    const withTips = estimateTaxes({ ...answers, wageTips: 20_000 })
+
+    expect(withTips.federal.tipsDeduction).toBe(0)
+    expect(withTips.state.taxableIncome).toBe(estimateTaxes(answers).state.taxableIncome - 1_750)
   })
 
   test('goes by the tips received, not by the federal deduction for them', () => {
