@@ -465,3 +465,67 @@ describe('the plan for the year after, with credits', () => {
     expect(plan.required).toBe(false)
   })
 })
+
+describe('tips inside wages, 2026', () => {
+  const employee = (more: object) => estimateFederal({ year: 2026, filingStatus: 'single', netProfit: 0, ...more })
+
+  test('are deducted like tips on a Form 1099', () => {
+    // 45,000 - 16,100 - 20,000 = 8,900 at 10%
+    const r = employee({ ownWages: 45_000, wageTips: 20_000 })
+    expect(r.tipsDeduction).toBe(20_000)
+    expect(cents(r.taxableIncome)).toBe(8_900)
+    expect(cents(r.totalTax)).toBe(890)
+    // Without them: 28,900 of taxable income, 1,240 + 12% x 16,500
+    expect(cents(employee({ ownWages: 45_000 }).totalTax)).toBe(3_220)
+  })
+
+  test('count up to the wages they are part of', () => {
+    expect(employee({ ownWages: 10_000, wageTips: 15_000 }).tipsDeduction).toBe(10_000)
+  })
+
+  test('stop at $25,000', () => {
+    // 80,000 - 16,100 - 25,000 = 38,900: 1,240 + 12% x 26,500
+    const r = employee({ ownWages: 80_000, wageTips: 30_000 })
+    expect(r.tipsDeduction).toBe(25_000)
+    expect(cents(r.totalTax)).toBe(4_420)
+  })
+
+  test('lose $100 for each $1,000 of income over $150,000', () => {
+    // 10 whole thousands over: 25,000 - 1,000. Taxable 120,400:
+    // 17,966 + 24% x 14,700
+    const r = employee({ ownWages: 160_500, wageTips: 30_000 })
+    expect(r.tipsDeduction).toBe(24_000)
+    expect(cents(r.totalTax)).toBe(21_494)
+  })
+
+  test('on a joint return lower the tax of both wages', () => {
+    // 105,000 - 32,200 - 20,000 = 52,800: 2,480 + 12% x 28,000
+    const r = estimateFederal({ year: 2026, filingStatus: 'joint', netProfit: 0, ownWages: 45_000, wageTips: 20_000, spouseWages: 60_000 })
+    expect(cents(r.totalTax)).toBe(5_840)
+  })
+
+  test('a negative amount counts as none, and one that is not a number is refused', () => {
+    expect(employee({ ownWages: 45_000, wageTips: -5 }).tipsDeduction).toBe(0)
+    expect(() => employee({ ownWages: 45_000, wageTips: Number.NaN })).toThrow(new RangeError('wageTips must be a number'))
+  })
+
+  test('share one $25,000 with tips on a Form 1099', () => {
+    // Profit 20,000 with 5,000 of tips, wages 30,000 with 12,000 of tips.
+    // 17,000 deducted. The business income deduction is what it was without
+    // the wage tips: 20% x (20,000 - 1,412.96 - 5,000) = 2,717.41.
+    const r = estimateFederal({ year: 2026, filingStatus: 'single', netProfit: 20_000, reportedTips: 5_000, ownWages: 30_000, wageTips: 12_000 })
+    expect(r.tipsDeduction).toBe(17_000)
+    expect(cents(r.businessIncomeDeduction)).toBe(2_717.41)
+    expect(cents(r.totalTax)).toBe(4_110.27)
+  })
+
+  test('take the business tips off the business income first when the $25,000 is reached', () => {
+    // Profit 40,000 with 20,000 of tips, wages 30,000 with 15,000 of tips:
+    // 35,000 of tips, 25,000 deducted, 20,000 of it off the business income.
+    // 20% x (40,000 - 2,825.91 - 20,000) = 3,434.82. Taxable 22,639.27.
+    const r = estimateFederal({ year: 2026, filingStatus: 'single', netProfit: 40_000, reportedTips: 20_000, ownWages: 30_000, wageTips: 15_000 })
+    expect(r.tipsDeduction).toBe(25_000)
+    expect(cents(r.businessIncomeDeduction)).toBe(3_434.82)
+    expect(cents(r.totalTax)).toBe(8_120.53)
+  })
+})

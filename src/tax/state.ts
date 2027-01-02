@@ -284,6 +284,7 @@ type Figures = {
   wages: number
   spouseWages: number
   reportedTips: number
+  wageTips: number
   halfOfSelfEmploymentTax: number
   federalIncomeTax: number
   federalTaxableIncome: number
@@ -1815,6 +1816,8 @@ export type StateInput = {
   wages: number
   spouseWages: number
   reportedTips: number
+  // The part of the wages that is tips, the filer's own.
+  wageTips?: number
   // Children under 17, and older ones (17 or 18, or students under 24).
   children?: number
   olderChildren?: number
@@ -1846,6 +1849,7 @@ export function stateInputFrom(state: StateCode, input: FederalInput & { youngCh
     wages: atLeastZero(input.ownWages ?? 0) + spouseWages,
     spouseWages,
     reportedTips: atLeastZero(input.reportedTips ?? 0),
+    wageTips: Math.min(atLeastZero(input.wageTips ?? 0), atLeastZero(input.ownWages ?? 0)),
     children: input.children,
     olderChildren: input.olderChildren,
     youngChildren: input.youngChildren,
@@ -1888,6 +1892,7 @@ export function estimateState(input: StateInput): StateEstimate {
     federalStandardDeduction: atLeastZero(amount('federalStandardDeduction', input.federalStandardDeduction)),
     federalBusinessIncomeDeduction: atLeastZero(amount('federalBusinessIncomeDeduction', input.federalBusinessIncomeDeduction)),
     reportedTips: atLeastZero(amount('reportedTips', input.reportedTips)),
+    wageTips: atLeastZero(amount('wageTips', input.wageTips)),
     halfOfSelfEmploymentTax: atLeastZero(amount('halfOfSelfEmploymentTax', input.halfOfSelfEmploymentTax)),
     children,
     olderChildren,
@@ -1915,7 +1920,7 @@ function oneRate(rules: OneRate, f: Figures): Worked {
   if (rules.rate === 0) return { taxableIncome: 0, incomeTax: 0 }
 
   const income = f.adjustedGrossIncome + (rules.addsBackHalfOfSelfEmploymentTax ? f.halfOfSelfEmploymentTax : 0)
-  const tips = (rules.subtractsFederalTips ? f.federalTips : 0) + Math.min(f.reportedTips, rules.subtractsTipsUpTo ?? 0)
+  const tips = (rules.subtractsFederalTips ? f.federalTips : 0) + Math.min(f.reportedTips + f.wageTips, rules.subtractsTipsUpTo ?? 0)
   const standardDeduction = rules.standardDeduction?.[f.status] ?? 0
   const limit = rules.exemption?.notAbove?.[f.status]
   const exemptions =

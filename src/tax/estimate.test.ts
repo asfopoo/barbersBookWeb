@@ -300,3 +300,14 @@ describe("the state's credits on top of its return", () => {
 test('refuses a state that has not been checked', () => {
   expect(() => estimateTaxes({ year: 2026, state: 'ZZ' as StateCode, filingStatus: 'single', netProfit: 60_000 })).toThrow(RangeError)
 })
+
+test('counts tips inside wages on the federal return and in a state that follows it', () => {
+  // Arizona: 2.5% of what the federal return taxes. 8,900 x 2.5% = 222.50.
+  const withTips = estimateTaxes({ year: 2026, state: 'AZ', filingStatus: 'single', netProfit: 0, ownWages: 45_000, wageTips: 20_000 })
+  const without = estimateTaxes({ year: 2026, state: 'AZ', filingStatus: 'single', netProfit: 0, ownWages: 45_000 })
+  expect(cents(withTips.totalTax)).toBe(1_112.5)
+  expect(cents(without.totalTax)).toBe(3_942.5)
+  // California taxes tips in full: its part does not move.
+  const california = (more: object) => estimateTaxes({ year: 2026, state: 'CA', filingStatus: 'single', netProfit: 0, ownWages: 45_000, ...more }).state.totalTax
+  expect(california({ wageTips: 20_000 })).toBe(california({}))
+})

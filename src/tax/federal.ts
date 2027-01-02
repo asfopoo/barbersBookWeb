@@ -168,6 +168,9 @@ export type FederalInput = {
   // The barber's own wages on a W-2 from another job. They use up the same
   // Social Security limit as the business does.
   ownWages?: number
+  // The part of ownWages that is tips, as the W-2 (box 12, code TP) or Form
+  // 4137 shows them.
+  wageTips?: number
   // A spouse's wages on a joint return. The Social Security limit is per
   // person, so these do not touch the barber's.
   spouseWages?: number
@@ -244,6 +247,7 @@ export function estimateFederal(input: FederalInput): FederalEstimate {
   const spouseWages = status === 'joint' ? givenSpouseWages : 0
   const wages = ownWages + spouseWages
   const reportedTips = atLeastZero(amount('reportedTips', input.reportedTips))
+  const wageTips = Math.min(atLeastZero(amount('wageTips', input.wageTips)), ownWages)
   const children = count('children', input.children)
   const olderChildren = count('olderChildren', input.olderChildren)
 
@@ -267,20 +271,23 @@ export function estimateFederal(input: FederalInput): FederalEstimate {
   const adjustedGrossIncome = wages + netProfit - halfOfSelfEmploymentTax
   const standardDeduction = rules.standardDeduction[status]
 
-  // Schedule 1-A: no more than the business made after half of the
-  // self-employment tax, then the cap, then the reduction for higher incomes.
+  // Schedule 1-A: tips of the business, no more than it made after half of the
+  // self-employment tax, and tips inside wages. Then the cap on the two
+  // together, then the reduction for higher incomes.
   const tipsWithinProfit = Math.min(reportedTips, atLeastZero(netProfit - halfOfSelfEmploymentTax))
   const tipsReduction =
     rules.tipsPhaseOutPerStep *
     Math.floor(atLeastZero(adjustedGrossIncome - rules.tipsPhaseOutOver[status]) / rules.tipsPhaseOutStep)
-  const tipsDeduction = atLeastZero(Math.min(tipsWithinProfit, rules.tipsCap) - tipsReduction)
+  const tipsDeduction = atLeastZero(Math.min(tipsWithinProfit + wageTips, rules.tipsCap) - tipsReduction)
 
   const beforeBusinessIncomeDeduction = atLeastZero(adjustedGrossIncome - standardDeduction - tipsDeduction)
 
-  // Form 8995. Deducted tips are not business income for this purpose. Above
-  // the threshold the deduction is limited by wages paid and property owned; a
-  // barber working alone has neither, so it shrinks to nothing across the range.
-  const businessIncome = atLeastZero(netProfit - halfOfSelfEmploymentTax - tipsDeduction)
+  // Form 8995. Deducted tips of the business are not business income for this
+  // purpose, and are counted ahead of tips inside wages when not all of both
+  // are deducted. Above the threshold the deduction is limited by wages paid
+  // and property owned; a barber working alone has neither, so it shrinks to
+  // nothing across the range.
+  const businessIncome = atLeastZero(netProfit - halfOfSelfEmploymentTax - Math.min(tipsDeduction, tipsWithinProfit))
   const overThreshold = atLeastZero(beforeBusinessIncomeDeduction - rules.businessIncomeThreshold[status])
   const shareKept = atLeastZero(1 - overThreshold / rules.businessIncomePhaseIn[status])
   let businessIncomeDeduction = Math.min(
